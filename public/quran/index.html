@@ -54,10 +54,10 @@
       <p class="muted">اكتب الكلمة دون الحاجة إلى التشكيل؛ البحث يتجاهل الفتحة والضمة والكسرة والشدة والتنوين وعلامات الضبط.</p>
       <form id="search-form" class="search-form">
         <input id="search-input" type="search" placeholder="مثال: قلم" autocomplete="off" aria-label="الكلمة المراد البحث عنها">
-        <select id="match-mode" aria-label="طريقة المطابقة"><option value="exact">الكلمة نفسها</option><option value="contains">تطابق داخل الكلمة</option></select>
+        <select id="match-mode" aria-label="طريقة المطابقة"><option value="lemma">الكلمة وصيغها الصرفية</option><option value="root">الجذر ومشتقاته</option><option value="exact">الكلمة كما هي</option><option value="contains">تطابق داخل الكلمة</option></select>
         <button class="button gold" type="submit">ابحث</button>
       </form>
-      <p class="small-note">المطابقة داخل الكلمة ليست بحثاً صرفياً عن الجذر أو المشتقات؛ ستُعرض هذه كميزة مستقلة بعد إعداد معجم صرفي موثوق.</p>
+      <p class="small-note">البحث الصرفي بالجذر واللِّمّة متاح مبدئياً لحفص عن عاصم اعتماداً على corpus موثق؛ لا نعمّمه على بقية الروايات حتى تتوفر بيانات صرفية مدققة لها.</p>
       <div id="search-results" aria-live="polite"></div>
     </section>
 
