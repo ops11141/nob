@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102f29">
+  <meta name="description" content="مِشكاة — مكتبة قرآنية للقراءة والبحث في نصوص الروايات الموثقة.">
+  <title>مِشكاة | المكتبة القرآنية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark">م</span><span><b>مِشكاة</b><small>المكتبة القرآنية</small></span></a>
+    <span class="read-only"><i></i> قراءة وبحث فقط</span>
+  </header>
+  <main>
+    <section class="hero">
+      <div class="hero-pattern"></div>
+      <p class="eyebrow">مكتبة القرآن الكريم</p>
+      <h1>اقرأ بتدبّر، وابحث بدقّة</h1>
+      <p class="hero-copy">نصوص قرآنية موثّقة المصدر، مع إمكانية اختيار الرواية والبحث عن الكلمات ومواضع ورودها.</p>
+      <div class="hero-stats"><div><b>10</b><span>قراءات مستهدفة</span></div><div><b>20</b><span>رواية مستهدفة</span></div><div><b>7</b><span>روايات لها نصوص موثقة متاحة حالياً</span></div></div>
+    </section>
+
+    <section class="panel edition-panel">
+      <div class="section-heading"><div><span class="kicker">01 / الرواية</span><h2>اختر رواية المصحف</h2></div><span id="edition-status" class="status">لم يتم التحميل بعد</span></div>
+      <div class="edition-row">
+        <label class="field-label" for="edition">الرواية</label>
+        <select id="edition">
+          <option value="hafs">حفص عن عاصم</option>
+          <option value="shubah">شعبة عن عاصم</option>
+          <option value="warsh">ورش عن نافع</option>
+          <option value="qalun">قالون عن نافع</option>
+          <option value="duri">الدوري عن أبي عمرو</option>
+          <option value="susi">السوسي عن أبي عمرو</option>
+          <option value="bazzi">البزي عن ابن كثير</option>
+          <optgroup label="روايات لم يتوفر لها نص موثق ضمن المصدر الحالي">
+            <option disabled>قنبل عن ابن كثير</option><option disabled>هشام عن ابن عامر</option><option disabled>ابن ذكوان عن ابن عامر</option>
+            <option disabled>خلاد عن حمزة</option><option disabled>خلف عن حمزة</option><option disabled>أبو الحارث عن الكسائي</option>
+            <option disabled>الدوري عن الكسائي</option><option disabled>ابن وردان عن أبي جعفر</option><option disabled>ابن جماز عن أبي جعفر</option>
+            <option disabled>رويس عن يعقوب</option><option disabled>روح عن يعقوب</option><option disabled>إسحاق عن خلف العاشر</option><option disabled>إدريس عن خلف العاشر</option>
+          </optgroup>
+        </select>
+        <button id="load-edition" class="button primary">تحميل الرواية</button>
+      </div>
+      <p class="notice"><b>أمانة النص:</b> الروايات السبع المتاحة ستُعرض من ملفات موثقة المصدر. بقية الروايات تظهر غير متاحة إلى أن نعثر على نصوص كاملة معتمدة ونتحقق منها؛ لن نملأها بنصوص تخمينية.</p>
+    </section>
+
+    <section class="panel search-panel">
+      <div class="section-heading"><div><span class="kicker">02 / البحث القرآني</span><h2>ابحث عن كلمة في القرآن</h2></div><span class="search-symbol">⌕</span></div>
+      <p class="muted">اكتب الكلمة دون الحاجة إلى التشكيل؛ البحث يتجاهل الفتحة والضمة والكسرة والشدة والتنوين وعلامات الضبط.</p>
+      <form id="search-form" class="search-form">
+        <input id="search-input" type="search" placeholder="مثال: قلم" autocomplete="off" aria-label="الكلمة المراد البحث عنها">
+        <select id="match-mode" aria-label="طريقة المطابقة"><option value="exact">الكلمة نفسها</option><option value="contains">تطابق داخل الكلمة</option></select>
+        <button class="button gold" type="submit">ابحث</button>
+      </form>
+      <p class="small-note">المطابقة داخل الكلمة ليست بحثاً صرفياً عن الجذر أو المشتقات؛ ستُعرض هذه كميزة مستقلة بعد إعداد معجم صرفي موثوق.</p>
+      <div id="search-results" aria-live="polite"></div>
+    </section>
+
+    <section class="panel reader-panel">
+      <div class="section-heading"><div><span class="kicker">03 / القراءة</span><h2>تصفّح المصحف</h2></div><span id="reader-edition" class="reader-label">حفص عن عاصم</span></div>
+      <div class="reader-controls"><label for="surah-select">السورة</label><select id="surah-select" disabled><option>حمّل الرواية أولاً</option></select><label for="font-size">حجم الخط</label><input id="font-size" type="range" min="25" max="42" value="32"></div>
+      <div id="reader-content" class="reader-content"><div class="empty-state">اختر رواية واضغط «تحميل الرواية» لبدء القراءة.</div></div>
+    </section>
+
+    <section class="source-note">
+      <span class="source-icon">۞</span>
+      <div><b>المصدر والمنهج</b><p>تعتمد النسخة الأولية على مشروع quran-ws/quran-text الذي يربط كل رواية بمصدرها وبصمة ملفها. ترقيم الآيات يختلف بين بعض الروايات، لذلك تُحسب النتائج من بيانات الرواية المختارة نفسها.</p><a href="https://github.com/quran-ws/quran-text" target="_blank" rel="noopener">عرض مصدر النصوص ↗</a></div>
+    </section>
+  </main>
+  <footer>مِشكاة — مشروع مكتبة قرآنية رقمية · لا صوت ولا إعلانات</footer>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
