@@ -4,7 +4,7 @@ const EDITIONS={
   duri:{name:"الدوري عن أبي عمرو",key:"duri"},susi:{name:"السوسي عن أبي عمرو",key:"susi"},
   bazzi:{name:"البزي عن ابن كثير",key:"bazzi"}
 };
-const DATA_ROOT="https://raw.githubusercontent.com/quran-ws/quran-text/main/data/mushaf/";
+const DATA_ROOT="https://raw.githubusercontent.com/quran-ws/quran-text/b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/mushaf/";
 const MORPH_URL="./data/morph-index-hafs.json";
 const $=id=>document.getElementById(id);
 let mushaf=null,morphData=null,currentKey="hafs",cache={};
