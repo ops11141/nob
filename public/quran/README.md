@@ -70,3 +70,8 @@
 ```
 
 روابط المصادر: [Quranic Arabic Corpus](https://corpus.quran.com/) · [Tanzil](https://tanzil.info/) · [quran-ws/quran-text](https://github.com/quran-ws/quran-text) · [quran-frequencies source snapshot](https://github.com/taziksh/quran-frequencies/tree/079cdc74cd494ec1b35011363288d80cae047c51).
+
+
+### مطابقة مواضع الكلمات بين المصدرين
+
+أثناء التحقق، ظهرت خمسة مواضع يختلف فيها تقسيم الكلمة بين ملف التحليل الصرفي ونص حفص المستخدم في العرض: 2:181، 8:6، 13:37، 15:7، 37:130. عولجت هذه المواضع على مستوى المقاطع الصرفية وربطها بحدود كلمات النص المعروض، بدلاً من افتراض أن رقم الكلمة متطابق دائماً. تبقى هذه المطابقة بحاجة إلى اختبارات إضافية مستقلة قبل الإطلاق العام.
