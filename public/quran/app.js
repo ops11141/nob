@@ -91,7 +91,7 @@ function showResults(matches,query,mode,sourceLabel){
   const root=$("search-results");root.replaceChildren();lastMatches=matches;lastQuery=query;lastSource=sourceLabel;
   const occurrences=matches.reduce((n,x)=>n+x.wordIndexes.length,0);const surahCount=new Set(matches.map(x=>x.ayah.surah.number)).size;
   const summary=document.createElement("div");summary.className="result-summary";
-  const c1=document.createElement("div");c1.className="count-chip";c1.innerHTML="<b>"+occurrences+"</b> ورود للكلمة";
+  const c1=document.createElement("div");c1.className="count-chip";c1.innerHTML="<b>"+occurrences+"</b> كلمة مطابقة";
   const c2=document.createElement("div");c2.className="count-chip";c2.innerHTML="<b>"+matches.length+"</b> آية وردت فيها";
   const c3=document.createElement("div");c3.className="count-chip";c3.textContent=sourceLabel;
   const c4=document.createElement("div");c4.className="count-chip";c4.innerHTML="<b>"+surahCount+"</b> سورة";summary.append(c1,c2,c4,c3);root.append(summary);
@@ -178,7 +178,7 @@ async function renderSearch(query,mode){
       const found=terms.map(term=>keys.map((key,j)=>key===term?j:-1).filter(j=>j>=0));
       if(found.every(list=>list.length))for(const list of found)for(const j of list)wordIndexes.push(a.start+j);
     }else{
-      a.words.forEach((word,offset)=>{const key=keys[offset];if(mode==="exact"?key===needle:key.includes(needle))wordIndexes.push(a.start+offset);});
+      a.words.forEach((word,offset)=>{const key=keys[offset];if((mode==="exact"||mode==="phrase"||mode==="all")?key===needle:key.includes(needle))wordIndexes.push(a.start+offset);});
     }
     if(wordIndexes.length)matches.push({ayah:a,wordIndexes:[...new Set(wordIndexes)].sort((x,y)=>x-y)});
   }
