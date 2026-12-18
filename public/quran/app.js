@@ -199,6 +199,8 @@ const PROPHET_NAMES={"آدم":["ادم"],"إدريس":["ادريس"],"نوح":["
 function isProphetNameToken(word,aliases){
  const token=searchKey(word);
  if(aliases.includes(token))return true;
+ // معالجة نداء «يا موسى» حين تأتي الياء والألف متصلتين بالاسم في الكلمة نفسها.
+ if(token.startsWith("يا")&&aliases.includes(token.slice(2)))return true;
  // أسماء الأنبياء قد تتصل بها حروف العطف والجر في رسم الكلمة.
  let stem=token;
  while(stem.length>1&&/^[وفبكل]/.test(stem)){
