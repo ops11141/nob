@@ -314,12 +314,22 @@ async function runWordMeaning(){
  if(mode==="root"){
   if(api()?.getCurrentKey?.()!=="hafs"){msg("البحث بالجذر متاح حالياً لفهرس حفص فقط. اختر حفص ثم أعد البحث.");return}
   try{
-   const morph=api()?.getMorphology?.()||await api().loadMorphology(),candidate=new Set();
-   d.words.forEach((word,index)=>{if(norm(word).includes(needle))candidate.add(index)});
-   Object.entries(morph?.rootIndex||{}).forEach(([root,indexes])=>{if(indexes.some(index=>candidate.has(index)))rootCodes.push(root)});
-   if(!rootCodes.length){msg("لم يُعثر على جذر صرفي مرتبط بهذا اللفظ في الفهرس المتاح. جرّب البحث باللفظ أو المطابقة الجزئية.");return}
-   rootWordIndexes=new Set(rootCodes.flatMap(root=>morph.rootIndex[root]||[]));
-  }catch(error){msg("تعذر تحميل الفهرس الصرفي: "+error.message);return}
+   const morph=api()?.getMorphology?.()||await api().loadMorphology();
+   const rootLetters={"ا":"A","ء":"'","ب":"b","ت":"t","ث":"v","ج":"j","ح":"H","خ":"x","د":"d","ذ":"*","ر":"r","ز":"z","س":"s","ش":"$","ص":"S","ض":"D","ط":"T","ظ":"Z","ع":"E","غ":"g","ف":"f","ق":"q","ك":"k","ل":"l","م":"m","ن":"n","ه":"h","و":"w","ي":"y","ى":"Y","ة":"p"};
+   const directRoot=[...needle].map(ch=>rootLetters[ch]||"").join("");
+   if(directRoot&&morph.rootIndex[directRoot])rootCodes=[directRoot];
+   else{
+    // استنتاج الجذر من لفظ قرآني مطابق تماماً بعد إزالة التشكيل؛ لا نستخدم المطابقة الجزئية هنا.
+    const exactIndexes=new Set();
+    d.words.forEach((word,index)=>{if(norm(word)===needle)exactIndexes.add(index)});
+    const inferred=[];
+    if(exactIndexes.size)Object.entries(morph.rootIndex||{}).forEach(([root,indexes])=>{if(indexes.some(index=>exactIndexes.has(index)))inferred.push(root)});
+    if(inferred.length===1)rootCodes=inferred;
+    else if(inferred.length>1){msg("هذا اللفظ مرتبط بأكثر من جذر في الفهرس: "+inferred.join("، ")+". لم نخلط النتائج؛ ابحث عن الجذر المقصود مباشرة.");return}
+   }
+   if(!rootCodes.length){msg("لم يُعثر على جذر مطابق في الفهرس الصرفي. لم نستخدم التشابه أو احتواء الحروف لتخمين الجذر. جرّب كتابة الجذر الثلاثي أو اللفظ القرآني مضبوطاً دون تشكيل.");return}
+   rootWordIndexes=new Set(morph.rootIndex[rootCodes[0]]||[]);
+  }catch(error){msg("تعذر تحميل فهرس الجذور: "+error.message);return}
  }
  all.forEach(v=>{
   const indexes=[];
@@ -337,9 +347,9 @@ async function runWordMeaning(){
    neighbor.set(key,(neighbor.get(key)||0)+1);
   }));
  });
- const matchLabel=mode==="root"?"الجذر ومشتقاته وفق الفهرس الصرفي":mode==="contains"?"كل لفظ يحتوي على النص المدخل":"اللفظ المطابق بعد إزالة التشكيل";
+ const matchLabel=mode==="root"?"الجذر الصرفي المحدد: "+rootCodes[0]:mode==="contains"?"كل لفظ يحتوي على النص المدخل":"اللفظ المطابق بعد إزالة التشكيل";
  const o=out("دراسة كلمة: "+q,"المطابقة: "+matchLabel+". العدّ من الرواية المحمّلة حالياً: "+(api()?.getEditions?.()?.[api()?.getCurrentKey?.()]?.name||"الرواية الحالية")+".");
- if(mode==="root")o.append(el("p","research-note","الجذور التي طابقت اللفظ المبدئي في الفهرس: "+rootCodes.join("، ")+". عدد رموز الجذر المتطابقة: "+rootCodes.length+". عند تعدد الجذور جُمعت نتائجها مع إظهار هذا الالتباس."));
+ if(mode==="root")o.append(el("p","research-note","تم اعتماد جذر واحد مطابق في الفهرس الصرفي: "+rootCodes[0]+". لم تُضم كلمات لمجرد تشابه الحروف أو احتواء اللفظ على جزء من الكلمة."));
  const stats=el("div","meaning-stats");
  [["مرات الورود",occurrences],["الآيات",hits.length],["السور",surahCounts.size]].forEach(([label,value])=>{const x=el("div","meaning-stat");x.append(el("small","",label),el("b","",String(value)));stats.append(x)});
  o.append(stats);
