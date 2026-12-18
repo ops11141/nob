@@ -2,7 +2,7 @@ const groups=[
 {title:"اللغة والجذور",items:[["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
 {title:"الحروف والأعداد",items:[["letters","إحصاء الحروف"],["abjad","حساب الجُمّل"],["muqattaat","الحروف المقطعة"],["numeric","اختبار الأنماط العددية"]]},
-{title:"الاستكشاف",items:[["smart","المستكشف الذكي"],["discover","اكتشف بنفسك"],["editions","القراءات والروايات"],["saved","سجل الاكتشافات"]]}
+{title:"الاستكشاف",items:[["smart","المستكشف الذكي"],["story","مسار القصة القرآنية"],["discover","اكتشف بنفسك"],["editions","القراءات والروايات"],["saved","سجل الاكتشافات"]]}
 ];
 const R=id=>document.getElementById(id), norm=s=>String(s||"").normalize("NFC").replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").trim();
 const stop=new Set("من في على الى عن ما لا ان هو هي هم هن كان كانت ثم قد يا هذا هذه ذلك تلك الذي التي الذين".split(" "));
@@ -40,7 +40,7 @@ function markup(k){
  if(k==="letters")return sel("نطاق الإحصاء","lt-surah")+'<label class="research-check"><input type="checkbox" id="lt-normal" checked> توحيد أشكال الألف والياء</label>'+run;
  if(k==="abjad")return field("نص اختياري لحساب قيمته","ab-q","اتركه فارغاً لحساب سورة مختارة")+sel("السورة عند ترك النص فارغاً","ab-surah")+'<p class="research-note">طريقة الحساب: أبجد هوز حطي كلمن سعفص قرشت؛ الهمزات ألف، والتاء المربوطة هاء، والألف المقصورة ياء.</p>'+run;
  if(k==="muqattaat")return '<p class="research-note">يحصي الأداة حروف الفواتح داخل نص السورة كاملاً. هذا إحصاء وصفي لا يثبت دلالة عددية.</p>'+run;
- if(k==="smart")return '<div class="smart-intro"><span class="smart-orb">✧</span><div><b>جلسة استكشاف شاملة</b><p>يفحص المستكشف نص الرواية المحمّلة كاملاً، ويجمع نتائج الإحصاء والاقتران والتوزيع بين السور، ثم يقترح أسئلة تفتح مسارات جديدة للبحث.</p></div></div><label class="research-check"><input type="checkbox" id="smart-include-rare" checked> تضمين الألفاظ قليلة الورود</label><label class="research-check"><input type="checkbox" id="smart-include-pairs" checked> تضمين الاقترانات اللفظية</label><button type="button" class="button gold" id="research-run">ابدأ الاستكشاف</button>';
+ if(k==="story")return '<div class="smart-intro"><span class="smart-orb">۞</span><div><b>مسار قصة موسى في القرآن</b><p>تجميع موضوعي للآيات بحسب مراحل القصة، مع عرض النص القرآني كاملاً وفتح موضع كل آية في المصحف. الترتيب المقترح لا يضيف أحداثاً من خارج النص.</p></div></div><p class="research-note">اختر مرحلة لعرض شواهدها. ستجد أيضاً فهرساً مستقلاً للآيات التي يرد فيها اسم موسى صراحةً. بعض المراحل تضم آيات تذكير أو تلخيص، لا سرداً متصلاً للحدث.</p><button type="button" class="button gold" id="research-run">بناء مسار القصة</button>';\n if(k==="smart")return '<div class="smart-intro"><span class="smart-orb">✧</span><div><b>جلسة استكشاف شاملة</b><p>يفحص المستكشف نص الرواية المحمّلة كاملاً، ويجمع نتائج الإحصاء والاقتران والتوزيع بين السور، ثم يقترح أسئلة تفتح مسارات جديدة للبحث.</p></div></div><label class="research-check"><input type="checkbox" id="smart-include-rare" checked> تضمين الألفاظ قليلة الورود</label><label class="research-check"><input type="checkbox" id="smart-include-pairs" checked> تضمين الاقترانات اللفظية</label><button type="button" class="button gold" id="research-run">ابدأ الاستكشاف</button>';
  if(k==="discover")return '<label class="research-field">عدد النتائج<select id="ds-limit"><option>15</option><option>30</option><option>50</option></select></label>'+run;
  if(k==="editions")return '<p class="research-note">النصوص الموثقة المتاحة حالياً سبع روايات. لا نعرض الروايات الأخرى قبل توفر نصوص كاملة موثقة.</p><div id="research-editions" class="research-editions"></div><button class="button primary" id="go-edition" type="button">فتح اختيار الرواية</button>';
  if(k==="saved")return '<p class="research-note">تُحفظ الملخصات محلياً في هذا المتصفح.</p><button class="tool-button" id="clear-saved" type="button">مسح السجل المحلي</button>';
@@ -225,6 +225,78 @@ async function runSmartExplorer(){
  output.append(el("p","research-note","حدود الفحص: النتائج آلية ولفظية على الرواية المختارة. التحليل الصرفي متاح هنا لحفص فقط. لا يثبت التشابه اللفظي ترابطاً معنوياً، ولا تمثل النتائج تفسيراً أو حكماً على قصد النص. اختبارات الأعداد وحساب الجُمّل تبقى أدوات مستقلة لا تُحوّل توافقاتها تلقائياً إلى اكتشافات."));
  saveButton("جلسة المستكشف الذكي","فحص "+vs.length+" آية و"+totalWords+" كلمة و"+wordStats.size+" لفظاً مختلفاً. أكثر لفظ انتشاراً: "+(across[0]?.word||"لا يوجد")+".");
 }
+
+const musaStoryPhases=[
+ {title:"البداية: الوحي إلى أم موسى والرضيع",kind:"سرد مباشر",note:"تجمع الآيات مشهد إلقاء الوحي إلى أم موسى، ووضعه في التابوت، ورده إليها. لا تضيف الأداة تفاصيل زمنية غير مذكورة.",refs:[[28,7,13],[20,37,40]]},
+ {title:"النشأة في بيت فرعون ومغادرة المدينة",kind:"سرد مباشر",note:"تتضمن الآيات التقاط آل فرعون لموسى، ورفضه المراضع، وعودته إلى أمه، ثم بلوغه ووقوع الحادثة التي أعقبها خروجه خائفاً يترقب.",refs:[[28,8,21],[26,18,22]]},
+ {title:"مدين: الوصول والسقيا والإقامة",kind:"سرد مباشر",note:"يعرض القرآن وصول موسى إلى ماء مدين، وسقيه للمرأتين، ثم دعوته وإقامته واتفاقه على الأجل.",refs:[[28,22,28]]},
+ {title:"العودة من مدين ورؤية النار",kind:"سرد مباشر",note:"مواضع متعددة تذكر مشهد النار والنداء في الطريق. جُمعت هنا دون افتراض أن اختلاف ألفاظ العرض يعني أحداثاً منفصلة.",refs:[[20,9,16],[27,7,9],[28,29,30]]},
+ {title:"النداء والتكليف والآيات",kind:"سرد مباشر",note:"تشمل خطاب الله لموسى، والتكليف بالذهاب إلى فرعون، وطلب شرح الصدر، وذكر الآيات والعصا واليد.",refs:[[20,10,36],[27,8,12],[28,30,35]]},
+ {title:"موسى وهارون في مواجهة فرعون",kind:"سرد مباشر",note:"تجمع مشاهد الدعوة والحوار وطلب إرسال بني إسرائيل، مع المواضع التي تروي مواجهة السحرة وإيمانهم.",refs:[[7,103,126],[10,75,82],[20,42,76],[26,10,51],[79,15,26]]},
+ {title:"الإنذار والآيات على قوم فرعون",kind:"سرد مباشر",note:"تضم الآيات التي تعرض إرسال الآيات والابتلاءات ومواقف فرعون وقومه، مع إبقاء كل سياق في موضعه.",refs:[[7,127,137],[17,101,104],[43,46,56],[44,17,33]]},
+ {title:"الخروج ليلاً ومطاردة فرعون",kind:"سرد مباشر",note:"تتبع مواضع الأمر بالإسراء ببني إسرائيل، وخروجهم، وملاحقة فرعون وجنوده.",refs:[[10,83,90],[20,77,79],[26,52,60],[44,23,24]]},
+ {title:"البحر والنجاة",kind:"سرد مباشر وتذكير",note:"تجمع وصف فلق البحر والنجاة، مع مواضع أخرى تذكّر بني إسرائيل بالمنّ والنجاة من آل فرعون. الآيات التي تذكر النجاة إجمالاً مميزة عن مشهد العبور.",refs:[[2,50,50],[7,138,141],[10,90,93],[20,77,80],[26,60,68],[44,24,31]]},
+ {title:"السامري والعجل",kind:"سرد مباشر",note:"تضم مشهد ميقات موسى، وما وقع في غيبته، وسؤال موسى لهارون ومواجهة السامري، دون دمج كل آيات العجل في رواية واحدة إذا اختلف سياقها.",refs:[[7,142,154],[20,83,98]]},
+ {title:"الميقات والألواح وطلب الرؤية",kind:"سرد مباشر وتذكير",note:"تجمع مواضع أخذ الميثاق، والميقات، وطلب الرؤية، والألواح، واختيار موسى لسبعين رجلاً. هذه المشاهد متصلة في بعض المواضع ومختصرة في أخرى.",refs:[[2,51,54],[4,153],[7,142,156]]},
+ {title:"بنو إسرائيل بعد النجاة: الأمر بدخول الأرض",kind:"سرد مباشر",note:"يعرض خطاب موسى لقومه ورفضهم دخول الأرض المقدسة وما أعقبه من حكم التيه كما ورد في النص.",refs:[[5,20,26]]},
+ {title:"موسى والعبد الصالح",kind:"سرد قرآني مع تسمية محدودة",note:"سورة الكهف تسمي موسى في بداية الرحلة، ثم تروي لقاءه بعبد من عباد الله دون أن تسميه في الآيات. لذلك لا تضيف الأداة اسماً لذلك العبد.",refs:[[18,60,82]]},
+ {title:"قارون ومواضع أخرى مرتبطة بسياق موسى",kind:"ذكر مرتبط / تذكير",note:"تضم آيات تذكر موسى أو كتابه أو رسالته في سياقات لاحقة، ومنها قصة قارون في سورة القصص. وجودها هنا لا يعني أنها تروي مرحلة متتابعة زمنياً من حياة موسى.",refs:[[28,76,82],[23,45,49],[25,35,36],[32,23,25],[37,114,122],[40,23,46],[41,45],[46,12],[51,38,40],[6,84,91],[14,5,8]]}
+];
+function isMusaNameToken(word){
+ let stem=norm(word);
+ while(stem){
+  if(stem==="موسي")return true;
+  if(stem.startsWith("يا")&&stem.slice(2)==="موسي")return true;
+  if(stem.startsWith("ي")&&stem.slice(1)==="موسي")return true;
+  if(/^[وفبكل]/.test(stem)){stem=stem.slice(1);continue}
+  break;
+ }
+ return false;
+}
+function renderMusaStory(){
+ const d=mushaf();if(!d){msg("حمّل رواية حفص أولاً لبناء المسار.");return}
+ const all=verses(),byKey=new Map(all.map(v=>[v.surah.number+":"+v.number,v]));
+ const output=out("مسار القصة القرآنية: موسى","بُني هذا المسار من مواضع قرآنية محددة، ثم جرى جلب نص كل آية من الرواية المحمّلة. الترتيب موضوعي مقترح، وليس ادعاءً بأن كل الأحداث حُسم ترتيبها زمنياً.");
+ const direct=all.filter(v=>v.words.some(isMusaNameToken));
+ const stats=el("div","story-summary");
+ [[ "مراحل المسار",musaStoryPhases.length ],[ "آيات يرد فيها اسم موسى صراحةً",direct.length ],[ "الرواية",api()?.getEditions?.()?.[api()?.getCurrentKey?.()]?.name||"المحمّلة" ]].forEach(([label,value])=>{const box=el("div","story-stat");box.append(el("small","",label),el("b","",String(value)));stats.append(box)});
+ output.append(stats);
+ const toolbar=el("div","result-tools"),expand=el("button","tool-button","فتح جميع المراحل"),collapse=el("button","tool-button","طي جميع المراحل");
+ expand.type=collapse.type="button";toolbar.append(expand,collapse);output.append(toolbar);
+ const container=el("div","story-phases");
+ const details=[];
+ musaStoryPhases.forEach((phase,index)=>{
+  const refs=[];
+  phase.refs.forEach(([sn,start,end])=>{
+   for(let n=start;n<=end;n++){const v=byKey.get(sn+":"+n);if(v&&!refs.some(x=>x.index===v.index))refs.push(v)}
+  });
+  const section=el("details","story-phase");section.open=index===0;details.push(section);
+  const summary=el("summary","story-phase-summary");
+  summary.append(el("span","story-phase-number",String(index+1).padStart(2,"0")),el("span","story-phase-title",phase.title),el("span","story-phase-count",refs.length+" آية"));
+  section.append(summary,el("span","story-phase-kind",phase.kind),el("p","research-note",phase.note));
+  const evidence=el("div","story-evidence");
+  refs.forEach(v=>{
+   const card=el("article","story-verse");
+   card.append(verseButton(v),el("p","",v.text));
+   evidence.append(card);
+  });
+  if(!refs.length)evidence.append(el("p","research-note","لم تتوفر هذه الآيات في بيانات الرواية المحمّلة."));
+  section.append(evidence);container.append(section);
+ });
+ expand.onclick=()=>details.forEach(x=>x.open=true);
+ collapse.onclick=()=>details.forEach(x=>x.open=false);
+ output.append(container);
+ const directSection=el("details","story-phase");
+ const directSummary=el("summary","story-phase-summary");
+ directSummary.append(el("span","story-phase-number","★"),el("span","story-phase-title","فهرس الآيات التي تذكر موسى صراحةً"),el("span","story-phase-count",direct.length+" آية"));
+ directSection.append(directSummary,el("p","research-note","هذا فهرس للاسم الصريح بعد تطبيع الرسم وإزالة التشكيل، ويختلف عن عدد آيات القصة؛ فبعض آيات القصة لا تذكر اسم موسى، وبعض مواضع الاسم تذكره عرضاً."));
+ const directList=el("div","story-evidence");
+ direct.forEach(v=>{const card=el("article","story-verse");card.append(verseButton(v),el("p","",v.text));directList.append(card)});
+ directSection.append(directList);output.append(directSection);
+ output.append(el("p","research-note","منهج وحدود: هذه نسخة أولى منظمة لمسار موسى، وليست ادعاءً بحصر كل آية تتصل بالقصة. فهرس الاسم الصريح محسوب من النص المحمّل، أما المراحل فتضم شواهد سردية وتذكيرية منتقاة. لا تُنسب شخصية أو واقعة إلى آية لا تسميها، ولا يُستكمل ما سكت عنه النص. التحليل الحالي مرتبط بالرواية المختارة؛ والفهرس الصرفي إن استُخدم في أدوات أخرى خاص بحفص."));
+ saveButton("مسار القصة القرآنية: موسى","مراحل المسار: "+musaStoryPhases.length+"؛ آيات الاسم الصريح: "+direct.length+"؛ الرواية: "+(api()?.getCurrentKey?.()||"غير محددة")+".");
+}
+
 function run(k){
  if(k==="smart"){runSmartExplorer();return}
  const d=mushaf();if(!d){msg("المصحف لم يكتمل تحميله بعد.");return}
