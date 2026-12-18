@@ -121,3 +121,5 @@ footer{color:#8f897b;border-top-color:#39382f}
 .research-editions{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}
 .edition-chip{border:1px solid #645337;background:#292a21;color:#d7c18e;border-radius:30px;padding:7px 11px;font-size:11px}
 @media(max-width:640px){.tools-toggle{padding:8px 10px}.read-only{display:none}.research-form{display:grid;grid-template-columns:1fr}.research-field{min-width:0}.research-two{display:grid;min-width:0}.research-workspace{padding:16px 12px}.research-workspace .section-heading{align-items:flex-start}.research-workspace .section-heading h2{font-size:23px}}
+
+.cooccur-network{display:block;width:100%;max-width:720px;height:auto;max-height:360px;margin:14px auto 20px;background:#1c201a;border:1px solid #514936;border-radius:14px}
