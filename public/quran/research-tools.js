@@ -32,7 +32,7 @@ function markup(k){
  if(k==="lemma")return field("الكلمة","lm-q","مثال: قلم")+run;
  if(k==="trace")return field("كلمة أو جزء من كلمة","tr-q","مثال: قلم")+sel("نطاق البحث","tr-surah")+run;
  if(k==="numeric")return field("العدد المراد اختباره","nq-number","مثال: 19 أو 7 أو 114")+'<label class="research-field">نوع القياس<select id="nq-metric"><option value="number">رقم السورة</option><option value="verses">عدد آيات السورة</option><option value="words">عدد كلمات السورة</option><option value="letters">عدد حروف السورة</option></select></label>'+run;
- if(k==="frequency")return sel("نطاق الإحصاء","fq-surah")+'<label class="research-field">عدد النتائج<select id="fq-limit"><option>20</option><option>50</option><option>100</option></select></label>'+run;
+ if(k==="frequency")return sel("نطاق الإحصاء","fq-surah")+run;
  if(k==="cooccur")return field("الكلمة","co-q","مثال: الليل")+sel("نطاق البحث","co-surah")+run;
  if(k==="phrase")return field("العبارة المتتابعة","ph-q","اكتب العبارة دون تشكيل")+sel("نطاق البحث","ph-surah")+run;
  if(k==="related")return field("كلمة للانطلاق منها","re-q","مثال: القلم")+sel("نطاق البحث","re-surah")+run;
@@ -93,10 +93,33 @@ function run(k){
   saveButton("مسار الكلمة "+q,"عدد الورود: "+found.length+".");return;
  }
  if(k==="frequency"){
-  const s=num("fq-surah"),limit=num("fq-limit")||20,m=new Map();
-  scope(s).forEach(v=>v.words.forEach(w=>{const x=norm(w);if(x)m.set(x,(m.get(x)||0)+1)}));
-  const rows=[...m].sort((a,b)=>b[1]-a[1]).slice(0,limit),o=out("إحصاء الكلمات","بعد إزالة التشكيل وتوحيد الألفات والياء المقصورة. النطاق: "+(s?d.surahs[s-1].name_ar:"كل القرآن"));
-  o.append(table(["اللفظ الموحّد","عدد الورود"],rows));saveButton("إحصاء الكلمات","أكثر الكلمات وروداً في "+(s?d.surahs[s-1].name_ar:"القرآن كاملاً"));return;
+  const s=num("fq-surah"),selected=scope(s),all=vs,localCounts=new Map(),totalCounts=new Map();
+  selected.forEach(v=>v.words.forEach(w=>{const x=norm(w);if(x)localCounts.set(x,(localCounts.get(x)||0)+1)}));
+  all.forEach(v=>v.words.forEach(w=>{const x=norm(w);if(x)totalCounts.set(x,(totalCounts.get(x)||0)+1)}));
+  const rows=[...localCounts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"ar"));
+  const label=s?d.surahs[s-1].name_ar:"كل القرآن";
+  const o=out("إحصاء الكلمات","جميع الألفاظ دون حد أعلى للنتائج. أُزيل التشكيل ووُحّدت الألفات والياء المقصورة. النطاق: "+label+". اضغط على اللفظ لعرض مواضعه.");
+  const t=table(["اللفظ","وروده في النطاق","وروده في القرآن","عرض الآيات"],rows.map(([word,count])=>[word,count,totalCounts.get(word)||0,"عرض"]));
+  const body=t.querySelector("tbody");
+  rows.forEach(([word,count],i)=>{
+   const tr=body.children[i],wordCell=tr.children[0],actionCell=tr.children[3];
+   const open=()=>showWordOccurrences(word,selected,label);
+   const wb=el("button","frequency-word",word);wb.type="button";wb.title="عرض جميع الآيات التي ورد فيها اللفظ";wb.addEventListener("click",open);wordCell.replaceChildren(wb);
+   const ab=el("button","frequency-open","عرض الآيات");ab.type="button";ab.addEventListener("click",open);actionCell.replaceChildren(ab);
+  });
+  o.append(t);
+  const detail=el("section","frequency-details");detail.id="frequency-details";detail.setAttribute("aria-live","polite");o.append(detail);
+  saveButton("إحصاء الكلمات","عدد الألفاظ المختلفة: "+rows.length+" في "+label+".");
+  function showWordOccurrences(word,versesInScope,scopeLabel){
+   const target=R("frequency-details"),hits=versesInScope.filter(v=>v.words.some(w=>norm(w)===word));
+   target.replaceChildren(el("h3","research-result-title","مواضع اللفظ: "+word),el("p","research-note","ظهر اللفظ "+(localCounts.get(word)||0)+" مرة في "+scopeLabel+"، و"+(totalCounts.get(word)||0)+" مرة في القرآن كاملاً. عدد الآيات التي ورد فيها ضمن النطاق: "+hits.length+"."));
+   hits.forEach(v=>{
+    const card=el("article","research-verse"),matches=v.words.filter(w=>norm(w)===word).length;
+    card.append(verseButton(v),el("small","", "عدد مرات اللفظ في هذه الآية: "+matches),el("p","",v.text));target.append(card);
+   });
+   target.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
+  return;
  }
  if(k==="cooccur"){
   const q=norm(val("co-q")),s=num("co-surah");if(!q){msg("اكتب كلمة أولاً.");return}
