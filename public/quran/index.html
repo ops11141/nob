@@ -57,7 +57,8 @@
         <select id="match-mode" aria-label="طريقة المطابقة"><option value="lemma">الكلمة وصيغها الصرفية</option><option value="root">الجذر ومشتقاته</option><option value="exact">الكلمة كما هي</option><option value="contains">تطابق داخل الكلمة</option></select>
         <button class="button gold" type="submit">ابحث</button>
       </form>
-      <p class="small-note">البحث الصرفي بالجذر واللِّمّة متاح مبدئياً لحفص عن عاصم اعتماداً على corpus موثق؛ لا نعمّمه على بقية الروايات حتى تتوفر بيانات صرفية مدققة لها.</p>
+      <div class="advanced-search"><label for="prophet-search">بحث مباشر عن اسم نبي</label><select id="prophet-search"><option value="">اختر اسماً لعرض جميع مواضعه</option><option>آدم</option><option>إدريس</option><option>نوح</option><option>هود</option><option>صالح</option><option>إبراهيم</option><option>لوط</option><option>إسماعيل</option><option>إسحاق</option><option>يعقوب</option><option>يوسف</option><option>أيوب</option><option>شعيب</option><option>موسى</option><option>هارون</option><option>داود</option><option>سليمان</option><option>إلياس</option><option>اليسع</option><option>يونس</option><option>زكريا</option><option>يحيى</option><option>عيسى</option><option>محمد</option></select><p class="small-note">اختر الاسم لعرض الآيات التي ورد فيها لفظه صراحة.</p></div>
+      <p class="small-note">البحث الصرفي بالجذر واللِّمّة متاح مبدئياً لحفص. كتابة «محمد» في بحث الجذر تُربط بالجذر (ح م د).</p>
       <div id="search-results" aria-live="polite"></div>
     </section>
 
