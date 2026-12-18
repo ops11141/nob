@@ -167,3 +167,25 @@ footer{color:#8f897b;border-top-color:#39382f}
 @media(max-width:520px){.smart-finding{padding:12px}.smart-intro{padding:13px}.smart-pair-row .tool-button{margin-right:0}}
 
 /* Smart explorer morphology and phrase-analysis layout verified */
+
+
+/* Quranic story path */
+.story-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:16px 0}
+.story-stat{padding:12px;border:1px solid #45483c;border-radius:11px;background:#1b1e19;display:grid;gap:5px}
+.story-stat small{font-size:10px;color:#aaa18e}
+.story-stat b{font-size:18px;color:var(--gold)}
+.story-phases{display:grid;gap:10px;margin-top:14px}
+.story-phase{border:1px solid #414438;border-radius:13px;background:#191c17;padding:0 14px;overflow:hidden}
+.story-phase[open]{border-color:#82704c}
+.story-phase-summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:58px;cursor:pointer}
+.story-phase-summary::-webkit-details-marker{display:none}
+.story-phase-number{display:grid;place-items:center;flex:0 0 30px;height:30px;border:1px solid #756342;border-radius:50%;font-size:11px;color:var(--gold)}
+.story-phase-title{flex:1;font-weight:700;font-size:13px;color:#e9e1d0}
+.story-phase-count{font-size:10px;color:var(--gold);white-space:nowrap}
+.story-phase-kind{display:inline-block;margin:0 0 7px;padding:4px 8px;border-radius:20px;background:#293d35;color:#c5b184;font-size:10px}
+.story-evidence{display:grid;gap:9px;padding:7px 0 15px}
+.story-verse{padding:12px;border:1px solid #383d33;border-radius:10px;background:#20231e}
+.story-verse .tool-button{margin-bottom:8px;background:#2b3027;border-color:#55503d;color:#d7c18f}
+.story-verse p{font:22px/2.05 Amiri,serif;color:#eee6d6;margin:3px 0 0}
+.story-phase>.research-note{line-height:1.8}
+@media(max-width:520px){.story-summary{grid-template-columns:1fr}.story-phase{padding:0 10px}.story-phase-summary{gap:7px}.story-phase-title{font-size:12px}.story-verse p{font-size:20px}}
