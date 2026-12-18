@@ -77,6 +77,19 @@
     <section class="panel reader-panel">
       <div class="section-heading"><div><span class="kicker">03 / القراءة</span><h2>تصفّح المصحف</h2></div><span id="reader-edition" class="reader-label">حفص عن عاصم</span></div>
       <div class="reader-controls"><label for="surah-select">السورة</label><select id="surah-select" disabled><option>حمّل الرواية أولاً</option></select><label for="font-size">حجم الخط</label><input id="font-size" type="range" min="25" max="42" value="32"></div>
+      <details class="reader-display-options" open>
+        <summary>إعدادات علامات المصحف والتلوين</summary>
+        <div class="reader-options-grid">
+          <label><input id="show-waqf" type="checkbox" checked> إظهار علامات الوقف والسجود</label>
+          <label><input id="show-divisions" type="checkbox" checked> إظهار الجزء والحزب</label>
+          <label><input id="highlight-allah" type="checkbox"> تمييز لفظ الجلالة «الله»</label>
+          <label class="custom-highlight-label">تمييز كلمة تختارها
+            <input id="custom-highlight-word" type="text" placeholder="مثال: ربك" maxlength="30">
+          </label>
+          <label class="custom-color-label">لون التمييز <input id="custom-highlight-color" type="color" value="#d8b66b"></label>
+        </div>
+        <p class="small-note">التلوين هنا لتمييز الألفاظ المختارة، وليس ألوان أحكام التجويد.</p>
+      </details>
       <div id="reader-content" class="reader-content"><div class="empty-state">اختر رواية واضغط «تحميل الرواية» لبدء القراءة.</div></div>
     </section>
 
