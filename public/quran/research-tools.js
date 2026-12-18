@@ -353,7 +353,7 @@ async function runWordMeaning(){
  const stats=el("div","meaning-stats");
  [["مرات الورود",occurrences],["الآيات",hits.length],["السور",surahCounts.size]].forEach(([label,value])=>{const x=el("div","meaning-stat");x.append(el("small","",label),el("b","",String(value)));stats.append(x)});
  o.append(stats);
- if(!hits.length){o.append(el("p","research-note","لم يظهر تطابق بهذه الطريقة. جرّب اللفظ دون تشكيل أو استخدم المطابقة الجزئية."));return}
+ if(!hits.length){o.append(el("p","research-note","لم يظهر تطابق قرآني بهذه الطريقة. سيظل بإمكانك الاطلاع على المدخل المعجمي أدناه؛ فالمعجم مستقل عن وجود اللفظ في النص المحمّل."));}
  o.append(el("h4","research-subtitle","الصيغ التي طابقت البحث"));
  o.append(table(["الصيغة في النص بعد التطبيع","عدد الورود"],[...forms].sort((a,b)=>b[1]-a[1]).map(([word,count])=>[word,count])));
  o.append(el("h4","research-subtitle","مواضع الكلمة في الآيات"));
