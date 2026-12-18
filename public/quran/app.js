@@ -197,17 +197,15 @@ async function renderSearch(query,mode){
 }
 const PROPHET_NAMES={"آدم":["ادم"],"إدريس":["ادريس"],"نوح":["نوح"],"هود":["هود"],"صالح":["صالح"],"إبراهيم":["ابراهيم"],"لوط":["لوط"],"إسماعيل":["اسماعيل"],"إسحاق":["اسحاق"],"يعقوب":["يعقوب"],"يوسف":["يوسف"],"أيوب":["ايوب"],"شعيب":["شعيب"],"موسى":["موسي"],"هارون":["هارون"],"داود":["داود"],"سليمان":["سليمان"],"إلياس":["الياس"],"اليسع":["اليسع"],"يونس":["يونس"],"زكريا":["زكريا"],"يحيى":["يحيي"],"عيسى":["عيسي"],"محمد":["محمد","احمد"]};
 function isProphetNameToken(word,aliases){
- const token=searchKey(word);
- if(aliases.includes(token))return true;
- // معالجة نداء «يا موسى» حين تأتي الياء والألف متصلتين بالاسم في الكلمة نفسها.
- if(token.startsWith("يا")&&aliases.includes(token.slice(2)))return true;
- // رسم ألف النداء الصغيرة قد يُحذف عند إزالة علامات الضبط، فيبقى حرف الياء متصلاً بالاسم.
- if(token.startsWith("ي")&&aliases.includes(token.slice(1)))return true;
- // أسماء الأنبياء قد تتصل بها حروف العطف والجر في رسم الكلمة.
- let stem=token;
- while(stem.length>1&&/^[وفبكل]/.test(stem)){
-   stem=stem.slice(1);
+ let stem=searchKey(word);
+ // يدعم الاسم منفرداً، وحروف العطف والجر، ونداء «يا» المتصل بالاسم.
+ while(stem.length){
    if(aliases.includes(stem))return true;
+   if(stem.startsWith("يا")&&aliases.includes(stem.slice(2)))return true;
+   // ألف النداء الصغيرة قد تُحذف مع التشكيل فيبقى حرف الياء.
+   if(stem.startsWith("ي")&&aliases.includes(stem.slice(1)))return true;
+   if(/^[وفبكل]/.test(stem)){stem=stem.slice(1);continue;}
+   break;
  }
  return false;
 }
