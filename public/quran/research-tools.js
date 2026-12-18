@@ -2,7 +2,7 @@ const groups=[
 {title:"اللغة والجذور",items:[["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
 {title:"الحروف والأعداد",items:[["letters","إحصاء الحروف"],["abjad","حساب الجُمّل"],["muqattaat","الحروف المقطعة"],["numeric","اختبار الأنماط العددية"]]},
-{title:"الاستكشاف",items:[["discover","اكتشف بنفسك"],["editions","القراءات والروايات"],["saved","سجل الاكتشافات"]]}
+{title:"الاستكشاف",items:[["smart","المستكشف الذكي"],["discover","اكتشف بنفسك"],["editions","القراءات والروايات"],["saved","سجل الاكتشافات"]]}
 ];
 const R=id=>document.getElementById(id), norm=s=>String(s||"").normalize("NFC").replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").trim();
 const stop=new Set("من في على الى عن ما لا ان هو هي هم هن كان كانت ثم قد يا هذا هذه ذلك تلك الذي التي الذين".split(" "));
@@ -40,6 +40,7 @@ function markup(k){
  if(k==="letters")return sel("نطاق الإحصاء","lt-surah")+'<label class="research-check"><input type="checkbox" id="lt-normal" checked> توحيد أشكال الألف والياء</label>'+run;
  if(k==="abjad")return field("نص اختياري لحساب قيمته","ab-q","اتركه فارغاً لحساب سورة مختارة")+sel("السورة عند ترك النص فارغاً","ab-surah")+'<p class="research-note">طريقة الحساب: أبجد هوز حطي كلمن سعفص قرشت؛ الهمزات ألف، والتاء المربوطة هاء، والألف المقصورة ياء.</p>'+run;
  if(k==="muqattaat")return '<p class="research-note">يحصي الأداة حروف الفواتح داخل نص السورة كاملاً. هذا إحصاء وصفي لا يثبت دلالة عددية.</p>'+run;
+ if(k==="smart")return '<div class="smart-intro"><span class="smart-orb">✧</span><div><b>جلسة استكشاف شاملة</b><p>يفحص المستكشف نص الرواية المحمّلة كاملاً، ويجمع نتائج الإحصاء والاقتران والتوزيع بين السور، ثم يقترح أسئلة تفتح مسارات جديدة للبحث.</p></div></div><label class="research-check"><input type="checkbox" id="smart-include-rare" checked> تضمين الألفاظ قليلة الورود</label><label class="research-check"><input type="checkbox" id="smart-include-pairs" checked> تضمين الاقترانات اللفظية</label><button type="button" class="button gold" id="research-run">ابدأ الاستكشاف</button>';
  if(k==="discover")return '<label class="research-field">عدد النتائج<select id="ds-limit"><option>15</option><option>30</option><option>50</option></select></label>'+run;
  if(k==="editions")return '<p class="research-note">النصوص الموثقة المتاحة حالياً سبع روايات. لا نعرض الروايات الأخرى قبل توفر نصوص كاملة موثقة.</p><div id="research-editions" class="research-editions"></div><button class="button primary" id="go-edition" type="button">فتح اختيار الرواية</button>';
  if(k==="saved")return '<p class="research-note">تُحفظ الملخصات محلياً في هذا المتصفح.</p><button class="tool-button" id="clear-saved" type="button">مسح السجل المحلي</button>';
@@ -47,7 +48,7 @@ function markup(k){
 }
 function openTool(k){
  chosen=k;const item=groups.flatMap(g=>g.items).find(x=>x[0]===k);if(!item)return;
- R("research-workspace").hidden=false;R("research-title").textContent=item[1];R("research-description").textContent="أداة تحليل مستقلة على نص الرواية المحمّلة.";
+ R("research-workspace").hidden=false;R("research-title").textContent=item[1];R("research-description").textContent=k==="smart"?"استكشاف آلي شامل للأنماط اللفظية والإحصائية في نص المصحف المحمّل.": "أداة تحليل مستقلة على نص الرواية المحمّلة.";
  document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===k));
  closeDrawer();R("research-body").innerHTML='<div class="research-form">'+markup(k)+'</div><div id="research-output" class="research-output"><p class="research-note">حمّل الرواية أولاً ثم نفّذ التحليل.</p></div>';
  fillSurahs();if(mushaf())msg("جاهز للتحليل على النص المحمّل.");
@@ -75,7 +76,124 @@ function verseButton(v){
  b.onclick=()=>{R("surah-select").value=v.surah.number;R("surah-select").dispatchEvent(new Event("change"));document.querySelector(".reader-panel").scrollIntoView({behavior:"smooth"});setTimeout(()=>document.getElementById("reader-ayah-"+v.index)?.scrollIntoView({behavior:"smooth",block:"center"}),100)};
  return b;
 }
+
+function smartFinding(title,kind,description){
+ const card=el("section","smart-finding");
+ const head=el("div","smart-finding-head");
+ head.append(el("span","smart-kind",kind),el("h4","",title));
+ card.append(head,el("p","research-note",description));
+ return card;
+}
+function smartEvidenceList(container,records,limit=4){
+ const list=el("div","smart-evidence");
+ records.slice(0,limit).forEach(v=>{
+  const item=el("article","smart-evidence-item");
+  item.append(verseButton(v),el("p","",v.text));
+  list.append(item);
+ });
+ if(records.length>limit)list.append(el("p","research-note","توجد "+records.length+" آية في هذا المسار؛ عُرضت عينة أولية."));
+ container.append(list);
+}
+async function runSmartExplorer(){
+ const d=mushaf();if(!d){msg("حمّل إحدى الروايات أولاً.");return}
+ const output=out("المستكشف الذكي","بدأ فحص النص كاملاً. كل نتيجة أدناه مرتبطة بإحصاء قابل لإعادة الفحص، وليست تفسيراً أو حكماً على المعنى.");
+ output.append(el("p","research-note","جارٍ تحليل الكلمات والآيات وتوزيع الألفاظ بين السور…"));
+ await new Promise(resolve=>requestAnimationFrame(resolve));
+ const vs=verses(),wordStats=new Map(),pairStats=new Map(),surahStats=new Map();
+ let totalWords=0,totalLetters=0;
+ const letterCounts=new Map();
+ vs.forEach(v=>{
+  let ss=surahStats.get(v.surah.number);
+  if(!ss){ss={surah:v.surah,words:0,unique:new Set()};surahStats.set(v.surah.number,ss)}
+  const verseWords=[];
+  v.words.forEach(w=>{
+   const key=norm(w);if(!key)return;
+   totalWords++;ss.words++;ss.unique.add(key);
+   let stat=wordStats.get(key);
+   if(!stat){stat={word:key,count:0,verses:[],surahs:new Set()};wordStats.set(key,stat)}
+   stat.count++;stat.surahs.add(v.surah.number);
+   if(!stat.verses.some(x=>x.index===v.index))stat.verses.push(v);
+   if(!stop.has(key)&&key.length>=3)verseWords.push(key);
+   [...key].forEach(ch=>{if(/[\u0621-\u064A\u0671]/.test(ch)){totalLetters++;letterCounts.set(ch,(letterCounts.get(ch)||0)+1)}});
+  });
+  const unique=[...new Set(verseWords)].sort((a,b)=>a.localeCompare(b,"ar"));
+  for(let i=0;i<unique.length;i++)for(let j=i+1;j<unique.length;j++){
+   const key=unique[i]+"\u0000"+unique[j];
+   let pair=pairStats.get(key);
+   if(!pair){pair={a:unique[i],b:unique[j],verses:[]};pairStats.set(key,pair)}
+   if(!pair.verses.some(x=>x.index===v.index))pair.verses.push(v);
+  }
+ });
+ const across=[...wordStats.values()].filter(x=>x.surahs.size>=4&&!stop.has(x.word)&&x.word.length>=3)
+  .sort((a,b)=>b.surahs.size-a.surahs.size||b.count-a.count).slice(0,8);
+ const rare=R("smart-include-rare")?.checked?[...wordStats.values()].filter(x=>x.count===1&&!stop.has(x.word)&&x.word.length>=3).sort((a,b)=>a.word.localeCompare(b.word,"ar")).slice(0,12):[];
+ const pairs=R("smart-include-pairs")?.checked?[...pairStats.values()].filter(x=>x.verses.length>=2)
+  .sort((a,b)=>b.verses.length-a.verses.length||a.a.localeCompare(b.a,"ar")).slice(0,8):[];
+ const diversity=[...surahStats.values()].filter(x=>x.words>=100).map(x=>({...x,ratio:x.unique.size/x.words}))
+  .sort((a,b)=>b.ratio-a.ratio);
+ const highest=diversity[0],lowest=diversity[diversity.length-1];
+ const summary=smartFinding("صورة عامة عن النص","ملخص الفحص","الأرقام محسوبة من الرواية المحمّلة حالياً بعد إزالة التشكيل وتوحيد صور الألف والياء المقصورة.");
+ summary.append(table(["المؤشر","النتيجة"],[
+  ["الرواية",api()?.getEditions?.()?.[api()?.getCurrentKey?.()]?.name||"الرواية المحمّلة"],
+  ["السور",d.surahs.length],["الآيات",vs.length],["الكلمات",totalWords],
+  ["الألفاظ المختلفة بعد التطبيع",wordStats.size],["الحروف العربية",totalLetters],
+  ["الألفاظ الممتدة عبر 4 سور فأكثر",across.length],["أزواج الألفاظ المشتركة في آيتين فأكثر",pairs.length]
+ ]));
+ output.replaceChildren(summary);
+ if(across.length){
+  const card=smartFinding("ألفاظ تتكرر عبر سور متعددة","انتشار لفظي","هذه ألفاظ ظهرت في أربع سور مختلفة على الأقل. الانتشار وحده لا يثبت وحدة الموضوع أو المعنى.");
+  const t=table(["اللفظ","مرات الورود","عدد السور"],across.map(x=>[x.word,x.count,x.surahs.size]));
+  const body=t.querySelector("tbody");
+  across.forEach((x,i)=>{
+   const btn=el("button","smart-word",x.word);btn.type="button";
+   btn.onclick=()=>{let box=card.querySelector(".smart-expanded");if(box)box.remove();box=el("div","smart-expanded");box.append(el("p","research-note","شواهد اللفظ «"+x.word+"» — "+x.verses.length+" آية."));smartEvidenceList(box,x.verses,12);card.append(box)};
+   body.children[i].children[0].replaceChildren(btn);
+  });
+  card.append(t);output.append(card);
+ }
+ if(rare.length){
+  const card=smartFinding("ألفاظ قليلة الورود","ورود مفرد","هذه ألفاظ ظهرت مرة واحدة وفق التطبيع اللفظي المستخدم. الندرة الإحصائية ليست دلالة بحد ذاتها.");
+  const t=table(["اللفظ","السورة","رقم الآية"],rare.map(x=>[x.word,x.verses[0].surah.name_ar,x.verses[0].number]));
+  const body=t.querySelector("tbody");
+  rare.forEach((x,i)=>{
+   const btn=el("button","smart-word",x.word);btn.type="button";
+   btn.onclick=()=>{let box=card.querySelector(".smart-expanded");if(box)box.remove();box=el("div","smart-expanded");smartEvidenceList(box,x.verses,1);card.append(box)};
+   body.children[i].children[0].replaceChildren(btn);
+  });
+  card.append(t);output.append(card);
+ }
+ if(pairs.length){
+  const card=smartFinding("اقترانات لفظية متكررة","اقتران داخل الآية","يرصد هذا القسم لفظين اجتمعا في أكثر من آية. الاقتران وصف لمجاورة الألفاظ وليس استنتاجاً لعلاقة معنوية.");
+  pairs.forEach(pair=>{
+   const row=el("div","smart-pair-row");
+   row.append(el("b","",pair.a+"  ×  "+pair.b),el("span","",pair.verses.length+" آيات"));
+   const toggle=el("button","tool-button","عرض الشواهد");toggle.type="button";
+   toggle.onclick=()=>{let box=row.querySelector(".smart-expanded");if(box){box.remove();toggle.textContent="عرض الشواهد";return}box=el("div","smart-expanded");smartEvidenceList(box,pair.verses,5);row.append(box);toggle.textContent="إخفاء الشواهد"};
+   row.append(toggle);card.append(row);
+  });
+  output.append(card);
+ }
+ if(highest&&lowest){
+  const card=smartFinding("مقارنة التنوع اللفظي بين السور","مقارنة إحصائية","مؤشر التنوع هنا = عدد الألفاظ المختلفة ÷ عدد الكلمات بعد التطبيع. اقتصر الترتيب على السور التي تتجاوز 100 كلمة لتقليل أثر قصر السورة.");
+  card.append(table(["المؤشر","السورة","عدد الكلمات","ألفاظ مختلفة","النسبة"],[
+   ["أعلى نسبة",highest.surah.name_ar,highest.words,highest.unique.size,(highest.ratio*100).toFixed(1)+"%"],
+   ["أقل نسبة",lowest.surah.name_ar,lowest.words,lowest.unique.size,(lowest.ratio*100).toFixed(1)+"%"]
+  ]));
+  output.append(card);
+ }
+ const questions=smartFinding("أسئلة يفتحها الفحص","مسارات للتدبر","هذه أسئلة مقترحة لمراجعة النص بنفسك، وليست إجابات أو تفسيرات جاهزة.");
+ if(across[0])questions.append(el("p","smart-question","ما أوجه الاختلاف بين مواضع لفظ «"+across[0].word+"» في السور التي ورد فيها؟"));
+ if(pairs[0])questions.append(el("p","smart-question","ما السياقات المختلفة التي اجتمع فيها اللفظان «"+pairs[0].a+"» و«"+pairs[0].b+"»؟"));
+ if(rare[0])questions.append(el("p","smart-question","ما موضع اللفظ «"+rare[0].word+"» في الآية، وما الألفاظ المحيطة به؟"));
+ if(highest&&lowest)questions.append(el("p","smart-question","ما الذي يفسر اختلاف مؤشر التنوع اللفظي بين "+highest.surah.name_ar+" و"+lowest.surah.name_ar+"؟ افحص النص والسياق قبل أي استنتاج."));
+ output.append(questions);
+ const note=el("p","research-note","حدود الفحص: التحليل هنا آلي ولفظي على الرواية المختارة فقط. لا يثبت التشابه اللفظي ترابطاً معنوياً، ولا تمثل النتائج تفسيراً أو حكماً على قصد النص. يمكن إعادة الفحص بعد اختيار رواية أخرى.");
+ output.append(note);
+ saveButton("جلسة المستكشف الذكي","فحص "+vs.length+" آية و"+totalWords+" كلمة و"+wordStats.size+" لفظاً مختلفاً. أكثر لفظ انتشاراً: "+(across[0]?.word||"لا يوجد")+".");
+}
+
 function run(k){
+ if(k==="smart"){runSmartExplorer();return}
  const d=mushaf();if(!d){msg("المصحف لم يكتمل تحميله بعد.");return}
  const vs=verses(),scope=n=>vs.filter(v=>!n||v.surah.number===n),counts=()=>{const m=new Map();d.words.forEach(w=>{const x=norm(w);if(x)m.set(x,(m.get(x)||0)+1)});return m};
  if(k==="root"||k==="lemma"){
