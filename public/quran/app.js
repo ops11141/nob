@@ -201,6 +201,8 @@ function isProphetNameToken(word,aliases){
  if(aliases.includes(token))return true;
  // معالجة نداء «يا موسى» حين تأتي الياء والألف متصلتين بالاسم في الكلمة نفسها.
  if(token.startsWith("يا")&&aliases.includes(token.slice(2)))return true;
+ // رسم ألف النداء الصغيرة قد يُحذف عند إزالة علامات الضبط، فيبقى حرف الياء متصلاً بالاسم.
+ if(token.startsWith("ي")&&aliases.includes(token.slice(1)))return true;
  // أسماء الأنبياء قد تتصل بها حروف العطف والجر في رسم الكلمة.
  let stem=token;
  while(stem.length>1&&/^[وفبكل]/.test(stem)){
