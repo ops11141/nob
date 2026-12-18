@@ -171,13 +171,25 @@ async function renderSearch(query,mode){
     root.textContent="جارٍ تحميل فهرس التحليل الصرفي…";
     try{
       const morph=await loadMorphology(),bw=arabicToBwConsonants(query);
-      let indexes=[];
+      let indexes=[],sourceLabel=mode==="root"?"الجذر · Quranic Arabic Corpus v0.4":"اللِّمّة · Quranic Arabic Corpus v0.4";
       if(mode==="root"){const namedRoots={"محمد":"Hmd","احمد":"Hmd"};const resolved=namedRoots[searchKey(query)]||bw;indexes=morph.rootIndex[resolved]||[];}
       else{
         const keys=Object.keys(morph.lemmaIndex).filter(key=>stripBwVowels(key)===bw);
         indexes=[...new Set(keys.flatMap(key=>morph.lemmaIndex[key]))].sort((a,b)=>a-b);
       }
-      showResults(groupGlobalWordIndexes(indexes,surahFilter),query,mode,mode==="root"?"الجذر · Quranic Arabic Corpus v0.4":"اللِّمّة · Quranic Arabic Corpus v0.4");
+      // إذا لم ينتج البحث الصرفي مدخلاً، لا نُسقط الكلمة من النتائج:
+      // نرجع إلى مطابقة نصية جزئية بعد إزالة التشكيل، مثل «سامر» ← «سامراً».
+      if(!indexes.length){
+        const fallback=[];
+        for(let ai=0;ai<mushaf.ayah_starts.length;ai++){
+          const verse=ayahRecord(mushaf,ai);
+          if(surahFilter&&verse.surah.number!==surahFilter)continue;
+          verse.words.forEach((word,offset)=>{if(searchKey(word).includes(needle))fallback.push(verse.start+offset);});
+        }
+        indexes=fallback;
+        sourceLabel="مطابقة نصية احتياطية · بعد إزالة التشكيل";
+      }
+      showResults(groupGlobalWordIndexes(indexes,surahFilter),query,mode,sourceLabel);
     }catch(error){root.textContent=error.message;}
     return;
   }
