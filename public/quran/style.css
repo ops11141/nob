@@ -257,3 +257,8 @@ footer{color:#8f897b;border-top-color:#39382f}
 .meaning-dictionary-result{white-space:pre-wrap;max-height:320px;overflow:auto;padding:11px;background:#191c17;border:1px solid #414438;border-radius:9px;color:#ddd3c0;font-size:12px;line-height:1.9}
 .meaning-dictionary-link{display:inline-block;margin-top:10px;color:#e0c58a;font-size:12px;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:520px){.meaning-stats{grid-template-columns:1fr 1fr}.meaning-stat:last-child{grid-column:1/-1}.meaning-verse{padding:10px}.meaning-verse-text{font-size:20px}}
+
+.meaning-context-title{display:block;color:#e2ca91;font-size:14px;line-height:1.8;margin-bottom:8px}
+.meaning-analysis-text{margin:8px 0 2px;color:#e7dfcf;font-size:13px;line-height:2}
+.meaning-analysis-conclusion{padding:13px;margin:12px 0;border-right:3px solid #b99a5c;background:#29291f;border-radius:8px;color:#f0e6d1;font-size:14px;line-height:2.1}
+.meaning-verse .meaning-meta{line-height:1.9;white-space:normal}
