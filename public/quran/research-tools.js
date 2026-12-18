@@ -300,6 +300,7 @@ function renderMusaStory(){
 
 function run(k){
  if(k==="smart"){runSmartExplorer();return}
+ if(k==="story"){renderMusaStory();return}
  const d=mushaf();if(!d){msg("المصحف لم يكتمل تحميله بعد.");return}
  const vs=verses(),scope=n=>vs.filter(v=>!n||v.surah.number===n),counts=()=>{const m=new Map();d.words.forEach(w=>{const x=norm(w);if(x)m.set(x,(m.get(x)||0)+1)});return m};
  if(k==="root"||k==="lemma"){
