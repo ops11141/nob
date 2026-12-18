@@ -103,7 +103,17 @@ function run(k){
   const m=new Map(),hits=scope(s).filter(v=>v.words.some(w=>norm(w).includes(q)));
   hits.forEach(v=>new Set(v.words.map(norm).filter(w=>w&&w!==q&&w.length>1)).forEach(w=>m.set(w,(m.get(w)||0)+1)));
   const rows=[...m].sort((a,b)=>b[1]-a[1]).slice(0,30),o=out("الكلمات المقترنة","عدد الآيات التي اجتمعت فيها الكلمة الأخرى مع «"+q+"»، وليس عدد مرات تكرارها داخل الآية. "+hits.length+" آية.");
-  o.append(table(["الكلمة","عدد الآيات"],rows));hits.slice(0,10).forEach(v=>{const c=el("div","research-verse");c.append(verseButton(v),el("p","",v.text));o.append(c)});saveButton("اقتران "+q,"ظهر في "+hits.length+" آية.");return;
+  o.append(table(["الكلمة","عدد الآيات"],rows));
+  if(rows.length){const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 600 340");svg.setAttribute("class","cooccur-network");svg.setAttribute("role","img");svg.setAttribute("aria-label","شبكة الكلمات التي تقترن مع "+q);
+   const cx=300,cy=166,top=rows.slice(0,8);top.forEach((item,i)=>{const angle=-Math.PI/2+(Math.PI*2*i/top.length),x=cx+Math.cos(angle)*205,y=cy+Math.sin(angle)*112;
+    const line=document.createElementNS(ns,"line");line.setAttribute("x1",cx);line.setAttribute("y1",cy);line.setAttribute("x2",x);line.setAttribute("y2",y);line.setAttribute("stroke","#8b7447");line.setAttribute("stroke-width",String(1+Math.min(3,item[1]/Math.max(1,top[0][1])*3)));svg.append(line);
+    const circle=document.createElementNS(ns,"circle");circle.setAttribute("cx",x);circle.setAttribute("cy",y);circle.setAttribute("r","34");circle.setAttribute("fill","#2b332a");circle.setAttribute("stroke","#b99a5e");svg.append(circle);
+    const label=document.createElementNS(ns,"text");label.setAttribute("x",x);label.setAttribute("y",y+5);label.setAttribute("text-anchor","middle");label.setAttribute("fill","#eee5d4");label.setAttribute("font-size","14");label.textContent=item[0].length>10?item[0].slice(0,10)+"…":item[0];svg.append(label);
+   });
+   const center=document.createElementNS(ns,"circle");center.setAttribute("cx",cx);center.setAttribute("cy",cy);center.setAttribute("r","43");center.setAttribute("fill","#59472c");center.setAttribute("stroke","#d0b77f");center.setAttribute("stroke-width","2");svg.append(center);
+   const centerText=document.createElementNS(ns,"text");centerText.setAttribute("x",cx);centerText.setAttribute("y",cy+5);centerText.setAttribute("text-anchor","middle");centerText.setAttribute("fill","#fff4dc");centerText.setAttribute("font-size","16");centerText.textContent=q.length>10?q.slice(0,10)+"…":q;svg.append(centerText);o.append(svg);
+  }
+  hits.slice(0,10).forEach(v=>{const c=el("div","research-verse");c.append(verseButton(v),el("p","",v.text));o.append(c)});saveButton("اقتران "+q,"ظهر في "+hits.length+" آية.");return;
  }
  if(k==="phrase"){
   const q=norm(val("ph-q")),s=num("ph-surah"),terms=q.split(/\s+/).filter(Boolean);if(!q){msg("اكتب عبارة أولاً.");return}
