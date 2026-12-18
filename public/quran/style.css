@@ -7,3 +7,79 @@
 @media print{.topbar,footer,.hero,.edition-panel,.reader-panel,.search-form,.advanced-search,.result-tools{display:none!important}body{background:white}.panel{border:0;box-shadow:none}.result-ayah{break-inside:avoid}.related-verses{display:none}}
 
 .search-filters{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;margin:14px 0 8px;padding:12px 14px;background:#f7f5ef;border:1px solid var(--line);border-radius:11px}.search-filters label{font-size:12px;font-weight:700;color:var(--green)}.search-filters select{width:100%}.search-filters span{grid-column:1/-1;font-size:10px;color:var(--muted)}@media(max-width:640px){.search-filters{grid-template-columns:1fr}.search-filters span{grid-column:auto}}
+
+
+/* Mishkat dark antique-gold theme */
+:root{
+  color-scheme:dark;
+  --green:#315b55;
+  --green2:#244943;
+  --gold:#b99a5e;
+  --ink:#e7e0d1;
+  --muted:#a69f8e;
+  --paper:#111410;
+  --line:#39382f;
+  --white:#1b1e19;
+  --soft:#25271f;
+}
+body{background:radial-gradient(ellipse at 50% -15%,#29271d 0%,#171a15 42%,#10130f 100%);color:var(--ink)}
+.topbar{background:#171a15;border-bottom:1px solid #51452f;color:#eee5d3}
+.brand-mark{border-color:#8d7447;color:#c6a86d;background:#22231c}
+.brand small,.read-only{color:#bdb39e}
+.read-only i{background:#a98c55}
+.hero{background:linear-gradient(125deg,#20251f 0%,#263c35 58%,#30291d 100%);border:1px solid #665438;box-shadow:0 18px 50px #0005}
+.hero-pattern{opacity:.13}
+.hero-copy{color:#d0c8b8}
+.hero-stats b{color:#c6a86d}
+.hero-stats span{color:#c1b8a6}
+.panel{background:linear-gradient(145deg,#20231e,#1a1d18);border-color:#3b3a30;box-shadow:0 12px 32px #0004}
+.section-heading h2{color:#eee5d4}
+.status,.reader-label{background:#2a2c24;color:#c1b69f;border:1px solid #464133}
+select,input{color:var(--ink)}
+select{background:#20231e;border-color:#494638;color:#e7e0d1}
+.button.primary{background:#315b55;color:#f2eee4;border:1px solid #52756c}
+.button.primary:hover{background:#3b6961}
+.button.gold{background:#a98b54;color:#171811}
+.notice{background:#29261e;border-right-color:#b99a5e;color:#c8bea9}
+.muted,.small-note{color:#aaa28f}
+.search-form input{background:#171a15;border-color:#4a4739;color:#f0e9db}
+.search-form input::placeholder{color:#8f897a}
+.search-form input:focus,select:focus{border-color:#b99a5e;box-shadow:0 0 0 3px #b99a5e24}
+.advanced-search,.search-filters{background:#22251f;border-color:#414033}
+.advanced-search label,.search-filters label{color:#c6a86d}
+.search-symbol{color:#c6a86d}
+.result-summary .count-chip{background:#292b23;color:#d8cfbd;border:1px solid #454233}
+.count-chip b{color:#c6a86d}
+.result-ayah{background:#20231e;border-color:#414034}
+.result-meta{color:#aaa28f}
+.ayah-text{color:#e8dfcc}
+.ayah-text mark{background:#9e8047;color:#fff5df}
+.reader-controls input{accent-color:#b99a5e}
+.reader-content{background:#171b16;border-color:#5a4b32;color:#e8dfcc}
+.surah-title{border-bottom-color:#4a4434}
+.surah-title h3{color:#c4a66a}
+.surah-title span{color:#aaa28f}
+.reader-word{color:#e9e1d0}
+.ayah-number{border-color:#88734c;color:#c4a66a}
+.empty-state{color:#a69f8e}
+.source-note{color:#aaa28f}
+.source-note b{color:#d2bd91}
+.source-note a{color:#c4a66a}
+footer{color:#8f897b;border-top-color:#39382f}
+.related-verses{background:#22251f;border-color:#464335}
+.related-verses summary{color:#d0b77f}
+.related-item{background:#2a2c24}
+.related-item b{color:#c6a86d}
+.related-item p{color:#e8dfcc}
+.tool-button{background:#252820;border-color:#514936;color:#d6c49b}
+.surah-distribution{background:#22251f;border-color:#464335}
+.surah-distribution summary{color:#d0b77f}
+.distribution-row{background:#2a2c24;color:#ddd3c0}
+.distribution-row b{color:#c6a86d}
+@media(hover:hover){.tool-button:hover{background:#34362b;border-color:#8b7447}.button.gold:hover{background:#c0a36b}}
+@media print{
+  :root{color-scheme:light}
+  body{background:white;color:#222}
+  .panel,.result-ayah,.reader-content{background:white;color:#222;border-color:#ddd}
+  .ayah-text,.reader-word,.related-item p{color:#222}
+}
