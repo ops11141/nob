@@ -172,8 +172,34 @@ async function renderSearch(query,mode){
     try{
       const morph=await loadMorphology(),bw=arabicToBwConsonants(query);
       let indexes=[],sourceLabel=mode==="root"?"الجذر · Quranic Arabic Corpus v0.4":"اللِّمّة · Quranic Arabic Corpus v0.4";
-      if(mode==="root"){const namedRoots={"محمد":"Hmd","احمد":"Hmd"};const resolved=namedRoots[searchKey(query)]||bw;indexes=morph.rootIndex[resolved]||[];}
-      else{
+      if(mode==="root"){
+        const namedRoots={"محمد":"Hmd","احمد":"Hmd"};
+        let resolved=namedRoots[searchKey(query)]||bw;
+        // استنتاج الجذر تلقائياً من كلمة قرآنية مكتوبة: نطابق الكلمة مع ألفاظ المصحف،
+        // ثم نقرأ الجذر المسجل صرفياً لذلك الموضع، بدلاً من مطالبة المستخدم بكتابة الجذر.
+        if(!morph.rootIndex[resolved]){
+          const matchingWordIndexes=[];
+          for(let wi=0;wi<mushaf.words.length;wi++){
+            if(searchKey(mushaf.words[wi]).includes(needle))matchingWordIndexes.push(wi);
+          }
+          const inferredRoots=new Set();
+          if(matchingWordIndexes.length){
+            const matched=new Set(matchingWordIndexes);
+            for(const [root,wordIndexes] of Object.entries(morph.rootIndex)){
+              if(wordIndexes.some(index=>matched.has(index)))inferredRoots.add(root);
+            }
+          }
+          if(inferredRoots.size===1){
+            resolved=[...inferredRoots][0];
+            const rootArabic=([...resolved].map(ch=>({"'":"ء","A":"ا","b":"ب","t":"ت","v":"ث","j":"ج","H":"ح","x":"خ","d":"د","*":"ذ","r":"ر","z":"ز","s":"س","$":"ش","S":"ص","D":"ض","T":"ط","Z":"ظ","E":"ع","g":"غ","f":"ف","q":"ق","k":"ك","l":"ل","m":"م","n":"ن","h":"ه","w":"و","y":"ي","Y":"ى","p":"ة","&":"ؤ","}":"ئ"}[ch]||ch)).join(" ");
+            sourceLabel="الجذر المستنتج: "+rootArabic+" · Quranic Arabic Corpus v0.4";
+          }else if(inferredRoots.size>1){
+            indexes=[...new Set([...inferredRoots].flatMap(root=>morph.rootIndex[root]||[]))].sort((a,b)=>a-b);
+            sourceLabel="جذور محتملة متعددة · Quranic Arabic Corpus v0.4";
+          }
+        }
+        if(!indexes.length)indexes=morph.rootIndex[resolved]||[];
+      }else{
         const keys=Object.keys(morph.lemmaIndex).filter(key=>stripBwVowels(key)===bw);
         indexes=[...new Set(keys.flatMap(key=>morph.lemmaIndex[key]))].sort((a,b)=>a-b);
       }
