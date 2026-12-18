@@ -7,7 +7,7 @@ const EDITIONS={
 const DATA_ROOT="https://raw.githubusercontent.com/quran-ws/quran-text/b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/mushaf/";
 const MORPH_URL="./data/morph-index-hafs.json";
 const $=id=>document.getElementById(id);
-let mushaf=null,morphData=null,currentKey="hafs",cache={};
+let mushaf=null,morphData=null,currentKey="hafs",cache={},lastMatches=[],lastQuery="",lastSource="";
 const markPattern=/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g;
 function searchKey(value){
   return value.normalize("NFC").replace(markPattern,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ـ/g,"").trim();
@@ -88,7 +88,7 @@ function renderSurah(){
   root.style.setProperty("--reader-size",$("font-size").value+"px");
 }
 function showResults(matches,query,mode,sourceLabel){
-  const root=$("search-results");root.replaceChildren();
+  const root=$("search-results");root.replaceChildren();lastMatches=matches;lastQuery=query;lastSource=sourceLabel;
   const occurrences=matches.reduce((n,x)=>n+x.wordIndexes.length,0);const surahCount=new Set(matches.map(x=>x.ayah.surah.number)).size;
   const summary=document.createElement("div");summary.className="result-summary";
   const c1=document.createElement("div");c1.className="count-chip";c1.innerHTML="<b>"+occurrences+"</b> ورود للكلمة";
@@ -155,10 +155,20 @@ async function renderSearch(query,mode){
     return;
   }
   const matches=[];
+  const terms=needle.split(/\\s+/).filter(Boolean);
   for(let i=0;i<mushaf.ayah_starts.length;i++){
-    const a=ayahRecord(mushaf,i),wordIndexes=[];
-    a.words.forEach((word,offset)=>{const key=searchKey(word);if(mode==="exact"?key===needle:key.includes(needle))wordIndexes.push(a.start+offset);});
-    if(wordIndexes.length)matches.push({ayah:a,wordIndexes});
+    const a=ayahRecord(mushaf,i),wordIndexes=[],keys=a.words.map(searchKey);
+    if(mode==="phrase"&&terms.length>1){
+      for(let at=0;at<=keys.length-terms.length;at++){
+        if(terms.every((term,j)=>keys[at+j]===term))for(let j=0;j<terms.length;j++)wordIndexes.push(a.start+at+j);
+      }
+    }else if(mode==="all"&&terms.length>1){
+      const found=terms.map(term=>keys.map((key,j)=>key===term?j:-1).filter(j=>j>=0));
+      if(found.every(list=>list.length))for(const list of found)for(const j of list)wordIndexes.push(a.start+j);
+    }else{
+      a.words.forEach((word,offset)=>{const key=keys[offset];if(mode==="exact"?key===needle:key.includes(needle))wordIndexes.push(a.start+offset);});
+    }
+    if(wordIndexes.length)matches.push({ayah:a,wordIndexes:[...new Set(wordIndexes)].sort((x,y)=>x-y)});
   }
   showResults(matches,query,mode,EDITIONS[currentKey].name);
 }
