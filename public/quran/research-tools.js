@@ -452,6 +452,7 @@ function run(k){
 function buildNav(){
  const nav=R("research-nav");groups.forEach(g=>{const sec=el("section","drawer-group");sec.append(el("h3","",g.title));g.items.forEach(([k,t])=>{const b=el("button","drawer-tool",t);b.type="button";b.dataset.tool=k;b.onclick=()=>openTool(k);sec.append(b)});nav.append(sec)});
  R("tools-toggle").onclick=()=>{R("research-drawer").classList.add("open");R("research-overlay").hidden=false};
+ const storyShortcut=R("story-home-shortcut");if(storyShortcut)storyShortcut.addEventListener("click",()=>{R("research-workspace").hidden=false;openTool("story");document.getElementById("research-workspace").scrollIntoView({behavior:"smooth",block:"start"});});
  R("drawer-close").onclick=closeDrawer;R("research-overlay").onclick=closeDrawer;
  R("research-close").onclick=()=>{R("research-workspace").hidden=true};
 }
