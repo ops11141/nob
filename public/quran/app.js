@@ -152,6 +152,7 @@ function renderSurah(){
     const badge=document.createElement("span");badge.className="ayah-number";badge.textContent=a.number;p.append(badge);root.append(p);
   }
   root.style.setProperty("--reader-size",$("font-size").value+"px");
+  root.style.setProperty("--quran-font",JSON.stringify(mushaf.font?.family||"Amiri"));
 }
 function showResults(matches,query,mode,sourceLabel){
   const root=$("search-results");root.replaceChildren();lastMatches=matches;lastQuery=query;lastSource=sourceLabel;
