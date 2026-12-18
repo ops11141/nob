@@ -262,3 +262,11 @@ footer{color:#8f897b;border-top-color:#39382f}
 .meaning-analysis-text{margin:8px 0 2px;color:#e7dfcf;font-size:13px;line-height:2}
 .meaning-analysis-conclusion{padding:13px;margin:12px 0;border-right:3px solid #b99a5c;background:#29291f;border-radius:8px;color:#f0e6d1;font-size:14px;line-height:2.1}
 .meaning-verse .meaning-meta{line-height:1.9;white-space:normal}
+
+
+/* Comparative Quranic word-study presentation */
+.meaning-intro{border-right:3px solid #b99a5c}
+.meaning-section>.research-subtitle{color:#d8bf86}
+.meaning-verse .research-note{margin:10px 0 0;padding:9px 11px;border-right:2px solid #6f765e;background:#252820;border-radius:7px;line-height:1.9}
+.meaning-verse .meaning-analysis-text{padding-top:5px}
+.meaning-analysis-conclusion{line-height:2.15}
