@@ -95,6 +95,18 @@ function showResults(matches,query,mode,sourceLabel){
   const c2=document.createElement("div");c2.className="count-chip";c2.innerHTML="<b>"+matches.length+"</b> آية وردت فيها";
   const c3=document.createElement("div");c3.className="count-chip";c3.textContent=sourceLabel;
   const c4=document.createElement("div");c4.className="count-chip";c4.innerHTML="<b>"+surahCount+"</b> سورة";summary.append(c1,c2,c4,c3);root.append(summary);
+  if(matches.length){
+    const toolbar=document.createElement("div");toolbar.className="result-tools";
+    const copy=document.createElement("button");copy.type="button";copy.className="tool-button";copy.textContent="نسخ مواضع الآيات";
+    copy.addEventListener("click",async()=>{const value=lastMatches.map(x=>x.ayah.surah.name_ar+" "+x.ayah.surah.number+":"+x.ayah.number).join("\n");try{await navigator.clipboard.writeText(value);copy.textContent="تم نسخ المواضع";}catch{copy.textContent="تعذر النسخ";}});
+    const csv=document.createElement("button");csv.type="button";csv.className="tool-button";csv.textContent="تصدير النتائج CSV";
+    csv.addEventListener("click",()=>{const rows=[["السورة","رقم السورة","رقم الآية","النص","عدد التطابقات"],...lastMatches.map(x=>[x.ayah.surah.name_ar,x.ayah.surah.number,x.ayah.number,x.ayah.words.join(" "),x.wordIndexes.length])];const csvText="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob([csvText],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="mishkat-search-results.csv";a.click();URL.revokeObjectURL(url);});
+    const print=document.createElement("button");print.type="button";print.className="tool-button";print.textContent="طباعة النتائج";print.addEventListener("click",()=>window.print());
+    toolbar.append(copy,csv,print);root.append(toolbar);
+    const distribution=new Map();for(const x of matches){const k=x.ayah.surah.number;const v=distribution.get(k)||{name:x.ayah.surah.name_ar,count:0,occ:0};v.count++;v.occ+=x.wordIndexes.length;distribution.set(k,v);}
+    const stats=document.createElement("details");stats.className="surah-distribution";const st=document.createElement("summary");st.textContent="التوزيع حسب السور ("+distribution.size+" سورة)";stats.append(st);
+    const table=document.createElement("div");table.className="distribution-list";[...distribution.entries()].sort((a,b)=>a[0]-b[0]).forEach(([number,v])=>{const line=document.createElement("div");line.className="distribution-row";const name=document.createElement("span");name.textContent=number+" — "+v.name;const amount=document.createElement("b");amount.textContent=v.count+" آية · "+v.occ+" ورود";line.append(name,amount);table.append(line);});stats.append(table);root.append(stats);
+  }
   if(!matches.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="لم نعثر على تطابق في النص أو الفهرس المحدد.";root.append(empty);return;}
   const list=document.createElement("div");list.className="result-list";
   for(const item of matches){
@@ -155,7 +167,7 @@ async function renderSearch(query,mode){
     return;
   }
   const matches=[];
-  const terms=needle.split(/\\s+/).filter(Boolean);
+  const terms=needle.split(/\s+/).filter(Boolean);
   for(let i=0;i<mushaf.ayah_starts.length;i++){
     const a=ayahRecord(mushaf,i),wordIndexes=[],keys=a.words.map(searchKey);
     if(mode==="phrase"&&terms.length>1){
