@@ -163,11 +163,27 @@ async function renderSearch(query,mode){
   showResults(matches,query,mode,EDITIONS[currentKey].name);
 }
 const PROPHET_NAMES={"آدم":["ادم"],"إدريس":["ادريس"],"نوح":["نوح"],"هود":["هود"],"صالح":["صالح"],"إبراهيم":["ابراهيم"],"لوط":["لوط"],"إسماعيل":["اسماعيل"],"إسحاق":["اسحاق"],"يعقوب":["يعقوب"],"يوسف":["يوسف"],"أيوب":["ايوب"],"شعيب":["شعيب"],"موسى":["موسي"],"هارون":["هارون"],"داود":["داود"],"سليمان":["سليمان"],"إلياس":["الياس"],"اليسع":["اليسع"],"يونس":["يونس"],"زكريا":["زكريا"],"يحيى":["يحيي"],"عيسى":["عيسي"],"محمد":["محمد","احمد"]};
+function isProphetNameToken(word,aliases){
+ const token=searchKey(word);
+ if(aliases.includes(token))return true;
+ // أسماء الأنبياء قد تتصل بها حروف العطف والجر في رسم الكلمة.
+ let stem=token;
+ while(stem.length>1&&/^[وفبكل]/.test(stem)){
+   stem=stem.slice(1);
+   if(aliases.includes(stem))return true;
+ }
+ return false;
+}
 function searchProphet(name){
  if(!mushaf){$("search-results").textContent="حمّل الرواية أولاً.";return;}
  const aliases=(PROPHET_NAMES[name]||[name]).map(searchKey),matches=[];
- for(let i=0;i<mushaf.ayah_starts.length;i++){const a=ayahRecord(mushaf,i),wordIndexes=[];a.words.forEach((w,o)=>{if(aliases.includes(searchKey(w)))wordIndexes.push(a.start+o);});if(wordIndexes.length)matches.push({ayah:a,wordIndexes});}
- $("search-input").value=name;$("match-mode").value="exact";showResults(matches,name,"exact","بحث اسم نبي · "+EDITIONS[currentKey].name);
+ for(let i=0;i<mushaf.ayah_starts.length;i++){
+   const a=ayahRecord(mushaf,i),wordIndexes=[];
+   a.words.forEach((w,o)=>{if(isProphetNameToken(w,aliases))wordIndexes.push(a.start+o);});
+   if(wordIndexes.length)matches.push({ayah:a,wordIndexes});
+ }
+ $("search-input").value=name;$("match-mode").value="exact";
+ showResults(matches,name,"exact","مواضع الاسم صراحةً · "+EDITIONS[currentKey].name);
 }
 $("prophet-search").addEventListener("change",e=>{if(e.target.value)searchProphet(e.target.value);});
 $("load-edition").addEventListener("click",activateEdition);
