@@ -28,7 +28,7 @@ function fillSurahs(){
 }
 function markup(k){
  const run='<button type="button" class="button gold" id="research-run">تنفيذ التحليل</button>';
- if(k==="meaning")return '<div class="meaning-intro"><b>دراسة دلالة الكلمة من استعمالها في القرآن</b><p>الآيات وسياقاتها هي الأساس. المعاجم مرجع جانبي مستقل لا يحكم نتيجة التدبر.</p></div>'+field("الكلمة المراد دراستها","wm-q","مثال: أسف")+'<label class="research-field">طريقة المطابقة<select id="wm-mode"><option value="exact">اللفظ بعد إزالة التشكيل</option><option value="contains">كل لفظ يحتوي على الكلمة</option></select></label><p class="research-note">ابدأ باللفظ، ثم أعد البحث بصيغ أخرى عند الحاجة. لا يساوي البحث الجزئي البحث عن الجذر الصرفي.</p>'+'<button type="button" class="button gold" id="research-run">ابدأ دراسة الكلمة</button>';
+ if(k==="meaning")return '<div class="meaning-intro"><b>دراسة دلالة الكلمة من استعمالها في القرآن</b><p>الآيات وسياقاتها هي الأساس. المعاجم مرجع جانبي مستقل لا يحكم نتيجة التدبر.</p></div>'+field("الكلمة المراد دراستها","wm-q","مثال: أسف")+'<label class="research-field">طريقة المطابقة<select id="wm-mode"><option value="exact">اللفظ المطابق بعد إزالة التشكيل</option><option value="contains">كل لفظ يحتوي على الكلمة</option><option value="root">الجذر وجميع مشتقاته</option></select></label><p class="research-note">ابدأ باللفظ، ثم أعد البحث بصيغ أخرى عند الحاجة. لا يساوي البحث الجزئي البحث عن الجذر الصرفي.</p>'+'<button type="button" class="button gold" id="research-run">ابدأ دراسة الكلمة</button>';
  if(k==="root")return field("كلمة أو صيغة قرآنية","rt-q","مثال: السامري")+run;
  if(k==="lemma")return field("الكلمة","lm-q","مثال: قلم")+run;
  if(k==="trace")return field("كلمة أو جزء من كلمة","tr-q","مثال: قلم")+sel("نطاق البحث","tr-surah")+run;
@@ -310,11 +310,21 @@ async function runWordMeaning(){
  if(!q){msg("اكتب كلمة أولاً.");return}
  const d=mushaf();if(!d){msg("حمّل الرواية أولاً.");return}
  const needle=norm(q),all=verses(),hits=[],neighbor=new Map(),forms=new Map(),surahCounts=new Map();
- let occurrences=0;
+ let occurrences=0,rootWordIndexes=null,rootCodes=[];
+ if(mode==="root"){
+  if(api()?.getCurrentKey?.()!=="hafs"){msg("البحث بالجذر متاح حالياً لفهرس حفص فقط. اختر حفص ثم أعد البحث.");return}
+  try{
+   const morph=api()?.getMorphology?.()||await api().loadMorphology(),candidate=new Set();
+   d.words.forEach((word,index)=>{if(norm(word).includes(needle))candidate.add(index)});
+   Object.entries(morph?.rootIndex||{}).forEach(([root,indexes])=>{if(indexes.some(index=>candidate.has(index)))rootCodes.push(root)});
+   if(!rootCodes.length){msg("لم يُعثر على جذر صرفي مرتبط بهذا اللفظ في الفهرس المتاح. جرّب البحث باللفظ أو المطابقة الجزئية.");return}
+   rootWordIndexes=new Set(rootCodes.flatMap(root=>morph.rootIndex[root]||[]));
+  }catch(error){msg("تعذر تحميل الفهرس الصرفي: "+error.message);return}
+ }
  all.forEach(v=>{
   const indexes=[];
   v.words.forEach((w,i)=>{
-   const key=norm(w),match=mode==="contains"?key.includes(needle):key===needle;
+   const key=norm(w),globalIndex=v.start+i,match=mode==="root"?rootWordIndexes.has(globalIndex):mode==="contains"?key.includes(needle):key===needle;
    if(match){indexes.push(i);occurrences++;forms.set(key,(forms.get(key)||0)+1)}
   });
   if(!indexes.length)return;
@@ -327,7 +337,9 @@ async function runWordMeaning(){
    neighbor.set(key,(neighbor.get(key)||0)+1);
   }));
  });
- const o=out("دراسة كلمة: "+q,"المطابقة: "+(mode==="exact"?"لفظ مطابق بعد إزالة التشكيل وتوحيد الألفات والياء المقصورة":"لفظ يحتوي على النص المدخل")+". العدّ من الرواية المحمّلة حالياً: "+(api()?.getEditions?.()?.[api()?.getCurrentKey?.()]?.name||"الرواية الحالية")+".");
+ const matchLabel=mode==="root"?"الجذر ومشتقاته وفق الفهرس الصرفي":mode==="contains"?"كل لفظ يحتوي على النص المدخل":"اللفظ المطابق بعد إزالة التشكيل";
+ const o=out("دراسة كلمة: "+q,"المطابقة: "+matchLabel+". العدّ من الرواية المحمّلة حالياً: "+(api()?.getEditions?.()?.[api()?.getCurrentKey?.()]?.name||"الرواية الحالية")+".");
+ if(mode==="root")o.append(el("p","research-note","الجذور التي طابقت اللفظ المبدئي في الفهرس: "+rootCodes.join("، ")+". عدد رموز الجذر المتطابقة: "+rootCodes.length+". عند تعدد الجذور جُمعت نتائجها مع إظهار هذا الالتباس."));
  const stats=el("div","meaning-stats");
  [["مرات الورود",occurrences],["الآيات",hits.length],["السور",surahCounts.size]].forEach(([label,value])=>{const x=el("div","meaning-stat");x.append(el("small","",label),el("b","",String(value)));stats.append(x)});
  o.append(stats);
