@@ -1,0 +1,157 @@
+const EDITIONS={
+  hafs:{name:"حفص عن عاصم",key:"hafs"},shubah:{name:"شعبة عن عاصم",key:"shubah"},
+  warsh:{name:"ورش عن نافع",key:"warsh"},qalun:{name:"قالون عن نافع",key:"qalun"},
+  duri:{name:"الدوري عن أبي عمرو",key:"duri"},susi:{name:"السوسي عن أبي عمرو",key:"susi"},
+  bazzi:{name:"البزي عن ابن كثير",key:"bazzi"}
+};
+const DATA_ROOT="https://raw.githubusercontent.com/quran-ws/quran-text/b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/mushaf/";
+const MORPH_URL="./data/morph-index-hafs.json";
+const $=id=>document.getElementById(id);
+let mushaf=null,morphData=null,currentKey="hafs",cache={};
+const markPattern=/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g;
+function searchKey(value){
+  return value.normalize("NFC").replace(markPattern,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ـ/g,"").trim();
+}
+function stripBwVowels(value){return value.replace(/[aiuFNK~o]/g,"");}
+const BW={
+  "ء":"'","ا":"A","ب":"b","ت":"t","ث":"v","ج":"j","ح":"H","خ":"x","د":"d","ذ":"*","ر":"r","ز":"z","س":"s","ش":"$","ص":"S","ض":"D","ط":"T","ظ":"Z","ع":"E","غ":"g","ف":"f","ق":"q","ك":"k","ل":"l","م":"m","ن":"n","ه":"h","و":"w","ي":"y","ى":"Y","ة":"p","ؤ":"&","ئ":"}","أ":">","إ":"<","آ":"|","ٱ":"{"
+};
+function arabicToBwConsonants(value){
+  const normalized=value.normalize("NFC").replace(markPattern,"").replace(/[\u0640]/g,"");
+  return [...normalized].map(ch=>BW[ch]??"").join("").replace(/[aiuFNK~o]/g,"");
+}
+function surahForAyah(data,ayahIndex){
+  let found=data.surahs[0];
+  for(const s of data.surahs){if(s.first_ayah<=ayahIndex)found=s;else break;}
+  return found;
+}
+function ayahRecord(data,index){
+  const start=data.ayah_starts[index],end=data.ayah_starts[index+1]??data.words.length;
+  const surah=surahForAyah(data,index);
+  return {index,start,end,surah,number:index-surah.first_ayah+1,words:data.words.slice(start,end)};
+}
+function ayahIndexForWord(data,wordIndex){
+  let lo=0,hi=data.ayah_starts.length-1;
+  while(lo<=hi){const mid=(lo+hi)>>1;if(data.ayah_starts[mid]<=wordIndex)lo=mid+1;else hi=mid-1;}
+  return Math.max(0,hi);
+}
+async function loadEdition(key){
+  if(cache[key])return cache[key];
+  const response=await fetch(DATA_ROOT+key+".json");
+  if(!response.ok)throw new Error("تعذر الوصول إلى ملف الرواية ("+response.status+")");
+  const data=await response.json();
+  if(data.format!=="quran-mushaf"||!Array.isArray(data.words)||!Array.isArray(data.ayah_starts)||!Array.isArray(data.surahs))throw new Error("بنية ملف النص لا تطابق المخطط المتوقع.");
+  if(!data.provenance?.text?.sha256)throw new Error("ملف الرواية لا يحتوي على بصمة مصدر؛ أوقفنا التحميل احتياطياً.");
+  cache[key]=data;return data;
+}
+async function loadMorphology(){
+  if(morphData)return morphData;
+  const response=await fetch(MORPH_URL);
+  if(!response.ok)throw new Error("تعذر تحميل فهرس التحليل الصرفي.");
+  const data=await response.json();
+  if(data.format!=="quran-morph-index"||data.version!=="0.4"||data.baseEdition!=="hafs"||!data.lemmaIndex||!data.rootIndex)throw new Error("تعذر التحقق من فهرس التحليل الصرفي.");
+  morphData=data;return data;
+}
+function setStatus(text,isReady=false){$("edition-status").textContent=text;$("edition-status").classList.toggle("ready",isReady)}
+function setMorphOptions(){
+  const supported=currentKey==="hafs";
+  for(const value of ["lemma","root"]){const option=$("match-mode").querySelector('option[value="'+value+'"]');option.disabled=!supported;}
+  if(!supported && ["lemma","root"].includes($("match-mode").value))$("match-mode").value="exact";
+}
+async function activateEdition(){
+  const key=$("edition").value,button=$("load-edition");
+  button.disabled=true;button.textContent="جارٍ التحميل…";setStatus("جارٍ التحقق من المصدر");
+  try{
+    const data=await loadEdition(key);mushaf=data;currentKey=key;
+    $("reader-edition").textContent=EDITIONS[key].name;
+    $("surah-select").disabled=false;
+    $("surah-select").replaceChildren(...data.surahs.map(s=>{const o=document.createElement("option");o.value=s.number;o.textContent=s.number+" — "+s.name_ar;return o;}));
+    setMorphOptions();
+    setStatus("تم تحميل النص والتحقق من بيانات المصدر",true);
+    renderSurah();$("search-results").replaceChildren();
+  }catch(error){setStatus("لم يكتمل التحميل");$("reader-content").textContent=error.message;}
+  finally{button.disabled=false;button.textContent="تحميل الرواية";}
+}
+function renderSurah(){
+  if(!mushaf)return;
+  const s=mushaf.surahs.find(x=>x.number===Number($("surah-select").value))||mushaf.surahs[0];
+  const first=s.first_ayah,last=(mushaf.surahs[s.number]?.first_ayah??mushaf.ayah_starts.length)-1;
+  const root=$("reader-content");root.replaceChildren();
+  const heading=document.createElement("div");heading.className="surah-title";
+  const h=document.createElement("h3");h.textContent=s.name_ar;const sub=document.createElement("span");sub.textContent=s.ayah_count+" آية · "+(s.revelation==="makki"?"مكية":"مدنية");
+  heading.append(h,sub);root.append(heading);
+  for(let i=first;i<=last;i++){
+    const a=ayahRecord(mushaf,i),p=document.createElement("p");p.className="reader-ayah";
+    for(const word of a.words){const span=document.createElement("span");span.className="reader-word";span.textContent=word+" ";p.append(span);}
+    const badge=document.createElement("span");badge.className="ayah-number";badge.textContent=a.number;p.append(badge);root.append(p);
+  }
+  root.style.setProperty("--reader-size",$("font-size").value+"px");
+}
+function showResults(matches,query,mode,sourceLabel){
+  const root=$("search-results");root.replaceChildren();
+  const occurrences=matches.reduce((n,x)=>n+x.wordIndexes.length,0);
+  const summary=document.createElement("div");summary.className="result-summary";
+  const c1=document.createElement("div");c1.className="count-chip";c1.innerHTML="<b>"+occurrences+"</b> ورود للكلمة";
+  const c2=document.createElement("div");c2.className="count-chip";c2.innerHTML="<b>"+matches.length+"</b> آية وردت فيها";
+  const c3=document.createElement("div");c3.className="count-chip";c3.textContent=sourceLabel;
+  summary.append(c1,c2,c3);root.append(summary);
+  if(!matches.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="لم نعثر على تطابق في النص أو الفهرس المحدد.";root.append(empty);return;}
+  const list=document.createElement("div");list.className="result-list";
+  for(const item of matches){
+    const card=document.createElement("article");card.className="result-ayah";
+    const meta=document.createElement("div");meta.className="result-meta";
+    const where=document.createElement("span");where.textContent="سورة "+item.ayah.surah.name_ar+" · الآية "+item.ayah.number;
+    const count=document.createElement("span");count.textContent=item.wordIndexes.length+" تطابق";meta.append(where,count);
+    const text=document.createElement("div");text.className="ayah-text";
+    item.ayah.words.forEach((word,offset)=>{
+      const globalIndex=item.ayah.start+offset,span=document.createElement("span");span.textContent=word+" ";
+      if(item.wordIndexes.includes(globalIndex)){const mark=document.createElement("mark");mark.textContent=word;span.replaceChildren(mark);}
+      text.append(span);
+    });
+    card.append(meta,text);list.append(card);
+  }
+  root.append(list);
+}
+function groupGlobalWordIndexes(indexes){
+  const grouped=new Map();
+  for(const wordIndex of indexes){
+    const ayahIndex=ayahIndexForWord(mushaf,wordIndex);
+    if(!grouped.has(ayahIndex))grouped.set(ayahIndex,new Set());
+    grouped.get(ayahIndex).add(wordIndex);
+  }
+  return [...grouped.entries()].sort((a,b)=>a[0]-b[0]).map(([index,set])=>({ayah:ayahRecord(mushaf,index),wordIndexes:[...set].sort((a,b)=>a-b)}));
+}
+async function renderSearch(query,mode){
+  const root=$("search-results");root.replaceChildren();
+  if(!mushaf){root.textContent="حمّل الرواية أولاً حتى يكون العدّ من نصها المعتمد.";return;}
+  const needle=searchKey(query);
+  if(!needle){root.textContent="اكتب كلمة للبحث.";return;}
+  if(["lemma","root"].includes(mode)){
+    if(currentKey!=="hafs"){root.textContent="البحث الصرفي غير متاح لهذه الرواية حالياً؛ اختر البحث الحرفي أو حمّل حفص.";return;}
+    root.textContent="جارٍ تحميل فهرس التحليل الصرفي…";
+    try{
+      const morph=await loadMorphology(),bw=arabicToBwConsonants(query);
+      let indexes=[];
+      if(mode==="root")indexes=morph.rootIndex[bw]||[];
+      else{
+        const keys=Object.keys(morph.lemmaIndex).filter(key=>stripBwVowels(key)===bw);
+        indexes=[...new Set(keys.flatMap(key=>morph.lemmaIndex[key]))].sort((a,b)=>a-b);
+      }
+      showResults(groupGlobalWordIndexes(indexes),query,mode,mode==="root"?"الجذر · Quranic Arabic Corpus v0.4":"اللِّمّة · Quranic Arabic Corpus v0.4");
+    }catch(error){root.textContent=error.message;}
+    return;
+  }
+  const matches=[];
+  for(let i=0;i<mushaf.ayah_starts.length;i++){
+    const a=ayahRecord(mushaf,i),wordIndexes=[];
+    a.words.forEach((word,offset)=>{const key=searchKey(word);if(mode==="exact"?key===needle:key.includes(needle))wordIndexes.push(a.start+offset);});
+    if(wordIndexes.length)matches.push({ayah:a,wordIndexes});
+  }
+  showResults(matches,query,mode,EDITIONS[currentKey].name);
+}
+$("load-edition").addEventListener("click",activateEdition);
+$("surah-select").addEventListener("change",renderSurah);
+$("font-size").addEventListener("input",()=>{if(mushaf)$("reader-content").style.setProperty("--reader-size",$("font-size").value+"px");});
+$("search-form").addEventListener("submit",event=>{event.preventDefault();renderSearch($("search-input").value,$("match-mode").value);});
+$("edition").addEventListener("change",()=>{const e=EDITIONS[$("edition").value];if(e)$("reader-edition").textContent=e.name;});
+activateEdition();
