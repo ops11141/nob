@@ -1,7 +1,7 @@
 const groups=[
-{title:"اللغة والجذور",items:[["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
+{title:"اللغة والجذور",items:[["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
-{title:"الحروف والأعداد",items:[["letters","إحصاء الحروف"],["abjad","حساب الجُمّل"],["muqattaat","الحروف المقطعة"]]},
+{title:"الحروف والأعداد",items:[["letters","إحصاء الحروف"],["abjad","حساب الجُمّل"],["muqattaat","الحروف المقطعة"],["numeric","اختبار الأنماط العددية"]]},
 {title:"الاستكشاف",items:[["discover","اكتشف بنفسك"],["editions","القراءات والروايات"],["saved","سجل الاكتشافات"]]}
 ];
 const R=id=>document.getElementById(id), norm=s=>String(s||"").normalize("NFC").replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").trim();
@@ -30,6 +30,8 @@ function markup(k){
  const run='<button type="button" class="button gold" id="research-run">تنفيذ التحليل</button>';
  if(k==="root")return field("كلمة أو صيغة قرآنية","rt-q","مثال: السامري")+run;
  if(k==="lemma")return field("الكلمة","lm-q","مثال: قلم")+run;
+ if(k==="trace")return field("كلمة أو جزء من كلمة","tr-q","مثال: قلم")+sel("نطاق البحث","tr-surah")+run;
+ if(k==="numeric")return field("العدد المراد اختباره","nq-number","مثال: 19 أو 7 أو 114")+'<label class="research-field">نوع القياس<select id="nq-metric"><option value="number">رقم السورة</option><option value="verses">عدد آيات السورة</option><option value="words">عدد كلمات السورة</option><option value="letters">عدد حروف السورة</option></select></label>'+run;
  if(k==="frequency")return sel("نطاق الإحصاء","fq-surah")+'<label class="research-field">عدد النتائج<select id="fq-limit"><option>20</option><option>50</option><option>100</option></select></label>'+run;
  if(k==="cooccur")return field("الكلمة","co-q","مثال: الليل")+sel("نطاق البحث","co-surah")+run;
  if(k==="phrase")return field("العبارة المتتابعة","ph-q","اكتب العبارة دون تشكيل")+sel("نطاق البحث","ph-surah")+run;
@@ -80,6 +82,16 @@ function run(k){
   const q=val(k==="root"?"rt-q":"lm-q");if(!q){msg("اكتب كلمة أولاً.");return}
   R("search-input").value=q;R("match-mode").value=k;R("search-form").requestSubmit();msg("أُرسل الاستعلام إلى محرك البحث الصرفي في القسم الرئيسي.");return;
  }
+ if(k==="trace"){
+  const q=norm(val("tr-q")),s=num("tr-surah");if(!q){msg("اكتب كلمة أولاً.");return}
+  const found=[];scope(s).forEach(v=>v.words.forEach((w,i)=>{if(norm(w).includes(q))found.push({v,w,pos:i+1})}));
+  const o=out("مسار الكلمة",""+found.length+" ورود في "+new Set(found.map(x=>x.v.index)).size+" آية. أول وآخر ظهور وفق ترتيب المصحف.");
+  if(found.length){const first=found[0],last=found[found.length-1];o.append(table(["الموضع","الكلمة"],[["أول ظهور","سورة "+first.v.surah.name_ar+" · "+first.v.number+" · "+first.w],["آخر ظهور","سورة "+last.v.surah.name_ar+" · "+last.v.number+" · "+last.w]]));
+   o.append(table(["اللفظ في النص","السورة","الآية","ترتيب الكلمة داخل الآية"],found.slice(0,100).map(x=>[x.w,x.v.surah.name_ar,x.v.number,x.pos])));
+   found.slice(0,20).forEach(x=>{const row=el("div","research-verse");row.append(verseButton(x.v));o.append(row)});
+  } else o.append(el("p","research-note","لم يظهر تطابق."));
+  saveButton("مسار الكلمة "+q,"عدد الورود: "+found.length+".");return;
+ }
  if(k==="frequency"){
   const s=num("fq-surah"),limit=num("fq-limit")||20,m=new Map();
   scope(s).forEach(v=>v.words.forEach(w=>{const x=norm(w);if(x)m.set(x,(m.get(x)||0)+1)}));
@@ -125,6 +137,15 @@ function run(k){
   const q=val("ab-q"),s=num("ab-surah")||1,text=q||scope(s).map(v=>v.text).join(" "),letters=[...text].filter(c=>Object.prototype.hasOwnProperty.call(ab,c)),sum=letters.reduce((n,c)=>n+ab[c],0),rows=Object.entries(ab).filter(([c])=>text.includes(c)).map(([c,v])=>[c,v,letters.filter(x=>x===c).length,v*letters.filter(x=>x===c).length]);
   const o=out("حساب الجُمّل","المجموع: "+sum+" · "+(q?"النص المدخل":d.surahs[s-1].name_ar)+". الحروف غير المدرجة لا تدخل في الحساب.");
   o.append(table(["الحرف","القيمة","التكرار","المجموع"],rows));saveButton("حساب الجمل","المجموع وفق جدول أبجد المعلن: "+sum);return;
+ }
+ if(k==="numeric"){
+  const n=Number(val("nq-number")),metric=R("nq-metric").value;if(!Number.isInteger(n)||n<1){msg("أدخل عدداً صحيحاً موجباً.");return}
+  const rows=d.surahs.map(s=>{const vv=scope(s.number),value=metric==="number"?s.number:metric==="verses"?vv.length:metric==="words"?vv.reduce((a,v)=>a+v.words.length,0):[...vv.map(v=>v.text).join(" ")].filter(ch=>/[\\u0621-\\u064A\\u0671]/.test(ch)).length;return[s.number,s.name_ar,value,value%n,value%n===0?"نعم":"لا"]});
+  const divisible=rows.filter(r=>r[2]%n===0).length,labels={number:"رقم السورة",verses:"عدد الآيات",words:"عدد الكلمات",letters:"عدد الحروف"};
+  const o=out("اختبار القسمة على "+n,"المقياس: "+labels[metric]+". يعرض هذا الاختبار القيم والبواقي وفق قاعدة محددة، ولا يثبت أن التوافق مقصود.");
+  o.append(table(["رقم السورة","السورة","القيمة","الباقي","تقسم على "+n+"؟"],rows));
+  o.append(el("p","research-note","عدد السور التي تقبل القسمة في هذا المقياس: "+divisible+" من "+d.surahs.length+". غيّر العدد أو المقياس لإعادة الاختبار."));
+  saveButton("اختبار العدد "+n,"المقياس "+labels[metric]+"؛ السور القابلة للقسمة: "+divisible+".");return;
  }
  if(k==="muqattaat"){
   const opens={2:"الم",3:"الم",7:"المص",10:"الر",11:"الر",12:"الر",13:"المر",14:"الر",15:"الر",19:"كهيعص",20:"طه",26:"طسم",27:"طس",28:"طسم",29:"الم",30:"الم",31:"الم",32:"الم",36:"يس",38:"ص",40:"حم",41:"حم",42:"حم عسق",43:"حم",44:"حم",45:"حم",46:"حم",50:"ق",68:"ن"};
