@@ -33,7 +33,7 @@ function markup(k){
  if(k==="trace")return field("كلمة أو جزء من كلمة","tr-q","مثال: قلم")+sel("نطاق البحث","tr-surah")+run;
  if(k==="numeric")return field("العدد المراد اختباره","nq-number","مثال: 19 أو 7 أو 114")+'<label class="research-field">نوع القياس<select id="nq-metric"><option value="number">رقم السورة</option><option value="verses">عدد آيات السورة</option><option value="words">عدد كلمات السورة</option><option value="letters">عدد حروف السورة</option></select></label>'+run;
  if(k==="frequency")return sel("نطاق الإحصاء","fq-surah")+run;
- if(k==="cooccur")return field("الكلمة","co-q","مثال: الليل")+sel("نطاق البحث","co-surah")+run;
+ if(k==="cooccur")return field("الكلمة المحورية","co-q","مثال: الليل")+sel("نطاق البحث","co-surah")+'<label class="research-field">نوع الاقتران<select id="co-mode"><option value="verse">في الآية نفسها</option><option value="near">ضمن مسافة محددة</option></select></label><label class="research-field">أقصى مسافة بين الكلمتين<select id="co-distance"><option value="2">كلمتان</option><option value="3">3 كلمات</option><option value="5" selected>5 كلمات</option><option value="10">10 كلمات</option><option value="20">20 كلمة</option></select></label><label class="research-field">عرض النتائج<select id="co-limit"><option value="all">كل النتائج</option><option value="100">أعلى 100</option><option value="50">أعلى 50</option><option value="30">أعلى 30</option></select></label><label class="research-check"><input type="checkbox" id="co-stop" checked> استبعاد أدوات الربط والكلمات الشائعة</label>'+run;
  if(k==="phrase")return field("العبارة المتتابعة","ph-q","اكتب العبارة دون تشكيل")+sel("نطاق البحث","ph-surah")+run;
  if(k==="related")return field("كلمة للانطلاق منها","re-q","مثال: القلم")+sel("نطاق البحث","re-surah")+run;
  if(k==="compare")return '<div class="research-two">'+sel("السورة الأولى","cp-one")+sel("السورة الثانية","cp-two")+'</div>'+run;
@@ -122,23 +122,49 @@ function run(k){
   return;
  }
  if(k==="cooccur"){
-  const q=norm(val("co-q")),s=num("co-surah");if(!q){msg("اكتب كلمة أولاً.");return}
-  const m=new Map(),hits=scope(s).filter(v=>v.words.some(w=>norm(w).includes(q)));
-  hits.forEach(v=>new Set(v.words.map(norm).filter(w=>w&&w!==q&&w.length>1)).forEach(w=>m.set(w,(m.get(w)||0)+1)));
-  const rows=[...m].sort((a,b)=>b[1]-a[1]).slice(0,30),o=out("الكلمات المقترنة","عدد الآيات التي اجتمعت فيها الكلمة الأخرى مع «"+q+"»، وليس عدد مرات تكرارها داخل الآية. "+hits.length+" آية.");
-  o.append(table(["الكلمة","عدد الآيات"],rows));
-  if(rows.length){const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 600 340");svg.setAttribute("class","cooccur-network");svg.setAttribute("role","img");svg.setAttribute("aria-label","شبكة الكلمات التي تقترن مع "+q);
-   const cx=300,cy=166,top=rows.slice(0,8);top.forEach((item,i)=>{const angle=-Math.PI/2+(Math.PI*2*i/top.length),x=cx+Math.cos(angle)*205,y=cy+Math.sin(angle)*112;
-    const line=document.createElementNS(ns,"line");line.setAttribute("x1",cx);line.setAttribute("y1",cy);line.setAttribute("x2",x);line.setAttribute("y2",y);line.setAttribute("stroke","#8b7447");line.setAttribute("stroke-width",String(1+Math.min(3,item[1]/Math.max(1,top[0][1])*3)));svg.append(line);
-    const circle=document.createElementNS(ns,"circle");circle.setAttribute("cx",x);circle.setAttribute("cy",y);circle.setAttribute("r","34");circle.setAttribute("fill","#2b332a");circle.setAttribute("stroke","#b99a5e");svg.append(circle);
-    const label=document.createElementNS(ns,"text");label.setAttribute("x",x);label.setAttribute("y",y+5);label.setAttribute("text-anchor","middle");label.setAttribute("fill","#eee5d4");label.setAttribute("font-size","14");label.textContent=item[0].length>10?item[0].slice(0,10)+"…":item[0];svg.append(label);
+  const q=norm(val("co-q")),s=num("co-surah"),mode=val("co-mode")||"verse",distance=num("co-distance")||5,limit=val("co-limit")||"all",exclude=!!R("co-stop")?.checked;
+  if(!q){msg("اكتب كلمة محورية أولاً.");return}
+  const stopWords=new Set([...stop,"و","ف","ب","ك","ل","اذا","إذا","اذ","إذ","إن","أن","او","أو","ام","أم","بل","لكن","حتى","كل","غير","بين","عند","لما","لم","لن","ليس","سوف"]);
+  const analyze=list=>{
+   const stats=new Map(),targetVerses=[];
+   list.forEach(v=>{
+    const words=v.words.map(norm),targets=[];
+    words.forEach((w,i)=>{if(w===q)targets.push(i)});
+    if(!targets.length)return;
+    targetVerses.push(v);const local=new Map();
+    targets.forEach(ti=>words.forEach((w,wi)=>{
+     if(!w||wi===ti||w.length<2||w===q||(exclude&&stopWords.has(w)))return;
+     const dist=Math.abs(wi-ti);if(mode==="near"&&dist>distance)return;
+     if(!local.has(w))local.set(w,{pairs:0,minDistance:Infinity});
+     const z=local.get(w);z.pairs++;z.minDistance=Math.min(z.minDistance,dist);
+    }));
+    local.forEach((z,w)=>{
+     if(!stats.has(w))stats.set(w,{word:w,verses:0,pairs:0,minDistance:Infinity,items:[]});
+     const x=stats.get(w);x.verses++;x.pairs+=z.pairs;x.minDistance=Math.min(x.minDistance,z.minDistance);x.items.push({verse:v,pairs:z.pairs});
+    });
    });
-   const center=document.createElementNS(ns,"circle");center.setAttribute("cx",cx);center.setAttribute("cy",cy);center.setAttribute("r","43");center.setAttribute("fill","#59472c");center.setAttribute("stroke","#d0b77f");center.setAttribute("stroke-width","2");svg.append(center);
-   const centerText=document.createElementNS(ns,"text");centerText.setAttribute("x",cx);centerText.setAttribute("y",cy+5);centerText.setAttribute("text-anchor","middle");centerText.setAttribute("fill","#fff4dc");centerText.setAttribute("font-size","16");centerText.textContent=q.length>10?q.slice(0,10)+"…":q;svg.append(centerText);o.append(svg);
-  }
-  hits.slice(0,10).forEach(v=>{const c=el("div","research-verse");c.append(verseButton(v),el("p","",v.text));o.append(c)});saveButton("اقتران "+q,"ظهر في "+hits.length+" آية.");return;
+   return{stats,targetVerses};
+  };
+  const local=analyze(scope(s)),global=analyze(vs),globalMap=global.stats;
+  const rows=[...local.stats.values()].map(x=>({...x,allVerses:globalMap.get(x.word)?.verses||0,allPairs:globalMap.get(x.word)?.pairs||0}));
+  rows.sort((a,b)=>b.verses-a.verses||b.pairs-a.pairs||a.word.localeCompare(b.word,"ar"));
+  const shown=limit==="all"?rows:rows.slice(0,Number(limit)),scopeLabel=s?d.surahs[s-1].name_ar:"كل القرآن",modeLabel=mode==="near"?"ضمن مسافة لا تتجاوز "+distance+" كلمات":"داخل الآية نفسها";
+  const o=out("تحليل اقتران الكلمات","الكلمة المحورية: «"+q+"» · النطاق: "+scopeLabel+" · "+modeLabel+". ظهرت في "+local.targetVerses.length+" آية، وارتبطت بـ"+local.stats.size+" لفظاً مختلفاً. الاقتران إحصاء لفظي ولا يثبت علاقة معنوية.");
+  const summary=el("div","cooccur-summary");
+  [["آيات الكلمة المحورية",local.targetVerses.length],["الكلمات المقترنة",local.stats.size],["آيات المحور في القرآن",global.targetVerses.length]].forEach(([a,b])=>{const x=el("div","cooccur-stat");x.append(el("small","",a),el("b","",String(b)));summary.append(x)});o.append(summary);
+  const t=table(["الكلمة المقترنة","آيات النطاق","مرات الاقتران","آيات القرآن","أقرب مسافة"],shown.map(x=>[x.word,x.verses,x.pairs,x.allVerses,x.minDistance]));
+  shown.forEach((x,i)=>{const cell=t.querySelector("tbody").children[i].children[0],b=el("button","frequency-word",x.word);b.type="button";b.addEventListener("click",()=>showPair(x));cell.replaceChildren(b)});o.append(t);
+  if(rows.length>shown.length)o.append(el("p","research-note","يعرض الجدول "+shown.length+" من أصل "+rows.length+" نتيجة؛ اختر «كل النتائج» لإظهار البقية."));
+  const tools=el("div","result-tools"),copy=el("button","tool-button","نسخ جدول الاقتران");copy.type="button";
+  copy.addEventListener("click",()=>{const txt=[["الكلمة","آيات النطاق","مرات الاقتران","آيات القرآن","أقرب مسافة"],...shown.map(x=>[x.word,x.verses,x.pairs,x.allVerses,x.minDistance])].map(a=>a.join("\t")).join("\n");navigator.clipboard?.writeText(txt).then(()=>copy.textContent="تم النسخ").catch(()=>copy.textContent="تعذر النسخ")});
+  const csv=el("button","tool-button","تنزيل CSV");csv.type="button";csv.addEventListener("click",()=>{const txt=[["الكلمة","آيات النطاق","مرات الاقتران","آيات القرآن","أقرب مسافة"],...rows.map(x=>[x.word,x.verses,x.pairs,x.allVerses,x.minDistance])].map(a=>a.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const blob=new Blob(["\\uFEFF"+txt],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="mishkat-word-pairing.csv";a.click();URL.revokeObjectURL(url)});tools.append(copy,csv);o.append(tools);
+  const network=el("section","cooccur-network-list");network.append(el("h4","research-subtitle","أبرز الاقترانات"));
+  shown.slice(0,12).forEach(x=>{const b=el("button","cooccur-node",x.word+" · "+x.verses+" آية");b.type="button";b.addEventListener("click",()=>showPair(x));network.append(b)});if(shown.length)o.append(network);
+  const detail=el("section","frequency-details");detail.id="cooccur-details";o.append(detail);
+  function showPair(x){const target=R("cooccur-details");target.replaceChildren(el("h3","research-result-title","شواهد اقتران «"+q+"» مع «"+x.word+"»"),el("p","research-note","في النطاق: "+x.verses+" آية و"+x.pairs+" مرات اقتران. في القرآن كاملاً: "+x.allVerses+" آيات و"+x.allPairs+" مرات اقتران، وفق النص المحمّل وطريقة القياس المختارة."));x.items.forEach(item=>{const v=item.verse,card=el("article","research-verse");card.append(verseButton(v),el("small","","مرات الاقتران في الآية: "+item.pairs),el("p","",v.text));target.append(card)});target.scrollIntoView({behavior:"smooth",block:"nearest"})}
+  saveButton("اقتران الكلمات: "+q,"النطاق: "+scopeLabel+"؛ "+local.targetVerses.length+" آية محورية و"+rows.length+" لفظاً مقترناً. "+modeLabel+".");return;
  }
- if(k==="phrase"){
+  if(k==="phrase"){
   const q=norm(val("ph-q")),s=num("ph-surah"),terms=q.split(/\s+/).filter(Boolean);if(!q){msg("اكتب عبارة أولاً.");return}
   const hits=[];scope(s).forEach(v=>{const w=v.words.map(norm),pos=[];for(let i=0;i<=w.length-terms.length;i++)if(terms.every((t,j)=>t===w[i+j]))pos.push(i);if(pos.length)hits.push({v,pos})});
   const total=hits.reduce((n,x)=>n+x.pos.length,0),o=out("مواضع العبارة","«"+q+"» · "+total+" ورود في "+hits.length+" آية. المطابقة متتابعة للكلمات.");
