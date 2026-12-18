@@ -457,5 +457,5 @@ function buildNav(){
  R("research-close").onclick=()=>{R("research-workspace").hidden=true};
 }
 function closeDrawer(){R("research-drawer").classList.remove("open");R("research-overlay").hidden=true}
-function ready(){if(chosen){fillSurahs();msg("تم تحميل الرواية. يمكنك تنفيذ التحليل.")}}
+function ready(){if(chosen){fillSurahs();if(chosen==="story")run("story");else msg("تم تحميل الرواية. يمكنك تنفيذ التحليل.")}}
 buildNav();openTool("story");window.addEventListener("mishkat:data-ready",ready);if(mushaf())ready();
