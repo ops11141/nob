@@ -80,15 +80,17 @@
       <details class="reader-display-options" open>
         <summary>إعدادات علامات المصحف والتلوين</summary>
         <div class="reader-options-grid">
-          <label><input id="show-waqf" type="checkbox" checked> إظهار علامات الوقف والسجود</label>
+          <label><input id="show-waqf" type="checkbox" checked> إظهار علامات الوقف</label>
+          <label><input id="show-sajdah" type="checkbox" checked> إظهار علامات السجود</label>
           <label><input id="show-divisions" type="checkbox" checked> إظهار الجزء والحزب</label>
+          <label><input id="show-rubu" type="checkbox"> إظهار أرباع الحزب</label>
           <label><input id="highlight-allah" type="checkbox"> تمييز لفظ الجلالة «الله»</label>
           <label class="custom-highlight-label">تمييز كلمة تختارها
             <input id="custom-highlight-word" type="text" placeholder="مثال: ربك" maxlength="30">
           </label>
           <label class="custom-color-label">لون التمييز <input id="custom-highlight-color" type="color" value="#d8b66b"></label>
         </div>
-        <p class="small-note">التلوين هنا لتمييز الألفاظ المختارة، وليس ألوان أحكام التجويد.</p>
+        <p class="small-note">تلوين الكلمات مطابقة لفظية بعد إزالة التشكيل؛ وليس ألواناً لأحكام التجويد. علامات الوقف والتقسيم مأخوذة من بيانات كل رواية المتاحة.</p>
       </details>
       <div id="reader-content" class="reader-content"><div class="empty-state">اختر رواية واضغط «تحميل الرواية» لبدء القراءة.</div></div>
     </section>
