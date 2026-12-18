@@ -206,3 +206,12 @@ footer{color:#8f897b;border-top-color:#39382f}
 .division-label{display:block;text-align:center;margin:16px 0 8px;padding:5px 8px;border-block:1px solid #76603a;color:#c9ad75;font:12px "IBM Plex Sans Arabic",sans-serif}
 .division-mark{color:#d6b66f}
 @media(max-width:640px){.reader-options-grid{display:grid;grid-template-columns:1fr 1fr}.reader-options-grid label{font-size:11px}.reader-options-grid .custom-highlight-label{grid-column:1/-1}}
+
+/* Refined Quran marks and division display */
+.reader-word{font-family:"KFGQPC HAFS Uthmanic Script",Amiri,serif;font-size:var(--reader-size,32px)}
+.quran-mark{font-family:"KFGQPC HAFS Uthmanic Script",Amiri,serif;display:inline-block;line-height:1;color:#d8b66b;vertical-align:baseline;white-space:nowrap}
+.waqf-mark{font-size:.68em;color:#d5bd88;vertical-align:super}
+.sajdah-mark,.sajdah-line-mark{font-size:.82em;color:#e2a76d;vertical-align:super}
+.division-mark{font-size:.9em;color:#d6b66f}
+.division-label-inline{display:inline-block;margin:0 5px;padding:2px 6px;border:1px dashed #76603a;border-radius:6px;font-size:9px;vertical-align:middle}
+@media(max-width:640px){.quran-mark{font-size:.65em}.division-label-inline{font-size:8px;margin-inline:2px}}
