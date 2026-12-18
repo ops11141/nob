@@ -7,7 +7,7 @@ const EDITIONS={
 const DATA_ROOT="https://raw.githubusercontent.com/quran-ws/quran-text/b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/mushaf/";
 const MORPH_URL="./data/morph-index-hafs.json";
 const $=id=>document.getElementById(id);
-let mushaf=null,morphData=null,currentKey="hafs",cache={},lastMatches=[],lastQuery="",lastSource="";
+let mushaf=null,morphData=null,currentKey="hafs",cache={},lastMatches=[],lastQuery="",lastSource="",relatedIndex=null;
 const markPattern=/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g;
 function searchKey(value){
   return value.normalize("NFC").replace(markPattern,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ـ/g,"").trim();
@@ -62,10 +62,11 @@ async function activateEdition(){
   const key=$("edition").value,button=$("load-edition");
   button.disabled=true;button.textContent="جارٍ التحميل…";setStatus("جارٍ التحقق من المصدر");
   try{
-    const data=await loadEdition(key);mushaf=data;currentKey=key;
+    const data=await loadEdition(key);mushaf=data;currentKey=key;relatedIndex=null;
     $("reader-edition").textContent=EDITIONS[key].name;
     $("surah-select").disabled=false;
     $("surah-select").replaceChildren(...data.surahs.map(s=>{const o=document.createElement("option");o.value=s.number;o.textContent=s.number+" — "+s.name_ar;return o;}));
+    const filter=$("surah-filter");filter.replaceChildren(new Option("كل السور","0"),...data.surahs.map(s=>new Option(s.number+" — "+s.name_ar,String(s.number))));
     setMorphOptions();
     setStatus("تم تحميل النص والتحقق من بيانات المصدر",true);
     renderSurah();$("search-results").replaceChildren();
@@ -126,21 +127,30 @@ function showResults(matches,query,mode,sourceLabel){
     let relatedLoaded=false;
     related.addEventListener("toggle",()=>{
       if(!related.open||relatedLoaded)return;relatedLoaded=true;
+      if(!relatedIndex){
+        relatedIndex=new Map();
+        for(let ai=0;ai<mushaf.ayah_starts.length;ai++){
+          const verse=ayahRecord(mushaf,ai),unique=new Set(verse.words.map(searchKey).filter(w=>w.length>2));
+          for(const word of unique){if(!relatedIndex.has(word))relatedIndex.set(word,[]);relatedIndex.get(word).push(ai);}
+        }
+      }
       const stop=new Set(["الذي","التي","هذا","هذه","ذلك","تلك","من","في","على","الى","عن","ما","لا","ان","هو","هي","كان","قال","ثم","قد","يا"]);
-      const base=new Set(item.ayah.words.map(w=>searchKey(w)).filter(w=>w.length>2&&!stop.has(w)));const ranked=[];
-      for(let ai=0;ai<mushaf.ayah_starts.length;ai++){if(ai===item.ayah.index)continue;const candidate=ayahRecord(mushaf,ai);const shared=new Set(candidate.words.map(w=>searchKey(w)).filter(w=>base.has(w)));if(shared.size>=2)ranked.push({candidate,score:shared.size});}
-      ranked.sort((a,b)=>b.score-a.score);const body=document.createElement("div");body.className="related-body";
-      ranked.slice(0,4).forEach(({candidate,score})=>{const block=document.createElement("div");block.className="related-item";const label=document.createElement("b");label.textContent="سورة "+candidate.surah.name_ar+" · الآية "+candidate.number+" · "+score+" ألفاظ مشتركة";const verse=document.createElement("p");verse.textContent=candidate.words.join(" ");block.append(label,verse);body.append(block);});
-      if(!body.childNodes.length){const note=document.createElement("p");note.textContent="لم يظهر تطابق لفظي كافٍ.";body.append(note);}related.append(body);
+      const base=new Set(item.ayah.words.map(searchKey).filter(w=>w.length>2&&!stop.has(w))),scores=new Map();
+      for(const word of base)for(const ai of (relatedIndex.get(word)||[])){if(ai!==item.ayah.index)scores.set(ai,(scores.get(ai)||0)+1);}
+      const ranked=[...scores].filter(([,score])=>score>=2).sort((a,b)=>b[1]-a[1]).slice(0,4);
+      const body=document.createElement("div");body.className="related-body";
+      ranked.forEach(([ai,score])=>{const candidate=ayahRecord(mushaf,ai),block=document.createElement("div");block.className="related-item";const label=document.createElement("b");label.textContent="سورة "+candidate.surah.name_ar+" · الآية "+candidate.number+" · "+score+" ألفاظ مشتركة";const verse=document.createElement("p");verse.textContent=candidate.words.join(" ");block.append(label,verse);body.append(block);});
+      if(!body.childNodes.length){const note=document.createElement("p");note.textContent="لم يظهر تطابق لفظي كافٍ. هذا الربط لفظي أولي وليس حكماً على التشابه في المعنى.";body.append(note);}related.append(body);
     });
     card.append(related);list.append(card);
   }
   root.append(list);
 }
-function groupGlobalWordIndexes(indexes){
+function groupGlobalWordIndexes(indexes,surahFilter=0){
   const grouped=new Map();
   for(const wordIndex of indexes){
     const ayahIndex=ayahIndexForWord(mushaf,wordIndex);
+    if(surahFilter&&surahForAyah(mushaf,ayahIndex).number!==surahFilter)continue;
     if(!grouped.has(ayahIndex))grouped.set(ayahIndex,new Set());
     grouped.get(ayahIndex).add(wordIndex);
   }
@@ -149,7 +159,7 @@ function groupGlobalWordIndexes(indexes){
 async function renderSearch(query,mode){
   const root=$("search-results");root.replaceChildren();
   if(!mushaf){root.textContent="حمّل الرواية أولاً حتى يكون العدّ من نصها المعتمد.";return;}
-  const needle=searchKey(query);
+  const needle=searchKey(query),surahFilter=Number($("surah-filter").value)||0;
   if(!needle){root.textContent="اكتب كلمة للبحث.";return;}
   if(["lemma","root"].includes(mode)){
     if(currentKey!=="hafs"){root.textContent="البحث الصرفي غير متاح لهذه الرواية حالياً؛ اختر البحث الحرفي أو حمّل حفص.";return;}
@@ -162,14 +172,15 @@ async function renderSearch(query,mode){
         const keys=Object.keys(morph.lemmaIndex).filter(key=>stripBwVowels(key)===bw);
         indexes=[...new Set(keys.flatMap(key=>morph.lemmaIndex[key]))].sort((a,b)=>a-b);
       }
-      showResults(groupGlobalWordIndexes(indexes),query,mode,mode==="root"?"الجذر · Quranic Arabic Corpus v0.4":"اللِّمّة · Quranic Arabic Corpus v0.4");
+      showResults(groupGlobalWordIndexes(indexes,surahFilter),query,mode,mode==="root"?"الجذر · Quranic Arabic Corpus v0.4":"اللِّمّة · Quranic Arabic Corpus v0.4");
     }catch(error){root.textContent=error.message;}
     return;
   }
   const matches=[];
   const terms=needle.split(/\s+/).filter(Boolean);
   for(let i=0;i<mushaf.ayah_starts.length;i++){
-    const a=ayahRecord(mushaf,i),wordIndexes=[],keys=a.words.map(searchKey);
+    const a=ayahRecord(mushaf,i);if(surahFilter&&a.surah.number!==surahFilter)continue;
+    const wordIndexes=[],keys=a.words.map(searchKey);
     if(mode==="phrase"&&terms.length>1){
       for(let at=0;at<=keys.length-terms.length;at++){
         if(terms.every((term,j)=>keys[at+j]===term))for(let j=0;j<terms.length;j++)wordIndexes.push(a.start+at+j);
@@ -198,9 +209,11 @@ function isProphetNameToken(word,aliases){
 }
 function searchProphet(name){
  if(!mushaf){$("search-results").textContent="حمّل الرواية أولاً.";return;}
+ const surahFilter=Number($("surah-filter").value)||0;
  const aliases=(PROPHET_NAMES[name]||[name]).map(searchKey),matches=[];
  for(let i=0;i<mushaf.ayah_starts.length;i++){
-   const a=ayahRecord(mushaf,i),wordIndexes=[];
+   const a=ayahRecord(mushaf,i);if(surahFilter&&a.surah.number!==surahFilter)continue;
+   const wordIndexes=[];
    a.words.forEach((w,o)=>{if(isProphetNameToken(w,aliases))wordIndexes.push(a.start+o);});
    if(wordIndexes.length)matches.push({ayah:a,wordIndexes});
  }
