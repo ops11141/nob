@@ -128,7 +128,7 @@ function renderSurah(){
         division.textContent="۞ "+parts.join(" · ");p.append(division);
       }else if(rubuStarts.has(wi)){
         const division=document.createElement("span");division.className="division-label division-label-inline";
-        division.textContent="ربع الحزب "+rubuStarts.get(wi);p.append(division);
+        division.textContent="الربع "+rubuStarts.get(wi);p.append(division);
       }
       const marks=markMap.get(wi)||[];
       for(const mark of marks.filter(item=>item.side==="before")){
