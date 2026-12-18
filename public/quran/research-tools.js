@@ -374,13 +374,44 @@ async function runWordMeaning(){
  context.append(el("p","research-note","توزيع الآيات بحسب السور: "+[...surahCounts].map(([name,count])=>name+" ("+count+")").join("، ")));
  o.append(context);
  const analysis=el("section","meaning-section");
- analysis.append(el("h4","research-subtitle","ما يظهر من الآيات — الاستنتاج التدبري"));
- analysis.append(el("p","research-note","اكتب هنا ما تلاحظه من مجموع السياقات. افصل بين النص القرآني، والملاحظة السياقية، والاستنتاج المحتمل. لا تُعرض هذه الخانة كحقيقة قطعية."));
- const notes=document.createElement("textarea");notes.id="wm-notes";notes.className="meaning-notes";notes.placeholder="ما المشترك بين المواضع؟ ما المختلف؟ ما الدلالة التي تظهر لك؟";
+ analysis.append(el("h4","research-subtitle","التحليل السياقي والاستنتاج التدبري"));
+ analysis.append(el("p","research-note","نعرض أولاً ما يقوله السياق القرآني، ثم نفصل عنه الاستنتاج المحتمل. هذه قراءة تدبرية قابلة للمراجعة وليست نصاً قرآنياً ولا حكماً قطعياً."));
+ if(mode==="root"&&rootCodes[0]==="Asf"){
+  const observations=[
+   [18,6,"عدم الإيمان بالحديث","ورد الأسف في سياق عدم إيمان المخاطَبين، وقبله وصف شدة التأثر بقول «باخع نفسك». يظهر هنا ارتباط واضح بالإعراض عن الإيمان."],
+   [7,150,"عبادة العجل بعد الآيات","عاد موسى فوجد قومه على عبادة العجل، وجاء وصفه «غضبان أسفاً». السياق يجمع بين مخالفة أمر الله والانحراف عن التوحيد."],
+   [20,86,"إخلاف الموعد وعبادة العجل","يسأل موسى قومه عن وعد الله، ثم عن إرادتهم حلول غضب الله، ويواجه إخلافهم موعده. يتكرر وصف «غضبان أسفاً» في سياق الانحراف نفسه."],
+   [12,84,"فقد يوسف والحزن","قال يعقوب «يا أسفى على يوسف»، ثم نصت الآية نفسها على «الحزن». هذا موضع لا يذكر ضياع الدين صراحة؛ لذلك يمنعنا من الجزم بأن الأسف لا يستعمل إلا في ضياع الدين."],
+   [43,55,"موقف فرعون وقومه ثم الانتقام","جاء «آسفونا» في سياق قصة موسى وفرعون، وبعده مباشرة «انتقمنا منهم». يرتبط الموضع بفعل القوم الذي استوجب العقوبة، لكن الآية لا تفصل معنى الفعل وحدها."]
+  ];
+  observations.forEach(([surahNo,ayahNo,label,observation])=>{
+   const found=hits.find(x=>x.verse.surah.number===surahNo&&x.verse.number===ayahNo);
+   if(!found)return;
+   const card=el("article","meaning-verse");
+   card.append(el("b","meaning-context-title","سورة "+found.verse.surah.name_ar+" · الآية "+ayahNo+" — "+label));
+   const p=el("p","meaning-verse-text",found.verse.text);card.append(p);
+   card.append(el("p","meaning-analysis-text",observation));analysis.append(card);
+  });
+  analysis.append(el("h4","research-subtitle","خلاصة المقارنة"));
+  analysis.append(el("p","meaning-analysis-conclusion","المواضع الأربعة في الكهف والأعراف وطه والزخرف تقع في سياقات الإعراض عن الحق أو مخالفة أمر الله وما يترتب عليها. أما يوسف فيربط «يا أسفى» بفقد يوسف ويذكر الحزن صراحة. لذلك يظهر أن الأسف في هذه العينة تأثر بالغ في أمر عظيم، ويبرز ارتباطه بالحق والدين في معظم المواضع، لكن حصره في ضياع الدين وحده لا تثبته المواضع الخمسة دون تأويل إضافي لموضع يوسف."));
+ }else{
+  analysis.append(el("p","research-note","هذه قراءة سياقية آلية تساعد على التدبر: تعرض الآية السابقة والموضع والآية اللاحقة لكل ورود، ولا تنسب للكلمة معنى نهائياً دون مقارنة السياقات."));
+  hits.forEach(({verse})=>{
+   const card=el("article","meaning-verse");
+   const prev=all[verse.index-1],next=all[verse.index+1];
+   card.append(el("b","meaning-context-title","سورة "+verse.surah.name_ar+" · الآية "+verse.number));
+   if(prev)card.append(el("small","meaning-meta","السياق السابق: "+prev.text));
+   card.append(el("p","meaning-verse-text",verse.text));
+   if(next)card.append(el("small","meaning-meta","السياق اللاحق: "+next.text));
+   analysis.append(card);
+  });
+  analysis.append(el("p","meaning-analysis-conclusion","قارن بين المتحدث، والحدث، وما تعلقت به الكلمة في كل موضع. الدلالة المقترحة ينبغي أن تفسر جميع الاستعمالات، لا بعضها فقط."));
+ }
+ const notes=document.createElement("textarea");notes.id="wm-notes";notes.className="meaning-notes";notes.placeholder="اكتب ملاحظتك واستنتاجك بعد مقارنة السياقات…";
  const save=el("button","button gold","حفظ ملاحظاتي في هذا المتصفح");save.type="button";
  save.addEventListener("click",()=>{const key="mishkat-word-meaning:"+needle;localStorage.setItem(key,notes.value);save.textContent="تم حفظ الملاحظات محلياً"});
  notes.value=localStorage.getItem("mishkat-word-meaning:"+needle)||"";
- analysis.append(notes,save);
+ analysis.append(el("h4","research-subtitle","ملاحظات الباحث"),notes,save);
  o.append(analysis);
  const lex=el("section","meaning-section meaning-lexicon");
  lex.append(el("h4","research-subtitle","ما تذكره المعاجم — مرجع جانبي"));
