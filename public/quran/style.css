@@ -123,3 +123,11 @@ footer{color:#8f897b;border-top-color:#39382f}
 @media(max-width:640px){.tools-toggle{padding:8px 10px}.read-only{display:none}.research-form{display:grid;grid-template-columns:1fr}.research-field{min-width:0}.research-two{display:grid;min-width:0}.research-workspace{padding:16px 12px}.research-workspace .section-heading{align-items:flex-start}.research-workspace .section-heading h2{font-size:23px}}
 
 .cooccur-network{display:block;width:100%;max-width:720px;height:auto;max-height:360px;margin:14px auto 20px;background:#1c201a;border:1px solid #514936;border-radius:14px}
+
+.frequency-word,.frequency-open{border:0;background:transparent;color:#e2c98f;font:600 13px "IBM Plex Sans Arabic",sans-serif;cursor:pointer;padding:4px 7px;border-radius:7px;text-decoration:underline;text-underline-offset:4px}
+.frequency-word:hover,.frequency-open:hover{background:#3a3527;color:#f3dfad}
+.frequency-open{border:1px solid #74603b;text-decoration:none;font-size:11px;white-space:nowrap}
+.frequency-details{margin-top:18px;scroll-margin-top:20px}
+.frequency-details:empty{display:none}
+.frequency-details .research-verse{scroll-margin-top:16px}
+.frequency-details .research-verse p{font-size:21px;line-height:2.1}
