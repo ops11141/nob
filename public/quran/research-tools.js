@@ -414,21 +414,19 @@ async function runWordMeaning(){
  analysis.append(el("h4","research-subtitle","ملاحظات الباحث"),notes,save);
  o.append(analysis);
  const lex=el("section","meaning-section meaning-lexicon");
- lex.append(el("h4","research-subtitle","ما تذكره المعاجم — مرجع جانبي"));
- lex.append(el("p","research-note","هذا القسم مستقل عن الاستنتاج القرآني. عند توفر مدخل معجمي موثوق سيعرض نصه ومصدره هنا؛ لا نستبدل المعنى المعجمي بالاستعمال القرآني ولا العكس."));
- const result=el("div","meaning-dictionary-result","جارٍ البحث عن مدخل معجمي عربي…");
+ lex.append(el("h4","research-subtitle","ما تذكره المعاجم — داخل الدراسة"));
+ lex.append(el("p","research-note","هذا عرض معجمي جانبي مستقل عن الاستنباط القرآني. سيظهر النص هنا مباشرة دون إخراج القارئ إلى صفحة أخرى."));
+ const result=el("div","meaning-dictionary-result","جارٍ تحميل المدخل المعجمي داخل هذا المستطيل…");
  lex.append(result);
- const link=el("a","meaning-dictionary-link","فتح البحث في ويكاموس العربي");
- link.href="https://ar.wiktionary.org/wiki/"+encodeURIComponent(q);link.target="_blank";link.rel="noopener noreferrer";lex.append(link);
  o.append(lex);
  try{
   const url="https://ar.wiktionary.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=plain&titles="+encodeURIComponent(q)+"&format=json&origin=*";
   const response=await fetch(url,{headers:{Accept:"application/json"}});
   if(!response.ok)throw new Error("HTTP "+response.status);
   const data=await response.json(),pages=Object.values(data?.query?.pages||{}),page=pages[0],extract=page?.extract?.trim();
-  if(extract&&page.pageid){result.textContent=extract.slice(0,5000);result.dataset.source="ويكاموس العربي";lex.append(el("small","meaning-meta","المصدر: ويكاموس العربي — مدخل إلكتروني مساعد، وليس بديلاً عن مراجعة المعاجم التراثية."));}
-  else result.textContent="لم يُعثر على مدخل في ويكاموس العربي لهذا الرسم. يمكن مراجعة المعاجم الأخرى يدوياً من خلال البحث الخارجي.";
- }catch(error){result.textContent="تعذر جلب المدخل المعجمي آلياً في هذه الجلسة. يمكنك فتح رابط البحث أعلاه، وستبقى دراسة الآيات متاحة."}
+  if(extract&&page.pageid){result.textContent=extract.slice(0,5000);result.dataset.source="ويكاموس العربي";lex.append(el("small","meaning-meta","المصدر المعجمي المعروض: ويكاموس العربي. هذا مصدر إلكتروني مساعد، ويظل منفصلاً عن النتيجة المستنبطة من الآيات."));}
+  else result.textContent="لم يُعثر على مدخل لهذه الكلمة في المصدر المعجمي المتاح. لا يؤثر ذلك في نتائج البحث القرآني أو التحليل السياقي.";
+ }catch(error){result.textContent="تعذر تحميل النص المعجمي حالياً. ستبقى هذه الخانة مخصصة لعرض نص المعجم هنا عند توفر الاتصال، دون إحالة القارئ إلى صفحة خارجية."}
  saveButton("تفسير الكلمات: "+q,"عدد الورود: "+occurrences+" في "+hits.length+" آية ضمن "+surahCounts.size+" سورة. طريقة المطابقة: "+mode+".");
 }
 function run(k){
