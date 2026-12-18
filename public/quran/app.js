@@ -108,7 +108,20 @@ function showResults(matches,query,mode,sourceLabel){
       if(item.wordIndexes.includes(globalIndex)){const mark=document.createElement("mark");mark.textContent=word;span.replaceChildren(mark);}
       text.append(span);
     });
-    card.append(meta,text);list.append(card);
+    card.append(meta,text);
+    const related=document.createElement("details");related.className="related-verses";
+    const relatedTitle=document.createElement("summary");relatedTitle.textContent="آيات متشابهة لفظياً";related.append(relatedTitle);
+    let relatedLoaded=false;
+    related.addEventListener("toggle",()=>{
+      if(!related.open||relatedLoaded)return;relatedLoaded=true;
+      const stop=new Set(["الذي","التي","هذا","هذه","ذلك","تلك","من","في","على","الى","عن","ما","لا","ان","هو","هي","كان","قال","ثم","قد","يا"]);
+      const base=new Set(item.ayah.words.map(w=>searchKey(w)).filter(w=>w.length>2&&!stop.has(w)));const ranked=[];
+      for(let ai=0;ai<mushaf.ayah_starts.length;ai++){if(ai===item.ayah.index)continue;const candidate=ayahRecord(mushaf,ai);const shared=new Set(candidate.words.map(w=>searchKey(w)).filter(w=>base.has(w)));if(shared.size>=2)ranked.push({candidate,score:shared.size});}
+      ranked.sort((a,b)=>b.score-a.score);const body=document.createElement("div");body.className="related-body";
+      ranked.slice(0,4).forEach(({candidate,score})=>{const block=document.createElement("div");block.className="related-item";const label=document.createElement("b");label.textContent="سورة "+candidate.surah.name_ar+" · الآية "+candidate.number+" · "+score+" ألفاظ مشتركة";const verse=document.createElement("p");verse.textContent=candidate.words.join(" ");block.append(label,verse);body.append(block);});
+      if(!body.childNodes.length){const note=document.createElement("p");note.textContent="لم يظهر تطابق لفظي كافٍ.";body.append(note);}related.append(body);
+    });
+    card.append(related);list.append(card);
   }
   root.append(list);
 }
