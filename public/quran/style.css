@@ -83,3 +83,41 @@ footer{color:#8f897b;border-top-color:#39382f}
   .panel,.result-ayah,.reader-content{background:white;color:#222;border-color:#ddd}
   .ayah-text,.reader-word,.related-item p{color:#222}
 }
+
+
+/* Mishkat research tools: compact side drawer and focused workspace */
+.tools-toggle{border:1px solid #8b7447;background:#29291f;color:#d9c28e;border-radius:10px;padding:9px 15px;font:600 12px "IBM Plex Sans Arabic",sans-serif;cursor:pointer}
+.research-overlay{position:fixed;inset:0;background:#050705b8;z-index:80}
+.research-drawer{position:fixed;z-index:90;top:0;right:0;width:min(360px,90vw);height:100dvh;overflow:auto;background:#191c17;border-left:1px solid #685638;box-shadow:-20px 0 60px #0008;transform:translateX(105%);transition:transform .25s ease;padding:18px}
+.research-drawer.open{transform:translateX(0)}
+.drawer-head{display:flex;justify-content:space-between;align-items:center;padding:5px 2px 17px;border-bottom:1px solid #484333}
+.drawer-head b{display:block;color:#e8dfcc;font:24px Amiri,serif}
+.drawer-head small{display:block;color:#a9a18f;font-size:11px}
+.drawer-head button{border:1px solid #554a34;background:#25271f;color:#d6c18f;border-radius:9px;width:36px;height:36px;font-size:24px;cursor:pointer}
+.drawer-group{padding:15px 0 8px;border-bottom:1px solid #35372e}
+.drawer-group h3{color:#b99a5e;font-size:12px;margin:0 0 9px}
+.drawer-tool{display:block;width:100%;text-align:right;background:transparent;border:0;border-radius:8px;color:#d9d1bf;padding:10px 12px;font:500 13px "IBM Plex Sans Arabic",sans-serif;cursor:pointer}
+.drawer-tool:hover,.drawer-tool.active{background:#2b3028;color:#e4c98d}
+.research-workspace{border-color:#76603a;background:linear-gradient(145deg,#20231e,#1a1d18)}
+.research-workspace[hidden]{display:none}
+.research-form{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:16px;background:#24271f;border:1px solid #454334;border-radius:12px}
+.research-field{display:grid;gap:7px;min-width:180px;flex:1;color:#c8b98f;font-size:12px;font-weight:600}
+.research-field input,.research-field select{width:100%;min-width:0;background:#171a15;border:1px solid #4a4739;border-radius:9px;color:#eee5d4;padding:11px;font:14px "IBM Plex Sans Arabic",sans-serif}
+.research-check{display:flex;gap:8px;align-items:center;color:#c9bea8;font-size:12px;padding:10px}
+.research-check input{accent-color:#b99a5e}
+.research-two{display:flex;gap:12px;flex:1;min-width:280px}
+.research-output{margin-top:18px;overflow-x:auto}
+.research-result-title,.research-subtitle{font-family:Amiri,serif;color:#d9c18c;font-weight:400}
+.research-result-title{font-size:25px;margin:0 0 5px}
+.research-subtitle{font-size:20px;margin:20px 0 8px}
+.research-note{font-size:12px;color:#aaa28f;line-height:1.9}
+.research-table{border-collapse:collapse;width:100%;font-size:12px;margin:12px 0 20px;min-width:300px}
+.research-table th,.research-table td{border:1px solid #444335;padding:9px 11px;text-align:right}
+.research-table th{background:#2b2e25;color:#d6c18f}
+.research-table td{color:#e0d8c7}
+.research-verse,.saved-card{padding:13px;margin:9px 0;background:#252820;border:1px solid #454334;border-radius:10px}
+.research-verse p,.saved-card p{font:20px/1.9 Amiri,serif;color:#e8dfcc;margin:7px 0}
+.research-verse small,.saved-card small{display:block;color:#b99a5e;font-size:11px;margin-top:5px}
+.research-editions{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}
+.edition-chip{border:1px solid #645337;background:#292a21;color:#d7c18e;border-radius:30px;padding:7px 11px;font-size:11px}
+@media(max-width:640px){.tools-toggle{padding:8px 10px}.read-only{display:none}.research-form{display:grid;grid-template-columns:1fr}.research-field{min-width:0}.research-two{display:grid;min-width:0}.research-workspace{padding:16px 12px}.research-workspace .section-heading{align-items:flex-start}.research-workspace .section-heading h2{font-size:23px}}
