@@ -23,7 +23,7 @@ function val(id){return R(id)?.value?.trim()||""}
 function num(id){return Number(R(id)?.value||0)}
 function fillSurahs(){
  const d=mushaf();if(!d)return;
- ["fq-surah","co-surah","ph-surah","re-surah","lt-surah","ab-surah","cp-one","cp-two"].forEach(id=>{const s=R(id);if(s){s.replaceChildren(...d.surahs.map(x=>new Option(x.number+" — "+x.name_ar,String(x.number))))}});
+ ["fq-surah","tr-surah","co-surah","ph-surah","re-surah","lt-surah","ab-surah","cp-one","cp-two"].forEach(id=>{const s=R(id);if(s){s.replaceChildren(...d.surahs.map(x=>new Option(x.number+" — "+x.name_ar,String(x.number))))}});
  if(R("cp-two"))R("cp-two").value="2";
 }
 function markup(k){
