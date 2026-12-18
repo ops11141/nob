@@ -101,10 +101,13 @@ function renderSurah(){
   heading.append(h,sub);root.append(heading);
   const settings=readerSettings();
   const markMap=new Map();
-  if(settings.waqf&&Array.isArray(mushaf.marks)){
+  if(Array.isArray(mushaf.marks)){
     for(const [wordIndex,typeIndex] of mushaf.marks){
       const type=mushaf.mark_types?.[typeIndex];
       if(!type)continue;
+      // علامات الوقف والسجود مستقلة عن علامات التقسيم؛
+      // إيقاف أحد الخيارين لا يخفي النوع الآخر.
+      if(type.kind==="division"?!settings.divisions:!settings.waqf)continue;
       if(!markMap.has(wordIndex))markMap.set(wordIndex,[]);
       markMap.get(wordIndex).push(type);
     }
