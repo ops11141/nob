@@ -74,6 +74,23 @@ async function activateEdition(){
   }catch(error){setStatus("لم يكتمل التحميل");$("reader-content").textContent=error.message;}
   finally{button.disabled=false;button.textContent="تحميل الرواية";}
 }
+function readerSettings(){
+  return {
+    waqf:$("show-waqf")?.checked??true,
+    divisions:$("show-divisions")?.checked??true,
+    highlightAllah:$("highlight-allah")?.checked??false,
+    customWord:$("custom-highlight-word")?.value||"",
+    customColor:$("custom-highlight-color")?.value||"#d8b66b"
+  };
+}
+function bindReaderOptions(){
+  const controls=["show-waqf","show-divisions","highlight-allah","custom-highlight-word","custom-highlight-color"];
+  for(const id of controls){
+    const element=$(id);if(!element)continue;
+    const event=element.tagName==="INPUT"&&element.type==="text"?"input":"change";
+    element.addEventListener(event,()=>{if(mushaf)renderSurah();});
+  }
+}
 function renderSurah(){
   if(!mushaf)return;
   const s=mushaf.surahs.find(x=>x.number===Number($("surah-select").value))||mushaf.surahs[0];
@@ -82,9 +99,42 @@ function renderSurah(){
   const heading=document.createElement("div");heading.className="surah-title";
   const h=document.createElement("h3");h.textContent=s.name_ar;const sub=document.createElement("span");sub.textContent=s.ayah_count+" آية · "+(s.revelation==="makki"?"مكية":"مدنية");
   heading.append(h,sub);root.append(heading);
+  const settings=readerSettings();
+  const markMap=new Map();
+  if(settings.waqf&&Array.isArray(mushaf.marks)){
+    for(const [wordIndex,typeIndex] of mushaf.marks){
+      const type=mushaf.mark_types?.[typeIndex];
+      if(!type)continue;
+      if(!markMap.has(wordIndex))markMap.set(wordIndex,[]);
+      markMap.get(wordIndex).push(type);
+    }
+  }
+  const juzStarts=new Map((settings.divisions?(mushaf.juz_starts||[]):[]).map((wi,i)=>[wi,i+1]));
+  const hizbStarts=new Map((settings.divisions?(mushaf.hizb_starts||[]):[]).map((wi,i)=>[wi,i+1]));
   for(let i=first;i<=last;i++){
     const a=ayahRecord(mushaf,i),p=document.createElement("p");p.className="reader-ayah";p.id="reader-ayah-"+i;
-    for(const word of a.words){const span=document.createElement("span");span.className="reader-word";span.textContent=word+" ";p.append(span);}
+    a.words.forEach((word,offset)=>{
+      const wi=a.start+offset;
+      if(juzStarts.has(wi)||hizbStarts.has(wi)){
+        const division=document.createElement("span");division.className="division-label";
+        const parts=[];
+        if(juzStarts.has(wi))parts.push("الجزء "+juzStarts.get(wi));
+        if(hizbStarts.has(wi))parts.push("الحزب "+hizbStarts.get(wi));
+        division.textContent="۞ "+parts.join(" · ");p.append(division);
+      }
+      const before=(markMap.get(wi)||[]).filter(mark=>mark.side==="before");
+      for(const mark of before){const sign=document.createElement("span");sign.className="quran-mark division-mark";sign.textContent=mark.sign;sign.setAttribute("aria-label","علامة تقسيم");p.append(sign);}
+      const span=document.createElement("span");span.className="reader-word";
+      const normalized=searchKey(word);
+      const custom=searchKey(settings.customWord||"");
+      if(settings.highlightAllah&&normalized.includes("الله"))span.classList.add("highlight-allah");
+      if(custom&&normalized.includes(custom)){span.classList.add("highlight-custom");span.style.setProperty("--custom-highlight",settings.customColor);}
+      span.textContent=word+" ";p.append(span);
+      for(const mark of (markMap.get(wi)||[]).filter(item=>item.side==="after")){
+        const sign=document.createElement("span");sign.className="quran-mark "+(mark.kind==="sajdah"?"sajdah-mark":mark.kind==="waqf"?"waqf-mark":"");sign.textContent=mark.sign;
+        sign.setAttribute("aria-label",mark.kind==="waqf"?"علامة وقف":mark.kind==="sajdah"?"علامة سجدة":"علامة قرآنية");p.append(sign);
+      }
+    });
     const badge=document.createElement("span");badge.className="ayah-number";badge.textContent=a.number;p.append(badge);root.append(p);
   }
   root.style.setProperty("--reader-size",$("font-size").value+"px");
@@ -268,6 +318,7 @@ function searchProphet(name){
 $("prophet-search").addEventListener("change",e=>{if(e.target.value)searchProphet(e.target.value);});
 $("load-edition").addEventListener("click",activateEdition);
 $("surah-select").addEventListener("change",renderSurah);
+bindReaderOptions();
 $("font-size").addEventListener("input",()=>{if(mushaf)$("reader-content").style.setProperty("--reader-size",$("font-size").value+"px");});
 $("search-form").addEventListener("submit",event=>{event.preventDefault();renderSearch($("search-input").value,$("match-mode").value);});
 $("edition").addEventListener("change",()=>{const e=EDITIONS[$("edition").value];if(e)$("reader-edition").textContent=e.name;});
