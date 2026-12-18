@@ -237,3 +237,23 @@ footer{color:#8f897b;border-top-color:#39382f}
 @font-face{font-family:"KFGQPC Sousi Uthmanic Script";src:url("https://cdn.jsdelivr.net/gh/quran-ws/quran-text@b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/fonts/UthmanicSousi-v-3.0.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
 @font-face{font-family:"KFGQPC Bazzi Uthmanic Script";src:url("https://cdn.jsdelivr.net/gh/quran-ws/quran-text@b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/fonts/UthmanicBazzi-v-3.0.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
 .reader-word,.quran-mark{font-family:var(--quran-font,"Amiri"),"Amiri",serif!important}
+
+
+/* Quranic word meaning study */
+.meaning-intro{padding:15px 16px;margin-bottom:13px;border:1px solid #67563a;border-radius:12px;background:linear-gradient(125deg,#292a21,#20332d)}
+.meaning-intro b{display:block;color:#e5d2a4;font:21px Amiri,serif}
+.meaning-intro p{margin:5px 0 0;color:#c9c0ad;font-size:12px;line-height:1.9}
+.meaning-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.meaning-stat{display:grid;gap:5px;padding:12px;background:#252820;border:1px solid #514936;border-radius:10px}
+.meaning-stat small{font-size:10px;color:#aaa28f}
+.meaning-stat b{font-size:23px;color:#d6bd83;font-variant-numeric:tabular-nums}
+.meaning-verse{margin:10px 0;padding:13px;background:#20231e;border:1px solid #484435;border-radius:11px}
+.meaning-verse .tool-button{margin-bottom:8px}
+.meaning-verse-text{font:23px/2.05 Amiri,serif;color:#eee6d6;margin:5px 0}
+.meaning-verse-text mark{background:#79643a;color:#fff0c8;border-radius:4px;padding:0 2px}
+.meaning-meta{display:block;color:#a9a18f;font-size:10px;margin-top:5px}
+.meaning-section{margin:16px 0;padding:14px;background:#20231e;border:1px solid #484435;border-radius:12px}
+.meaning-notes{display:block;width:100%;min-height:125px;resize:vertical;margin:10px 0;padding:12px;border:1px solid #66563a;border-radius:9px;background:#171a15;color:#eee5d4;font:14px/1.9 "IBM Plex Sans Arabic",sans-serif}
+.meaning-dictionary-result{white-space:pre-wrap;max-height:320px;overflow:auto;padding:11px;background:#191c17;border:1px solid #414438;border-radius:9px;color:#ddd3c0;font-size:12px;line-height:1.9}
+.meaning-dictionary-link{display:inline-block;margin-top:10px;color:#e0c58a;font-size:12px;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:520px){.meaning-stats{grid-template-columns:1fr 1fr}.meaning-stat:last-child{grid-column:1/-1}.meaning-verse{padding:10px}.meaning-verse-text{font-size:20px}}
