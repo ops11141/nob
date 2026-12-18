@@ -276,7 +276,7 @@ function fillStoryPeople(){const s=R("story-person");if(!s)return;const old=s.va
 function renderStoryExplorer(){
  const d=mushaf();if(!d){msg("حمّل الرواية أولاً.");return}
  const p=storyCatalog.find(x=>x[0]===val("story-person"))||storyCatalog[0],aliases=p[2].split("|").map(norm),all=verses(),byKey=new Map(all.map(v=>[v.surah.number+":"+v.number,v]));
- const direct=all.filter(v=>v.words.some(w=>storyAliasMatch(w,aliases))),phases=p[3].split(";").map(x=>{const i=x.indexOf("|");return[x.slice(0,i),parseStoryRefs(x.slice(i+1))]});
+ const direct=all.filter(v=>v.words.some(w=>storyAliasMatch(w,aliases))),phases=[];p[3].split(";").forEach(x=>{const i=x.indexOf("|");if(i>=0)phases.push([x.slice(0,i),parseStoryRefs(x.slice(i+1))]);else if(phases.length)phases[phases.length-1][1].push(...parseStoryRefs(x))});
  const output=out("مسار "+p[1]+" في القرآن","فُحص النص المحمّل كاملاً عن صيغ الاسم والبدائل المدرجة. المراحل تصنيف بحثي للشواهد وليست ادعاءً بحسم ترتيب الأحداث.");
  const stats=el("div","story-summary");[["المراحل",phases.length],["آيات الاسم الصريح",direct.length]].forEach(([l,n])=>{const z=el("div","story-stat");z.append(el("small","",l),el("b","",String(n)));stats.append(z)});output.append(stats);
  output.append(el("p","research-note","عدد مواضع الاسم لا يساوي عدد آيات القصة: قد تروي آية حدثاً دون تسمية الشخصية، وقد يرد الاسم في تذكير عابر. راجع سياق كل شاهد، ولا تعتبر ترتيب العرض ترتيباً زمنياً قطعياً."));
