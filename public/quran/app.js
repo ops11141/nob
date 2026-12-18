@@ -146,8 +146,9 @@ function renderSurah(){
       const normalized=searchKey(word),custom=settings.customWord||"";
       if(settings.highlightAllah&&normalized.includes("الله"))span.classList.add("highlight-allah");
       if(custom&&normalized===custom){span.classList.add("highlight-custom");span.style.setProperty("--custom-highlight",settings.customColor);}
-      span.textContent=word+" ";p.append(span);
+      span.textContent=word;p.append(span);
       for(const mark of marks)if(mark.side==="after")appendMark(p,mark);
+      p.append(document.createTextNode(" "));
     });
     const badge=document.createElement("span");badge.className="ayah-number";badge.textContent=a.number;p.append(badge);root.append(p);
   }
