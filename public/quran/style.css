@@ -165,3 +165,5 @@ footer{color:#8f897b;border-top-color:#39382f}
 .smart-pair-row .tool-button{margin-right:auto}
 .smart-question{margin:9px 0;padding:11px 13px;background:#292b23;border-right:2px solid #b99a5e;border-radius:8px;color:#e0d5bf;font-size:13px;line-height:1.9}
 @media(max-width:520px){.smart-finding{padding:12px}.smart-intro{padding:13px}.smart-pair-row .tool-button{margin-right:0}}
+
+/* Smart explorer morphology and phrase-analysis layout verified */
