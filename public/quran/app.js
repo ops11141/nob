@@ -77,14 +77,16 @@ async function activateEdition(){
 function readerSettings(){
   return {
     waqf:$("show-waqf")?.checked??true,
+    sajdah:$("show-sajdah")?.checked??true,
     divisions:$("show-divisions")?.checked??true,
+    rubu:$("show-rubu")?.checked??false,
     highlightAllah:$("highlight-allah")?.checked??false,
-    customWord:$("custom-highlight-word")?.value||"",
+    customWord:searchKey($("custom-highlight-word")?.value||""),
     customColor:$("custom-highlight-color")?.value||"#d8b66b"
   };
 }
 function bindReaderOptions(){
-  const controls=["show-waqf","show-divisions","highlight-allah","custom-highlight-word","custom-highlight-color"];
+  const controls=["show-waqf","show-sajdah","show-divisions","show-rubu","highlight-allah","custom-highlight-word","custom-highlight-color"];
   for(const id of controls){
     const element=$(id);if(!element)continue;
     const event=element.tagName==="INPUT"&&element.type==="text"?"input":"change";
@@ -99,47 +101,55 @@ function renderSurah(){
   const heading=document.createElement("div");heading.className="surah-title";
   const h=document.createElement("h3");h.textContent=s.name_ar;const sub=document.createElement("span");sub.textContent=s.ayah_count+" آية · "+(s.revelation==="makki"?"مكية":"مدنية");
   heading.append(h,sub);root.append(heading);
-  const settings=readerSettings();
-  const markMap=new Map();
-  if(Array.isArray(mushaf.marks)){
+  const settings=readerSettings(),markMap=new Map();
+  if(Array.isArray(mushaf.marks)&&Array.isArray(mushaf.mark_types)){
     for(const [wordIndex,typeIndex] of mushaf.marks){
-      const type=mushaf.mark_types?.[typeIndex];
-      if(!type)continue;
-      // علامات الوقف والسجود مستقلة عن علامات التقسيم؛
-      // إيقاف أحد الخيارين لا يخفي النوع الآخر.
-      if(type.kind==="division"?!settings.divisions:!settings.waqf)continue;
-      if(!markMap.has(wordIndex))markMap.set(wordIndex,[]);
-      markMap.get(wordIndex).push(type);
+      const type=mushaf.mark_types[typeIndex];if(!type)continue;
+      const enabled=type.kind==="waqf"||type.kind==="sah"?settings.waqf:
+        type.kind==="division"?settings.divisions:
+        type.kind==="sajdah"||type.kind==="sajdah_line"?settings.sajdah:false;
+      if(enabled){if(!markMap.has(wordIndex))markMap.set(wordIndex,[]);markMap.get(wordIndex).push(type);}
     }
   }
-  const juzStarts=new Map((settings.divisions?(mushaf.juz_starts||[]):[]).map((wi,i)=>[wi,i+1]));
-  const hizbStarts=new Map((settings.divisions?(mushaf.hizb_starts||[]):[]).map((wi,i)=>[wi,i+1]));
+  const makeStarts=(values,enabled)=>new Map((enabled&&Array.isArray(values)?values:[]).map((wi,i)=>[wi,i+1]));
+  const juzStarts=makeStarts(mushaf.juz_starts,settings.divisions);
+  const hizbStarts=makeStarts(mushaf.hizb_starts,settings.divisions);
+  const rubuStarts=makeStarts(mushaf.rubu_al_hizb_starts,settings.divisions&&settings.rubu);
   for(let i=first;i<=last;i++){
     const a=ayahRecord(mushaf,i),p=document.createElement("p");p.className="reader-ayah";p.id="reader-ayah-"+i;
     a.words.forEach((word,offset)=>{
-      const wi=a.start+offset;
-      if(juzStarts.has(wi)||hizbStarts.has(wi)){
+      const wi=a.start+offset,hasMainDivision=juzStarts.has(wi)||hizbStarts.has(wi);
+      if(hasMainDivision){
         const division=document.createElement("span");division.className="division-label";
         const parts=[];
         if(juzStarts.has(wi))parts.push("الجزء "+juzStarts.get(wi));
         if(hizbStarts.has(wi))parts.push("الحزب "+hizbStarts.get(wi));
+        if(rubuStarts.has(wi))parts.push("الربع "+rubuStarts.get(wi));
         division.textContent="۞ "+parts.join(" · ");p.append(division);
+      }else if(rubuStarts.has(wi)){
+        const division=document.createElement("span");division.className="division-label division-label-inline";
+        division.textContent="ربع الحزب "+rubuStarts.get(wi);p.append(division);
       }
-      const before=(markMap.get(wi)||[]).filter(mark=>mark.side==="before");
-      for(const mark of before){
-        if(mark.kind==="division"&&(juzStarts.has(wi)||hizbStarts.has(wi)))continue;
-        const sign=document.createElement("span");sign.className="quran-mark division-mark";sign.textContent=mark.sign;sign.setAttribute("aria-label","علامة تقسيم");p.append(sign);
+      const marks=markMap.get(wi)||[];
+      for(const mark of marks.filter(item=>item.side==="before")){
+        if(mark.kind==="division"&&(hasMainDivision||rubuStarts.has(wi)))continue;
+        const sign=document.createElement("span");sign.className="quran-mark "+(mark.kind==="division"?"division-mark":"waqf-mark");
+        sign.textContent=mark.sign;sign.setAttribute("aria-label",mark.kind==="division"?"علامة تقسيم":"علامة قرآنية");p.append(sign,document.createTextNode(" "));
       }
       const span=document.createElement("span");span.className="reader-word";
       const normalized=searchKey(word);
-      const custom=searchKey(settings.customWord||"");
       if(settings.highlightAllah&&normalized.includes("الله"))span.classList.add("highlight-allah");
-      if(custom&&normalized.includes(custom)){span.classList.add("highlight-custom");span.style.setProperty("--custom-highlight",settings.customColor);}
-      span.textContent=word+" ";p.append(span);
-      for(const mark of (markMap.get(wi)||[]).filter(item=>item.side==="after")){
-        const sign=document.createElement("span");sign.className="quran-mark "+(mark.kind==="sajdah"?"sajdah-mark":mark.kind==="waqf"?"waqf-mark":"");sign.textContent=mark.sign;
-        sign.setAttribute("aria-label",mark.kind==="waqf"?"علامة وقف":mark.kind==="sajdah"?"علامة سجدة":"علامة قرآنية");p.append(sign);
+      if(settings.customWord&&normalized===settings.customWord){span.classList.add("highlight-custom");span.style.setProperty("--custom-highlight",settings.customColor);}
+      span.textContent=word;p.append(span);
+      for(const mark of marks.filter(item=>item.side==="after")){
+        if(mark.kind==="division"&&(hasMainDivision||rubuStarts.has(wi)))continue;
+        const sign=document.createElement("span");
+        sign.className="quran-mark "+(mark.kind==="sajdah"?"sajdah-mark":mark.kind==="waqf"||mark.kind==="sah"?"waqf-mark":mark.kind==="sajdah_line"?"sajdah-line-mark":"division-mark");
+        sign.textContent=mark.sign;
+        sign.setAttribute("aria-label",mark.kind==="waqf"?"علامة وقف":mark.kind==="sajdah"?"علامة سجدة":mark.kind==="sajdah_line"?"علامة سجود":"علامة قرآنية");
+        p.append(sign);
       }
+      p.append(document.createTextNode(" "));
     });
     const badge=document.createElement("span");badge.className="ayah-number";badge.textContent=a.number;p.append(badge);root.append(p);
   }
