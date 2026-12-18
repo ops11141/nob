@@ -28,7 +28,8 @@ function fillSurahs(){
 }
 function markup(k){
  const run='<button type="button" class="button gold" id="research-run">تنفيذ التحليل</button>';
- if(k==="meaning")return '<div class="meaning-intro"><b>دراسة دلالة الكلمة من استعمالها في القرآن</b><p>الآيات وسياقاتها هي الأساس. المعاجم مرجع جانبي مستقل لا يحكم نتيجة التدبر.</p></div>'+field("الكلمة المراد دراستها","wm-q","مثال: أسف")+'<label class="research-field">طريقة المطابقة<select id="wm-mode"><option value="exact">اللفظ بعد إزالة التشكيل</option><option value="contains">كل لفظ يحتوي على الكلمة</option></select></label><p class="research-note">ابدأ باللفظ، ثم أعد البحث بصيغ أخرى عند الحاجة. لا يساوي البحث الجزئي البحث عن الجذر الصرفي.</p>'+'<button type="button" class="button gold" id="research-run">ابدأ دراسة الكلمة</button>';\n if(k==="root")return field("كلمة أو صيغة قرآنية","rt-q","مثال: السامري")+run;
+ if(k==="meaning")return '<div class="meaning-intro"><b>دراسة دلالة الكلمة من استعمالها في القرآن</b><p>الآيات وسياقاتها هي الأساس. المعاجم مرجع جانبي مستقل لا يحكم نتيجة التدبر.</p></div>'+field("الكلمة المراد دراستها","wm-q","مثال: أسف")+'<label class="research-field">طريقة المطابقة<select id="wm-mode"><option value="exact">اللفظ بعد إزالة التشكيل</option><option value="contains">كل لفظ يحتوي على الكلمة</option></select></label><p class="research-note">ابدأ باللفظ، ثم أعد البحث بصيغ أخرى عند الحاجة. لا يساوي البحث الجزئي البحث عن الجذر الصرفي.</p>'+'<button type="button" class="button gold" id="research-run">ابدأ دراسة الكلمة</button>';
+ if(k==="root")return field("كلمة أو صيغة قرآنية","rt-q","مثال: السامري")+run;
  if(k==="lemma")return field("الكلمة","lm-q","مثال: قلم")+run;
  if(k==="trace")return field("كلمة أو جزء من كلمة","tr-q","مثال: قلم")+sel("نطاق البحث","tr-surah")+run;
  if(k==="numeric")return field("العدد المراد اختباره","nq-number","مثال: 19 أو 7 أو 114")+'<label class="research-field">نوع القياس<select id="nq-metric"><option value="number">رقم السورة</option><option value="verses">عدد آيات السورة</option><option value="words">عدد كلمات السورة</option><option value="letters">عدد حروف السورة</option></select></label>'+run;
@@ -378,7 +379,8 @@ async function runWordMeaning(){
  saveButton("تفسير الكلمات: "+q,"عدد الورود: "+occurrences+" في "+hits.length+" آية ضمن "+surahCounts.size+" سورة. طريقة المطابقة: "+mode+".");
 }
 function run(k){
- if(k==="meaning"){runWordMeaning();return}\n if(k==="smart"){runSmartExplorer();return}
+ if(k==="meaning"){runWordMeaning();return}
+ if(k==="smart"){runSmartExplorer();return}
  if(k==="story"){fillStoryPeople();renderStoryExplorer();return}
  const d=mushaf();if(!d){msg("المصحف لم يكتمل تحميله بعد.");return}
  const vs=verses(),scope=n=>vs.filter(v=>!n||v.surah.number===n),counts=()=>{const m=new Map();d.words.forEach(w=>{const x=norm(w);if(x)m.set(x,(m.get(x)||0)+1)});return m};
