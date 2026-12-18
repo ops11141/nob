@@ -89,12 +89,12 @@ function renderSurah(){
 }
 function showResults(matches,query,mode,sourceLabel){
   const root=$("search-results");root.replaceChildren();
-  const occurrences=matches.reduce((n,x)=>n+x.wordIndexes.length,0);
+  const occurrences=matches.reduce((n,x)=>n+x.wordIndexes.length,0);const surahCount=new Set(matches.map(x=>x.ayah.surah.number)).size;
   const summary=document.createElement("div");summary.className="result-summary";
   const c1=document.createElement("div");c1.className="count-chip";c1.innerHTML="<b>"+occurrences+"</b> ورود للكلمة";
   const c2=document.createElement("div");c2.className="count-chip";c2.innerHTML="<b>"+matches.length+"</b> آية وردت فيها";
   const c3=document.createElement("div");c3.className="count-chip";c3.textContent=sourceLabel;
-  summary.append(c1,c2,c3);root.append(summary);
+  const c4=document.createElement("div");c4.className="count-chip";c4.innerHTML="<b>"+surahCount+"</b> سورة";summary.append(c1,c2,c4,c3);root.append(summary);
   if(!matches.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="لم نعثر على تطابق في النص أو الفهرس المحدد.";root.append(empty);return;}
   const list=document.createElement("div");list.className="result-list";
   for(const item of matches){
@@ -132,7 +132,7 @@ async function renderSearch(query,mode){
     try{
       const morph=await loadMorphology(),bw=arabicToBwConsonants(query);
       let indexes=[];
-      if(mode==="root")indexes=morph.rootIndex[bw]||[];
+      if(mode==="root"){const namedRoots={"محمد":"Hmd","احمد":"Hmd"};const resolved=namedRoots[searchKey(query)]||bw;indexes=morph.rootIndex[resolved]||[];}
       else{
         const keys=Object.keys(morph.lemmaIndex).filter(key=>stripBwVowels(key)===bw);
         indexes=[...new Set(keys.flatMap(key=>morph.lemmaIndex[key]))].sort((a,b)=>a-b);
@@ -149,6 +149,14 @@ async function renderSearch(query,mode){
   }
   showResults(matches,query,mode,EDITIONS[currentKey].name);
 }
+const PROPHET_NAMES={"آدم":["ادم"],"إدريس":["ادريس"],"نوح":["نوح"],"هود":["هود"],"صالح":["صالح"],"إبراهيم":["ابراهيم"],"لوط":["لوط"],"إسماعيل":["اسماعيل"],"إسحاق":["اسحاق"],"يعقوب":["يعقوب"],"يوسف":["يوسف"],"أيوب":["ايوب"],"شعيب":["شعيب"],"موسى":["موسي"],"هارون":["هارون"],"داود":["داود"],"سليمان":["سليمان"],"إلياس":["الياس"],"اليسع":["اليسع"],"يونس":["يونس"],"زكريا":["زكريا"],"يحيى":["يحيي"],"عيسى":["عيسي"],"محمد":["محمد","احمد"]};
+function searchProphet(name){
+ if(!mushaf){$("search-results").textContent="حمّل الرواية أولاً.";return;}
+ const aliases=(PROPHET_NAMES[name]||[name]).map(searchKey),matches=[];
+ for(let i=0;i<mushaf.ayah_starts.length;i++){const a=ayahRecord(mushaf,i),wordIndexes=[];a.words.forEach((w,o)=>{if(aliases.includes(searchKey(w)))wordIndexes.push(a.start+o);});if(wordIndexes.length)matches.push({ayah:a,wordIndexes});}
+ $("search-input").value=name;$("match-mode").value="exact";showResults(matches,name,"exact","بحث اسم نبي · "+EDITIONS[currentKey].name);
+}
+$("prophet-search").addEventListener("change",e=>{if(e.target.value)searchProphet(e.target.value);});
 $("load-edition").addEventListener("click",activateEdition);
 $("surah-select").addEventListener("change",renderSurah);
 $("font-size").addEventListener("input",()=>{if(mushaf)$("reader-content").style.setProperty("--reader-size",$("font-size").value+"px");});
