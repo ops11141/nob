@@ -70,6 +70,7 @@ async function activateEdition(){
     setMorphOptions();
     setStatus("تم تحميل النص والتحقق من بيانات المصدر",true);
     renderSurah();$("search-results").replaceChildren();
+    window.dispatchEvent(new Event("mishkat:data-ready"));
   }catch(error){setStatus("لم يكتمل التحميل");$("reader-content").textContent=error.message;}
   finally{button.disabled=false;button.textContent="تحميل الرواية";}
 }
@@ -271,3 +272,5 @@ $("font-size").addEventListener("input",()=>{if(mushaf)$("reader-content").style
 $("search-form").addEventListener("submit",event=>{event.preventDefault();renderSearch($("search-input").value,$("match-mode").value);});
 $("edition").addEventListener("change",()=>{const e=EDITIONS[$("edition").value];if(e)$("reader-edition").textContent=e.name;});
 activateEdition();
+
+window.MishkatData={getMushaf:()=>mushaf,getMorphology:()=>morphData,loadMorphology,getEditions:()=>EDITIONS,getCurrentKey:()=>currentKey,search:(query,mode)=>renderSearch(query,mode)};
