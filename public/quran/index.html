@@ -15,7 +15,13 @@
   <header class="topbar">
     <a class="brand" href="./"><span class="brand-mark">م</span><span><b>مِشكاة</b><small>المكتبة القرآنية</small></span></a>
     <span class="read-only"><i></i> قراءة وبحث فقط</span>
+    <button id="tools-toggle" class="tools-toggle" type="button" aria-label="فتح أدوات البحث">☷ الأدوات</button>
   </header>
+  <div id="research-overlay" class="research-overlay" hidden></div>
+  <aside id="research-drawer" class="research-drawer" aria-label="أدوات البحث">
+    <div class="drawer-head"><div><b>أدوات مِشكاة</b><small>مساحة البحث والاستكشاف</small></div><button id="drawer-close" type="button" aria-label="إغلاق">×</button></div>
+    <nav id="research-nav"></nav>
+  </aside>
   <main>
     <section class="hero">
       <div class="hero-pattern"></div>
@@ -23,6 +29,11 @@
       <h1>اقرأ بتدبّر، وابحث بدقّة</h1>
       <p class="hero-copy">نصوص قرآنية موثّقة المصدر، مع إمكانية اختيار الرواية والبحث عن الكلمات ومواضع ورودها.</p>
       <div class="hero-stats"><div><b>10</b><span>قراءات مستهدفة</span></div><div><b>20</b><span>رواية مستهدفة</span></div><div><b>7</b><span>روايات لها نصوص موثقة متاحة حالياً</span></div></div>
+    </section>
+
+    <section id="research-workspace" class="panel research-workspace" hidden>
+      <div class="section-heading"><div><span class="kicker">مختبر الاستكشاف</span><h2 id="research-title">أدوات البحث</h2><p id="research-description" class="muted">اختر أداة من القائمة الجانبية.</p></div><button id="research-close" class="tool-button" type="button">إغلاق الأداة</button></div>
+      <div id="research-body"></div>
     </section>
 
     <section class="panel edition-panel">
@@ -76,5 +87,6 @@
   </main>
   <footer>مِشكاة — مشروع مكتبة قرآنية رقمية · لا صوت ولا إعلانات</footer>
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./research-tools.js"></script>
 </body>
 </html>
