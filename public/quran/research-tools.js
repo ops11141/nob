@@ -140,7 +140,7 @@ function run(k){
  }
  if(k==="numeric"){
   const n=Number(val("nq-number")),metric=R("nq-metric").value;if(!Number.isInteger(n)||n<1){msg("أدخل عدداً صحيحاً موجباً.");return}
-  const rows=d.surahs.map(s=>{const vv=scope(s.number),value=metric==="number"?s.number:metric==="verses"?vv.length:metric==="words"?vv.reduce((a,v)=>a+v.words.length,0):[...vv.map(v=>v.text).join(" ")].filter(ch=>/[\\u0621-\\u064A\\u0671]/.test(ch)).length;return[s.number,s.name_ar,value,value%n,value%n===0?"نعم":"لا"]});
+  const rows=d.surahs.map(s=>{const vv=scope(s.number),value=metric==="number"?s.number:metric==="verses"?vv.length:metric==="words"?vv.reduce((a,v)=>a+v.words.length,0):[...vv.map(v=>v.text).join(" ")].filter(ch=>/[\u0621-\u064A\u0671]/.test(ch)).length;return[s.number,s.name_ar,value,value%n,value%n===0?"نعم":"لا"]});
   const divisible=rows.filter(r=>r[2]%n===0).length,labels={number:"رقم السورة",verses:"عدد الآيات",words:"عدد الكلمات",letters:"عدد الحروف"};
   const o=out("اختبار القسمة على "+n,"المقياس: "+labels[metric]+". يعرض هذا الاختبار القيم والبواقي وفق قاعدة محددة، ولا يثبت أن التوافق مقصود.");
   o.append(table(["رقم السورة","السورة","القيمة","الباقي","تقسم على "+n+"؟"],rows));
