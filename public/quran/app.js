@@ -123,7 +123,10 @@ function renderSurah(){
         division.textContent="۞ "+parts.join(" · ");p.append(division);
       }
       const before=(markMap.get(wi)||[]).filter(mark=>mark.side==="before");
-      for(const mark of before){const sign=document.createElement("span");sign.className="quran-mark division-mark";sign.textContent=mark.sign;sign.setAttribute("aria-label","علامة تقسيم");p.append(sign);}
+      for(const mark of before){
+        if(mark.kind==="division"&&(juzStarts.has(wi)||hizbStarts.has(wi)))continue;
+        const sign=document.createElement("span");sign.className="quran-mark division-mark";sign.textContent=mark.sign;sign.setAttribute("aria-label","علامة تقسيم");p.append(sign);
+      }
       const span=document.createElement("span");span.className="reader-word";
       const normalized=searchKey(word);
       const custom=searchKey(settings.customWord||"");
