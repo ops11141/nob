@@ -1,5 +1,5 @@
 const groups=[
-{title:"اللغة والجذور",items:[["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
+{title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
 {title:"الحروف والأعداد",items:[["letters","إحصاء الحروف"],["abjad","حساب الجُمّل"],["muqattaat","الحروف المقطعة"],["numeric","اختبار الأنماط العددية"]]},
 {title:"الاستكشاف",items:[["smart","المستكشف الذكي"],["story","مسار القصة القرآنية"],["discover","اكتشف بنفسك"],["editions","القراءات والروايات"],["saved","سجل الاكتشافات"]]}
@@ -28,7 +28,7 @@ function fillSurahs(){
 }
 function markup(k){
  const run='<button type="button" class="button gold" id="research-run">تنفيذ التحليل</button>';
- if(k==="root")return field("كلمة أو صيغة قرآنية","rt-q","مثال: السامري")+run;
+ if(k==="meaning")return '<div class="meaning-intro"><b>دراسة دلالة الكلمة من استعمالها في القرآن</b><p>الآيات وسياقاتها هي الأساس. المعاجم مرجع جانبي مستقل لا يحكم نتيجة التدبر.</p></div>'+field("الكلمة المراد دراستها","wm-q","مثال: أسف")+'<label class="research-field">طريقة المطابقة<select id="wm-mode"><option value="exact">اللفظ بعد إزالة التشكيل</option><option value="contains">كل لفظ يحتوي على الكلمة</option></select></label><p class="research-note">ابدأ باللفظ، ثم أعد البحث بصيغ أخرى عند الحاجة. لا يساوي البحث الجزئي البحث عن الجذر الصرفي.</p>'+'<button type="button" class="button gold" id="research-run">ابدأ دراسة الكلمة</button>';\n if(k==="root")return field("كلمة أو صيغة قرآنية","rt-q","مثال: السامري")+run;
  if(k==="lemma")return field("الكلمة","lm-q","مثال: قلم")+run;
  if(k==="trace")return field("كلمة أو جزء من كلمة","tr-q","مثال: قلم")+sel("نطاق البحث","tr-surah")+run;
  if(k==="numeric")return field("العدد المراد اختباره","nq-number","مثال: 19 أو 7 أو 114")+'<label class="research-field">نوع القياس<select id="nq-metric"><option value="number">رقم السورة</option><option value="verses">عدد آيات السورة</option><option value="words">عدد كلمات السورة</option><option value="letters">عدد حروف السورة</option></select></label>'+run;
@@ -304,8 +304,81 @@ function renderStoryExplorer(){
  saveButton("مسار "+p[1],"المراحل "+phases.length+"؛ مواضع الاسم "+direct.length+".");
 }
 
+async function runWordMeaning(){
+ const q=val("wm-q"),mode=val("wm-mode")||"exact";
+ if(!q){msg("اكتب كلمة أولاً.");return}
+ const d=mushaf();if(!d){msg("حمّل الرواية أولاً.");return}
+ const needle=norm(q),all=verses(),hits=[],neighbor=new Map(),forms=new Map(),surahCounts=new Map();
+ let occurrences=0;
+ all.forEach(v=>{
+  const indexes=[];
+  v.words.forEach((w,i)=>{
+   const key=norm(w),match=mode==="contains"?key.includes(needle):key===needle;
+   if(match){indexes.push(i);occurrences++;forms.set(key,(forms.get(key)||0)+1)}
+  });
+  if(!indexes.length)return;
+  hits.push({verse:v,indexes});
+  surahCounts.set(v.surah.name_ar,(surahCounts.get(v.surah.name_ar)||0)+1);
+  indexes.forEach(i=>[-2,-1,1,2].forEach(offset=>{
+   const word=norm(v.words[i+offset]||"");
+   if(!word||word===needle||word.length<2)return;
+   const key=(offset<0?"قبل: ":"بعد: ")+word;
+   neighbor.set(key,(neighbor.get(key)||0)+1);
+  }));
+ });
+ const o=out("دراسة كلمة: "+q,"المطابقة: "+(mode==="exact"?"لفظ مطابق بعد إزالة التشكيل وتوحيد الألفات والياء المقصورة":"لفظ يحتوي على النص المدخل")+". العدّ من الرواية المحمّلة حالياً: "+(api()?.getEditions?.()?.[api()?.getCurrentKey?.()]?.name||"الرواية الحالية")+".");
+ const stats=el("div","meaning-stats");
+ [["مرات الورود",occurrences],["الآيات",hits.length],["السور",surahCounts.size]].forEach(([label,value])=>{const x=el("div","meaning-stat");x.append(el("small","",label),el("b","",String(value)));stats.append(x)});
+ o.append(stats);
+ if(!hits.length){o.append(el("p","research-note","لم يظهر تطابق بهذه الطريقة. جرّب اللفظ دون تشكيل أو استخدم المطابقة الجزئية."));return}
+ o.append(el("h4","research-subtitle","الصيغ التي طابقت البحث"));
+ o.append(table(["الصيغة في النص بعد التطبيع","عدد الورود"],[...forms].sort((a,b)=>b[1]-a[1]).map(([word,count])=>[word,count])));
+ o.append(el("h4","research-subtitle","مواضع الكلمة في الآيات"));
+ hits.forEach(({verse,indexes})=>{
+  const card=el("article","meaning-verse");
+  card.append(verseButton(verse));
+  const p=el("p","meaning-verse-text");
+  verse.words.forEach((word,i)=>{const span=el("span","",word+" ");if(indexes.includes(i)){const mark=el("mark","",word);span.replaceChildren(mark)}p.append(span)});
+  card.append(p,el("small","meaning-meta","عدد المطابقات في الآية: "+indexes.length));
+  card.append(el("small","meaning-meta","السياق: سورة "+verse.surah.name_ar+" · الآية "+verse.number));
+  o.append(card);
+ });
+ const sortedNeighbors=[...neighbor].sort((a,b)=>b[1]-a[1]).slice(0,20);
+ const context=el("section","meaning-section");
+ context.append(el("h4","research-subtitle","ملاحظات سياقية قابلة للفحص"));
+ context.append(el("p","research-note","هذه إحصاءات للألفاظ القريبة من الكلمة داخل الآيات، وليست تفسيراً لمعناها. افحص كل موضع في سياقه الكامل."));
+ if(sortedNeighbors.length)context.append(table(["اللفظ القريب","عدد مرات ظهوره بجوار الكلمة"],sortedNeighbors.map(([word,count])=>[word,count])));
+ context.append(el("p","research-note","توزيع الآيات بحسب السور: "+[...surahCounts].map(([name,count])=>name+" ("+count+")").join("، ")));
+ o.append(context);
+ const analysis=el("section","meaning-section");
+ analysis.append(el("h4","research-subtitle","ما يظهر من الآيات — الاستنتاج التدبري"));
+ analysis.append(el("p","research-note","اكتب هنا ما تلاحظه من مجموع السياقات. افصل بين النص القرآني، والملاحظة السياقية، والاستنتاج المحتمل. لا تُعرض هذه الخانة كحقيقة قطعية."));
+ const notes=document.createElement("textarea");notes.id="wm-notes";notes.className="meaning-notes";notes.placeholder="ما المشترك بين المواضع؟ ما المختلف؟ ما الدلالة التي تظهر لك؟";
+ const save=el("button","button gold","حفظ ملاحظاتي في هذا المتصفح");save.type="button";
+ save.addEventListener("click",()=>{const key="mishkat-word-meaning:"+needle;localStorage.setItem(key,notes.value);save.textContent="تم حفظ الملاحظات محلياً"});
+ notes.value=localStorage.getItem("mishkat-word-meaning:"+needle)||"";
+ analysis.append(notes,save);
+ o.append(analysis);
+ const lex=el("section","meaning-section meaning-lexicon");
+ lex.append(el("h4","research-subtitle","ما تذكره المعاجم — مرجع جانبي"));
+ lex.append(el("p","research-note","هذا القسم مستقل عن الاستنتاج القرآني. عند توفر مدخل معجمي موثوق سيعرض نصه ومصدره هنا؛ لا نستبدل المعنى المعجمي بالاستعمال القرآني ولا العكس."));
+ const result=el("div","meaning-dictionary-result","جارٍ البحث عن مدخل معجمي عربي…");
+ lex.append(result);
+ const link=el("a","meaning-dictionary-link","فتح البحث في ويكاموس العربي");
+ link.href="https://ar.wiktionary.org/wiki/"+encodeURIComponent(q);link.target="_blank";link.rel="noopener noreferrer";lex.append(link);
+ o.append(lex);
+ try{
+  const url="https://ar.wiktionary.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=plain&titles="+encodeURIComponent(q)+"&format=json&origin=*";
+  const response=await fetch(url,{headers:{Accept:"application/json"}});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const data=await response.json(),pages=Object.values(data?.query?.pages||{}),page=pages[0],extract=page?.extract?.trim();
+  if(extract&&page.pageid){result.textContent=extract.slice(0,5000);result.dataset.source="ويكاموس العربي";lex.append(el("small","meaning-meta","المصدر: ويكاموس العربي — مدخل إلكتروني مساعد، وليس بديلاً عن مراجعة المعاجم التراثية."));}
+  else result.textContent="لم يُعثر على مدخل في ويكاموس العربي لهذا الرسم. يمكن مراجعة المعاجم الأخرى يدوياً من خلال البحث الخارجي.";
+ }catch(error){result.textContent="تعذر جلب المدخل المعجمي آلياً في هذه الجلسة. يمكنك فتح رابط البحث أعلاه، وستبقى دراسة الآيات متاحة."}
+ saveButton("تفسير الكلمات: "+q,"عدد الورود: "+occurrences+" في "+hits.length+" آية ضمن "+surahCounts.size+" سورة. طريقة المطابقة: "+mode+".");
+}
 function run(k){
- if(k==="smart"){runSmartExplorer();return}
+ if(k==="meaning"){runWordMeaning();return}\n if(k==="smart"){runSmartExplorer();return}
  if(k==="story"){fillStoryPeople();renderStoryExplorer();return}
  const d=mushaf();if(!d){msg("المصحف لم يكتمل تحميله بعد.");return}
  const vs=verses(),scope=n=>vs.filter(v=>!n||v.surah.number===n),counts=()=>{const m=new Map();d.words.forEach(w=>{const x=norm(w);if(x)m.set(x,(m.get(x)||0)+1)});return m};
