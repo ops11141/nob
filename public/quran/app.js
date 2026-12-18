@@ -191,8 +191,7 @@ async function renderSearch(query,mode){
           }
           if(inferredRoots.size===1){
             resolved=[...inferredRoots][0];
-            const rootArabic=([...resolved].map(ch=>({"'":"ء","A":"ا","b":"ب","t":"ت","v":"ث","j":"ج","H":"ح","x":"خ","d":"د","*":"ذ","r":"ر","z":"ز","s":"س","$":"ش","S":"ص","D":"ض","T":"ط","Z":"ظ","E":"ع","g":"غ","f":"ف","q":"ق","k":"ك","l":"ل","m":"م","n":"ن","h":"ه","w":"و","y":"ي","Y":"ى","p":"ة","&":"ؤ","}":"ئ"}[ch]||ch)).join(" ");
-            sourceLabel="الجذر المستنتج: "+rootArabic+" · Quranic Arabic Corpus v0.4";
+            sourceLabel="الجذر المستنتج ("+resolved+") · Quranic Arabic Corpus v0.4";
           }else if(inferredRoots.size>1){
             indexes=[...new Set([...inferredRoots].flatMap(root=>morph.rootIndex[root]||[]))].sort((a,b)=>a-b);
             sourceLabel="جذور محتملة متعددة · Quranic Arabic Corpus v0.4";
