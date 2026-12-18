@@ -131,3 +131,15 @@ footer{color:#8f897b;border-top-color:#39382f}
 .frequency-details:empty{display:none}
 .frequency-details .research-verse{scroll-margin-top:16px}
 .frequency-details .research-verse p{font-size:21px;line-height:2.1}
+
+
+/* Expanded word-pairing analysis */
+.cooccur-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.cooccur-stat{display:grid;gap:5px;padding:12px;background:#252820;border:1px solid #514936;border-radius:10px}
+.cooccur-stat small{font-size:10px;color:#aaa28f}
+.cooccur-stat b{font-size:22px;color:#d6bd83;font-variant-numeric:tabular-nums}
+.cooccur-network-list{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0;padding:14px;background:#20231e;border:1px solid #494333;border-radius:12px}
+.cooccur-network-list h4{width:100%;margin:0;color:#d9c18c;font:20px Amiri,serif}
+.cooccur-node{border:1px solid #74603b;background:#2a2c24;color:#e2d1a9;border-radius:20px;padding:8px 12px;font:12px "IBM Plex Sans Arabic",sans-serif;cursor:pointer}
+.cooccur-node:hover{background:#3a3527;border-color:#b99a5e}
+@media(max-width:520px){.cooccur-summary{grid-template-columns:1fr 1fr}.cooccur-stat:last-child{grid-column:1/-1}.cooccur-stat b{font-size:19px}}
