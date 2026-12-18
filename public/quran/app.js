@@ -82,7 +82,7 @@ function renderSurah(){
   const h=document.createElement("h3");h.textContent=s.name_ar;const sub=document.createElement("span");sub.textContent=s.ayah_count+" آية · "+(s.revelation==="makki"?"مكية":"مدنية");
   heading.append(h,sub);root.append(heading);
   for(let i=first;i<=last;i++){
-    const a=ayahRecord(mushaf,i),p=document.createElement("p");p.className="reader-ayah";
+    const a=ayahRecord(mushaf,i),p=document.createElement("p");p.className="reader-ayah";p.id="reader-ayah-"+i;
     for(const word of a.words){const span=document.createElement("span");span.className="reader-word";span.textContent=word+" ";p.append(span);}
     const badge=document.createElement("span");badge.className="ayah-number";badge.textContent=a.number;p.append(badge);root.append(p);
   }
@@ -122,6 +122,9 @@ function showResults(matches,query,mode,sourceLabel){
       text.append(span);
     });
     card.append(meta,text);
+    const openReader=document.createElement("button");openReader.type="button";openReader.className="tool-button verse-open";openReader.textContent="فتح موضع الآية في المصحف";
+    openReader.addEventListener("click",()=>{$("surah-select").value=item.ayah.surah.number;renderSurah();document.getElementById("reader-ayah-"+item.ayah.index)?.scrollIntoView({behavior:"smooth",block:"center"});});
+    card.append(openReader);
     const related=document.createElement("details");related.className="related-verses";
     const relatedTitle=document.createElement("summary");relatedTitle.textContent="آيات متشابهة لفظياً";related.append(relatedTitle);
     let relatedLoaded=false;
