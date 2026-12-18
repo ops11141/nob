@@ -226,3 +226,14 @@ footer{color:#8f897b;border-top-color:#39382f}
 .reader-display-options{color:#eee5d4}
 .reader-display-options[open] summary{margin-bottom:3px}
 @media(max-width:640px){.quran-mark{font-size:.72em}.division-label{margin:10px 0 5px;font-size:10px}}
+
+
+/* Official Uthmanic fonts paired with each verified text edition (pinned source). */
+@font-face{font-family:"KFGQPC HAFS Uthmanic Script";src:url("https://cdn.jsdelivr.net/gh/quran-ws/quran-text@b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/fonts/UthmanicHafs-v-3.0.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"KFGQPC Shuba Uthmanic Script";src:url("https://cdn.jsdelivr.net/gh/quran-ws/quran-text@b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/fonts/UthmanicShubah-v-3.0.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"KFGQPC Warsh Uthmanic Script";src:url("https://cdn.jsdelivr.net/gh/quran-ws/quran-text@b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/fonts/UthmanicWarsh-v-3.0.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"KFGQPC Qaloun Uthmanic Script";src:url("https://cdn.jsdelivr.net/gh/quran-ws/quran-text@b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/fonts/UthmanicQaloun-v-3.0.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"KFGQPC Douri Uthmanic Script";src:url("https://cdn.jsdelivr.net/gh/quran-ws/quran-text@b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/fonts/UthmanicDouri-V20.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"KFGQPC Sousi Uthmanic Script";src:url("https://cdn.jsdelivr.net/gh/quran-ws/quran-text@b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/fonts/UthmanicSousi-v-3.0.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"KFGQPC Bazzi Uthmanic Script";src:url("https://cdn.jsdelivr.net/gh/quran-ws/quran-text@b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/fonts/UthmanicBazzi-v-3.0.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+.reader-word,.quran-mark{font-family:var(--quran-font,"Amiri"),"Amiri",serif!important}
