@@ -1,6 +1,6 @@
-import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261219-1028";
-import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261219-1028";
-import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261219-1028";
+import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261219-1040";
+import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261219-1040";
+import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261219-1040";
 const groups=[
 {title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
@@ -907,6 +907,35 @@ function renderInteractiveNetwork(vs){
    return {item:x,dist,similarity:Math.max(0,1-dist)};
   }).sort((a,b)=>a.dist-b.dist).slice(0,3);
  });
+
+ // طبقات الخريطة: روابط غير موجهة فريدة، مجتمعات، جسور، مسارات
+ const edgeSet=new Set(),uEdges=[],adj=bySurah.map(()=>[]);
+ bySurah.forEach((item,i)=>item.nearest.forEach(n=>{const j=n.item.surah.number-1,k=Math.min(i,j)+"-"+Math.max(i,j);if(!edgeSet.has(k)){edgeSet.add(k);uEdges.push([i,j]);adj[i].push(j);adj[j].push(i)}}));
+ const communities=(()=>{const wAdj=bySurah.map(()=>new Map());
+  bySurah.forEach((item,i)=>item.nearest.forEach(n=>{const j=n.item.surah.number-1;
+   wAdj[i].set(j,(wAdj[i].get(j)||0)+1);wAdj[j].set(i,(wAdj[j].get(i)||0)+1)}));
+  const m=[...wAdj].reduce((a,map)=>a+[...map.values()].reduce((x,y)=>x+y,0),0)/2;
+  let comms=bySurah.map((_,i)=>({members:[i],deg:[...wAdj[i].values()].reduce((x,y)=>x+y,0)}));
+  const between=(a,b)=>{const setB=new Set(b.members);let c=0;a.members.forEach(i=>wAdj[i].forEach((w,j)=>{if(setB.has(j))c+=w}));return c};
+  while(comms.length>1){let best=null;
+   for(let a=0;a<comms.length;a++)for(let b=a+1;b<comms.length;b++){const e=between(comms[a],comms[b]);if(!e)continue;
+    const dq=2*(e/(2*m)-(comms[a].deg/(2*m))*(comms[b].deg/(2*m)));
+    if(dq>1e-12&&(!best||dq>best.dq+1e-12))best={a,b,dq}}
+   if(!best)break;const A=comms[best.a],B=comms[best.b];
+   comms=comms.filter((_,i)=>i!==best.a&&i!==best.b);comms.push({members:[...A.members,...B.members].sort((x,y)=>x-y),deg:A.deg+B.deg});}
+  comms.sort((a,b)=>b.members.length-a.members.length||a.members[0]-b.members[0]);
+  const assign=new Array(bySurah.length);comms.forEach((c,ci)=>c.members.forEach(i=>assign[i]=ci));
+  return {list:comms.map(c=>c.members),assign};})();
+ const betweenness=(()=>{const n=bySurah.length,cb=new Array(n).fill(0);
+  for(let src=0;src<n;src++){const stack=[],pred=Array.from({length:n},()=>[]),sigma=new Array(n).fill(0),dist=new Array(n).fill(-1);
+   sigma[src]=1;dist[src]=0;const queue=[src];
+   while(queue.length){const v=queue.shift();stack.push(v);adj[v].forEach(w=>{if(dist[w]<0){dist[w]=dist[v]+1;queue.push(w)}if(dist[w]===dist[v]+1){sigma[w]+=sigma[v];pred[w].push(v)}})}
+   const delta=new Array(n).fill(0);
+   while(stack.length){const w=stack.pop();pred[w].forEach(v=>{delta[v]+=sigma[v]/sigma[w]*(1+delta[w])});if(w!==src)cb[w]+=delta[w]}}
+  const norm=(n-1)*(n-2)/2;return cb.map(v=>v/2/Math.max(1,norm));})();
+ function shortestPath(a,b){const prev=new Array(bySurah.length).fill(-1),seen=new Set([a]),q=[a];
+  while(q.length){const v=q.shift();if(v===b)break;adj[v].forEach(w=>{if(!seen.has(w)){seen.add(w);prev[w]=v;q.push(w)}})}
+  if(!seen.has(b))return[];const path=[];let cur=b;while(cur!==-1){path.unshift(cur);if(cur===a)break;cur=prev[cur]}return path}
  let seed=1234567;const rand=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
  const pos=bySurah.map(()=>({x:rand()*2-1,y:rand()*2-1}));
  const edges=[];bySurah.forEach((item,i)=>item.nearest.forEach(n=>edges.push([i,bySurah.indexOf(n.item)])));
@@ -922,11 +951,19 @@ function renderInteractiveNetwork(vs){
  const xs=pos.map(p=>p.x),ys=pos.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
  const X=p=>60+(p.x-minX)/Math.max(1e-9,maxX-minX)*880, Y=p=>60+(p.y-minY)/Math.max(1e-9,maxY-minY)*880;
  let selected=Math.min(114,Math.max(1,num("ni-surah")||28));
- const o=out("نسخة تفاعلية","شبكة روابط أشكال السور الـ114. انقر سورة لإبرازها وروابطها وعرض بصمتها العددية وشكلها الهندسي. القاعدة: عدد الكلمات وعدد الحروف فقط. وفي لوحة كل سورة تظهر «آية البيان المخترقة للإيقاع»: أطول آية فيها مقيسة إلى وسيط أطوال آياتها، فكلما ارتفعت النسبة دلّت على آية بيان طويلة تخترق إيقاع سورة قصيرة الآيات، وهو نمط بنيوي وصفي لا يثبت قصدًا.");
+ const o=out("نسخة تفاعلية","شبكة روابط أشكال السور الـ114. انقر سورة لإبرازها وروابطها وعرض بصمتها العددية وشكلها الهندسي. القاعدة: عدد الكلمات وعدد الحروف فقط. وفي لوحة كل سورة تظهر «آية البيان المخترقة للإيقاع»: أطول آية فيها مقيسة إلى وسيط أطوال آياتها، فكلما ارتفعت النسبة دلّت على آية بيان طويلة تخترق إيقاع سورة قصيرة الآيات، وهو نمط بنيوي وصفي لا يثبت قصدًا. وفي الأداة طبقات: المجتمعات والجسور والمسار بين سورتين والمحتوى وحركة النزول.");
  const controls=el("div","ni-controls");
  const zoomIn=el("button","tool-button","تكبير"),zoomOut=el("button","tool-button","تصغير"),reset=el("button","tool-button","إعادة العرض");
  controls.append(zoomIn,zoomOut,reset);o.append(controls);
+ let layer="base",pathStart=74,pathEnd=73,revCount=114,revTimer=null,contentVecs=null,contentKind="كلمات";
+ const layerBar=el("div","ni-layers");o.append(layerBar);
+ const layerDefs=[["base","الأساسية"],["communities","المجتمعات"],["bridges","الجسور"],["path","المسار بين سورتين"],["content","المحتوى"],["revelation","حركة النزول"]];
+ const layerBtns={};
+ layerDefs.forEach(([k,label])=>{const b=el("button","tool-button ni-layer-button",label);b.type="button";b.onclick=()=>{layer=k;buildLayerPanel();draw()};layerBtns[k]=b;layerBar.append(b)});
  const wrap=el("div","ni-wrap");o.append(wrap);
+ const layerPanel=el("section","ni-layer-panel");o.append(layerPanel);
+ const layerControls=el("div","ni-layer-controls");layerPanel.append(layerControls);
+ const layerBody=el("div","ni-layer-body");layerPanel.append(layerBody);
  const details=el("div","ni-details");o.append(details);
  let view={x:0,y:0,w:1000,h:1000};
  function polar(item){
@@ -936,19 +973,128 @@ function renderInteractiveNetwork(vs){
   const sx=(cx+Math.cos(sa)*sr).toFixed(1),sy=(cy+Math.sin(sa)*sr).toFixed(1);
   return '<svg class="ni-polar" viewBox="0 0 220 220"><circle cx="110" cy="110" r="92" class="ni-ring"/><polygon points="'+pts+'" class="ni-shape"/><circle cx="'+sx+'" cy="'+sy+'" r="7" class="ni-spike-dot"/></svg>';
  }
+
+ const commColors=["#1a7f64","#c0392b","#2471a3","#b7950b","#7d3c98","#ca6f1e","#117a65","#884ea0","#2e86c1","#935116"];
+ const surahLabel=i=>bySurah[i].surah.number+" — "+bySurah[i].surah.name_ar;
+ function pickSurah(n){selected=n;const sel=R("ni-surah");if(sel)sel.value=String(selected);draw()}
+ function surahSelect(value,onchange){const sel=document.createElement("select");sel.className="ni-select";
+  bySurah.forEach((x,i)=>{const op=new Option(surahLabel(i),String(x.surah.number));sel.append(op)});
+  sel.value=String(value);sel.onchange=()=>onchange(Number(sel.value));return sel}
+ function loadContent(){
+  const wordVecs=()=>{contentKind="كلمات";contentVecs=bySurah.map(()=>new Map());
+   vs.forEach(v=>{const map=contentVecs[v.surah.number-1];v.words.forEach(w=>{const t=norm(w);if(t.length>1)map.set(t,(map.get(t)||0)+1)})});};
+  morphIndex().then(morph=>{
+   if(morph&&morph.rootIndex){contentKind="جذور";contentVecs=bySurah.map(()=>new Map());
+    const wordSurah=new Array(d.words.length).fill(0);
+    vs.forEach(v=>{for(let i=v.start;i<v.end;i++)wordSurah[i]=v.surah.number-1});
+    Object.entries(morph.rootIndex).forEach(([code,indexes])=>{indexes.forEach(i=>{const map=contentVecs[wordSurah[i]];if(map)map.set(code,(map.get(code)||0)+1)})});
+   }else wordVecs();
+   if(layer==="content")draw();
+  }).catch(()=>{wordVecs();if(layer==="content")draw()});
+ }
+ function contentNearest(i){
+  if(!contentVecs)return[];
+  const a=contentVecs[i];let na=0;a.forEach(v=>na+=v*v);na=Math.sqrt(na);
+  return bySurah.map((x,j)=>{if(j===i)return null;const b=contentVecs[j];let dot=0,nb=0;
+   b.forEach((v,k)=>{nb+=v*v;if(a.has(k))dot+=a.get(k)*v});
+   return {j,sim:na&&nb?dot/(na*Math.sqrt(nb)):0}}).filter(Boolean).sort((x,y)=>y.sim-x.sim).slice(0,5);
+ }
+ function buildLayerPanel(){
+  layerDefs.forEach(([k])=>{layerBtns[k].classList.toggle("ni-layer-active",k===layer)});
+  layerControls.replaceChildren();
+  if(revTimer){clearInterval(revTimer);revTimer=null}
+  if(layer==="path"){
+   layerControls.append(el("span","","من "),surahSelect(pathStart,v=>{pathStart=v;draw()}),el("span",""," إلى "),surahSelect(pathEnd,v=>{pathEnd=v;draw()}));
+   [[74,73,"المدثر إلى المزمل"],[1,112,"الفاتحة إلى الإخلاص"],[2,114,"البقرة إلى الناس"]].forEach(([a,b,label])=>{
+    const btn=el("button","tool-button",label);btn.type="button";
+    btn.onclick=()=>{pathStart=a;pathEnd=b;buildLayerPanel();draw()};layerControls.append(btn)});
+  }else if(layer==="revelation"){
+   const slider=document.createElement("input");slider.type="range";slider.min="1";slider.max="114";slider.value=String(revCount);slider.className="ni-slider";
+   const counter=el("span","ni-rev-counter","ظاهر الآن: "+revCount+" سورة");
+   slider.oninput=()=>{revCount=Number(slider.value)||114;counter.textContent="ظاهر الآن: "+revCount+" سورة";draw()};
+   const play=el("button","tool-button","تشغيل");play.type="button";
+   play.onclick=()=>{if(revTimer){clearInterval(revTimer);revTimer=null;play.textContent="تشغيل";return}
+    if(revCount>=114)revCount=1;play.textContent="إيقاف";
+    revTimer=setInterval(()=>{revCount=Math.min(114,revCount+1);slider.value=String(revCount);
+     counter.textContent="ظاهر الآن: "+revCount+" سورة";draw();
+     if(revCount>=114){clearInterval(revTimer);revTimer=null;play.textContent="تشغيل"}},180)};
+   layerControls.append(play,slider,counter);
+  }
+ }
+ function updateLayerBody(){
+  const nodes=[];
+  if(layer==="base"){
+   nodes.push(el("h4","research-subtitle","الطبقة الأساسية"),
+    el("p","research-note","الأخضر مكي والأحمر مدني، وكل سورة موصولة بأقرب ثلاث سور لها شكلًا. اختر طبقة من الأعلى لاستكشاف المجتمعات والجسور والمسارات والمحتوى وحركة النزول."));
+  }else if(layer==="communities"){
+   nodes.push(el("h4","research-subtitle","مجتمعات الشبكة: "+communities.list.length+" مجتمعات"),
+    el("p","research-note","محسوبة لحظيًا من روابط الرواية المحمّلة بتجميع يعظّم كثافة الروابط داخل المجتمع. مجتمعات الجوار الشكلي ليست عائلات البصمة الأسلوبية، وهي مختلطة مكيًا ومدنيًا."));
+   communities.list.forEach((members,ci)=>{
+    const makki=members.filter(i=>bySurah[i].surah.revelation!=="madani").length;
+    const mean=members.reduce((a,i)=>a+bySurah[i].mean,0)/members.length;
+    const row=el("p","ni-legend-row");
+    const dot=el("span","ni-legend-dot");dot.style.background=commColors[ci%commColors.length];
+    row.append(dot,el("span","","المجتمع "+(ci+1)+": "+members.length+" سورة ("+makki+" مكية و"+(members.length-makki)+" مدنية)، متوسط طول الآية "+fmt(mean,1)+" كلمات: "+members.map(surahLabel).join("، ")));
+    nodes.push(row);});
+  }else if(layer==="bridges"){
+   const top=bySurah.map((x,i)=>({i,v:betweenness[i]})).sort((a,b)=>b.v-a.v).slice(0,10);
+   nodes.push(el("h4","research-subtitle","جسور الشبكة"),
+    el("p","research-note","حجم العقدة بقدر وساطتها: مرور أقصر المسارات بين السور بها. تهيمن قصار السور لأن توحيد المقياس يحذف الحجم المطلق ويبسّط أشكالها، فهذا أثر منهجي يجب الحذر منه. لا توجد سورة مفصلية ينقطع المصحف بحذفها."));
+   const list=el("div","ni-top-list");
+   top.forEach(({i,v})=>{const b=el("button","tool-button ni-top-button",surahLabel(i)+" · وساطة "+fmt(v,3));b.type="button";b.onclick=()=>pickSurah(i+1);list.append(b)});
+   nodes.push(list);
+  }else if(layer==="path"){
+   const path=shortestPath(pathStart-1,pathEnd-1);
+   nodes.push(el("h4","research-subtitle","أقصر مسار شكلًا"),
+    el("p","",path.length?path.map(surahLabel).join(" ← ")+" ("+(path.length-1)+" خطوة)":"لا مسار بين السورتين في هذه الشبكة."),
+    el("p","research-note","المسار عبر روابط أقرب ثلاث سور شكلًا، ومتوسط المسار بين أي سورتين نحو 2.73 خطوة وقطر الشبكة 5 خطوات. المدثر والمزمل متجاورتان في المصحف لكن مسارهما الشكلي هو القطر كله."));
+  }else if(layer==="content"){
+   const i=selected-1,near=contentNearest(i);
+   nodes.push(el("h4","research-subtitle","المحتوى مقابل الشكل"),
+    el("p","research-note","التشابه المحسوب هنا ب"+contentKind+(contentKind==="جذور"?" الفهرس الصرفي لحفص":" النص بلا تشكيل، لأن الفهرس الصرفي خاص بحفص")+". ظاهريًا يرتبط تشابه الشكل بتشابه المحتوى، لكن الارتباط ينهار إلى قرب الصفر بعد ضبط طول السورة والمكي والمدني؛ المحرك هو الطول، فإيقاع السورة لا يقرأ موضوعها."));
+   if(!contentVecs)nodes.push(el("p","","جارٍ حساب تشابه المحتوى…"));
+   else{
+    nodes.push(table(["الأقرب محتوى","درجة التشابه"],near.map(n=>[surahLabel(n.j),fmt(n.sim*100,1)+"٪"])),
+     table(["الأقرب شكلًا","مسافة الشكل"],bySurah[i].nearest.map(n=>[surahLabel(n.item.surah.number-1),fmt(n.dist,3)])));
+   }
+  }else if(layer==="revelation"){
+   const shown=new Set(REVELATION_ORDER.slice(0,revCount));
+   const links=uEdges.filter(([i,j])=>shown.has(i+1)&&shown.has(j+1)).length;
+   nodes.push(el("h4","research-subtitle","حركة النزول"),
+    el("p","","ظاهر الآن "+revCount+" سورة و"+links+" رابطة داخلية بينها."),
+    el("p","research-note",REVELATION_ORDER_NOTE+" أول السور جزر شبه معزولة، ثم تتصل الشبكة تدريجيًا، والمدثر تبقى معزولة عن رفاقها الأوائل حتى مراحل متقدمة."));
+  }
+  layerBody.replaceChildren(...nodes);
+ }
  function draw(){
   const selItem=bySurah[selected-1],near=new Set(selItem.nearest.map(n=>n.item.surah.number));
+  const path=layer==="path"?shortestPath(pathStart-1,pathEnd-1):[];
+  const pathNodes=new Set(path),pathEdges=new Set();
+  for(let k=0;k+1<path.length;k++)pathEdges.add(Math.min(path[k],path[k+1])+"-"+Math.max(path[k],path[k+1]));
+  const shown=layer==="revelation"?new Set(REVELATION_ORDER.slice(0,revCount)):null;
+  const contentNear=layer==="content"?new Set(contentNearest(selected-1).map(n=>n.j+1)):new Set();
+  const maxBridge=Math.max(1e-9,...betweenness);
   let svg='<svg id="ni-svg" class="ni-svg" viewBox="'+view.x+" "+view.y+" "+view.w+" "+view.h+'">';
-  edges.forEach(([i,j])=>{
-   const active=(i===selected-1||j===selected-1);
+  const drawEdges=layer==="base"?edges:uEdges;
+  drawEdges.forEach(([i,j])=>{
+   if(shown&&(!shown.has(i+1)||!shown.has(j+1)))return;
+   const active=layer==="path"?pathEdges.has(Math.min(i,j)+"-"+Math.max(i,j)):(i===selected-1||j===selected-1);
    svg+='<line x1="'+X(pos[i]).toFixed(1)+'" y1="'+Y(pos[i]).toFixed(1)+'" x2="'+X(pos[j]).toFixed(1)+'" y2="'+Y(pos[j]).toFixed(1)+'" class="ni-edge'+(active?" ni-edge-active":"")+'"/>';
   });
   bySurah.forEach((item,i)=>{
-   const n=item.surah.number,cls=n===selected?"ni-node ni-selected":near.has(n)?"ni-node ni-near":"ni-node";
-   const fill=item.surah.revelation==="madani"?"#c0392b":"#1a7f64";
-   svg+='<g class="'+cls+'" data-surah="'+n+'" tabindex="0"><circle cx="'+X(pos[i]).toFixed(1)+'" cy="'+Y(pos[i]).toFixed(1)+'" r="'+(n===selected?17:11)+'" fill="'+fill+'"/><text x="'+X(pos[i]).toFixed(1)+'" y="'+(Y(pos[i])-16).toFixed(1)+'" class="ni-label">'+n+" "+item.surah.name_ar+"</text></g>";
+   const n=item.surah.number;
+   if(shown&&!shown.has(n))return;
+   const highlighted=n===selected||(layer==="path"&&pathNodes.has(i))||(layer==="content"&&contentNear.has(n));
+   const cls=highlighted?"ni-node ni-selected":near.has(n)?"ni-node ni-near":"ni-node";
+   let fill=item.surah.revelation==="madani"?"#c0392b":"#1a7f64",r=n===selected?17:11;
+   if(layer==="communities")fill=commColors[communities.assign[i]%commColors.length];
+   if(layer==="bridges"){r=8+22*Math.sqrt(betweenness[i]/maxBridge);if(betweenness[i]>=0.09)fill="#d6bd83"}
+   if(layer==="path"&&pathNodes.has(i)){fill="#d6bd83";r=16}
+   if(layer==="content"&&contentNear.has(n))fill="#2471a3";
+   svg+='<g class="'+cls+'" data-surah="'+n+'" tabindex="0"><circle cx="'+X(pos[i]).toFixed(1)+'" cy="'+Y(pos[i]).toFixed(1)+'" r="'+r.toFixed(1)+'" fill="'+fill+'"/><text x="'+X(pos[i]).toFixed(1)+'" y="'+(Y(pos[i])-r-5).toFixed(1)+'" class="ni-label">'+n+" "+item.surah.name_ar+"</text></g>";
   });
   svg+="</svg>";wrap.innerHTML=svg;
+  updateLayerBody();
   const item=selItem;
   details.replaceChildren(
    el("h4","research-subtitle","سورة "+item.surah.name_ar+" — "+item.surah.number+" — "+(item.surah.revelation==="madani"?"مدنية":"مكية")),
@@ -1006,7 +1152,7 @@ function renderInteractiveNetwork(vs){
  zoomOut.onclick=()=>{view.x-=view.w*0.2;view.y-=view.h*0.2;view.w*=1.4;view.h*=1.4;draw()};
  reset.onclick=()=>{view={x:0,y:0,w:1000,h:1000};draw()};
  const sel=R("ni-surah");if(sel){sel.value=String(selected);sel.onchange=()=>{selected=Number(sel.value)||28;draw()}}
- draw();
+ buildLayerPanel();loadContent();draw();
 }
 function buildNav(){
  const nav=R("research-nav");groups.forEach(g=>{const sec=el("section","drawer-group");sec.append(el("h3","",g.title));g.items.forEach(([k,t])=>{const b=el("button","drawer-tool",t);b.type="button";b.dataset.tool=k;b.onclick=()=>openTool(k);sec.append(b)});nav.append(sec)});

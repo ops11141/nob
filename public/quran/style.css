@@ -329,3 +329,11 @@ footer{color:#8f897b;border-top-color:#39382f}
 .ni-top-spikes{margin-top:14px}
 .ni-top-list{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:640px){.ni-svg{height:62vh}.ni-label{font-size:17px}}
+.ni-layers{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.ni-layer-active{background:#d6bd83;color:#171a15;font-weight:700}
+.ni-layer-panel{margin-top:14px;padding:12px;border:1px solid #484435;border-radius:12px}
+.ni-layer-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.ni-select{max-width:220px;padding:6px;border-radius:8px}
+.ni-slider{flex:1;min-width:160px}
+.ni-legend-row{display:flex;gap:8px;align-items:flex-start;line-height:1.9}
+.ni-legend-dot{width:14px;height:14px;border-radius:50%;flex:none;margin-top:6px;border:1px solid #fff}

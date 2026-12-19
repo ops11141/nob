@@ -190,6 +190,9 @@ for (const [tool, fields] of cases) {
     assert.match(text, /الآية \d+ من سورة/, "interactive: رقم آية البيان مفقود");
     assert.match(text, /\d+\.\d مرة وسيط/, "interactive: نسبة الاختراق مفقودة");
     assert.match(text, /أشد خمس سور اختراقًا/, "interactive: قائمة أشد خمس سور مفقودة");
+    for (const layerName of ["المجتمعات", "الجسور", "المسار بين سورتين", "المحتوى", "حركة النزول"]) {
+      assert.match(text, new RegExp(layerName), "interactive: طبقة مفقودة: " + layerName);
+    }
   }
 }
 console.log("ui leaks ok:", cases.length, "tools rendered, version", [...versions][0]);
