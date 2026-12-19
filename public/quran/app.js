@@ -5,12 +5,12 @@ const EDITIONS={
   bazzi:{name:"البزي عن ابن كثير",key:"bazzi"}
 };
 const DATA_ROOT="https://raw.githubusercontent.com/quran-ws/quran-text/b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/mushaf/";
-const MORPH_URL="./data/morph-index-hafs.json";
+const MORPH_URL="./data/morph-index-hafs.json?v=20261219-0515";
 const $=id=>document.getElementById(id);
 let mushaf=null,morphData=null,currentKey="hafs",cache={},lastMatches=[],lastQuery="",lastSource="",relatedIndex=null;
 const markPattern=/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g;
 function searchKey(value){
-  return value.normalize("NFC").replace(markPattern,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ـ/g,"").trim();
+  return value.normalize("NFC").replace(/([ٱا])ل[ً-ٕ]*ّي/g,"$1للي").replace(markPattern,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ـ/g,"").trim();
 }
 function stripBwVowels(value){return value.replace(/[aiuFNK~o]/g,"");}
 const BW={
@@ -19,6 +19,14 @@ const BW={
 function arabicToBwConsonants(value){
   const normalized=value.normalize("NFC").replace(markPattern,"").replace(/[\u0640]/g,"");
   return [...normalized].map(ch=>BW[ch]??"").join("").replace(/[aiuFNK~o]/g,"");
+}
+const BW_ARABIC={"'":"ء",A:"ا",b:"ب",t:"ت",v:"ث",j:"ج",H:"ح",x:"خ",d:"د","*":"ذ",r:"ر",z:"ز",s:"س","$":"ش",S:"ص",D:"ض",T:"ط",Z:"ظ",E:"ع",g:"غ",f:"ف",q:"ق",k:"ك",l:"ل",m:"م",n:"ن",h:"ه",w:"و",y:"ي",Y:"ى",p:"ة","&":"ؤ","}":"ئ",">":"أ","<":"إ","|":"آ","{":"ٱ",a:"\u064E",i:"\u0650",u:"\u064F",F:"\u064B",N:"\u064C",K:"\u064D","~":"\u0651","`":"\u0670","^":"\u0653",o:"\u0652","#":"ء"};
+function bwToArabic(code){const text=String(code??"");if(!/[A-Za-z$*{}<>|&~`#]/.test(text))return text;return [...text].map(ch=>BW_ARABIC[ch]??"").join("")}
+function userError(error){
+  const raw=String(error?.message||error||"");
+  if(!/[\u0600-\u06FF]/.test(raw))return "حدث خطأ غير متوقع؛ أعد المحاولة.";
+  const cleaned=raw.replace(/https?:\/\/\S+/g,"").replace(/[A-Za-z][A-Za-z0-9_.-]*/g,"").replace(/\(\s*\)/g,"").replace(/\s{2,}/g," ").replace(/\s+([،؛:.])/g,"$1").trim();
+  return cleaned||"حدث خطأ غير متوقع؛ أعد المحاولة.";
 }
 function surahForAyah(data,ayahIndex){
   let found=data.surahs[0];
@@ -71,7 +79,7 @@ async function activateEdition(){
     setStatus("تم تحميل النص والتحقق من بيانات المصدر",true);
     renderSurah();$("search-results").replaceChildren();
     window.dispatchEvent(new Event("mishkat:data-ready"));
-  }catch(error){setStatus("لم يكتمل التحميل");$("reader-content").textContent=error.message;}
+  }catch(error){setStatus("لم يكتمل التحميل");$("reader-content").textContent=userError(error);}
   finally{button.disabled=false;button.textContent="تحميل الرواية";}
 }
 function readerSettings(){
@@ -165,17 +173,17 @@ function showResults(matches,query,mode,sourceLabel){
   const c4=document.createElement("div");c4.className="count-chip";c4.innerHTML="<b>"+surahCount+"</b> سورة";summary.append(c1,c2,c4,c3);root.append(summary);
   if(matches.length){
     const toolbar=document.createElement("div");toolbar.className="result-tools";
-    const copy=document.createElement("button");copy.type="button";copy.className="tool-button";copy.textContent="نسخ مواضع الآيات";
-    copy.addEventListener("click",async()=>{const value=lastMatches.map(x=>x.ayah.surah.name_ar+" "+x.ayah.surah.number+":"+x.ayah.number).join("\n");try{await navigator.clipboard.writeText(value);copy.textContent="تم نسخ المواضع";}catch{copy.textContent="تعذر النسخ";}});
+    const copy=document.createElement("button");copy.type="button";copy.className="tool-button";copy.textContent="نسخ الآيات مع مواضعها";
+    copy.addEventListener("click",async()=>{const value=lastMatches.map(x=>"﴿"+x.ayah.words.join(" ")+"﴾ ("+x.ayah.surah.name_ar+" "+x.ayah.number+")").join("\n\n");try{await navigator.clipboard.writeText(value);copy.textContent="تم نسخ المواضع";}catch{copy.textContent="تعذر النسخ";}});
     const copyText=document.createElement("button");copyText.type="button";copyText.className="tool-button";copyText.textContent="نسخ الآيات بالنص";
     copyText.addEventListener("click",async()=>{const value=lastMatches.map(x=>x.ayah.words.join(" ")+"\n("+x.ayah.surah.name_ar+" "+x.ayah.number+")").join("\n\n");try{await navigator.clipboard.writeText(value);copyText.textContent="تم نسخ الآيات";}catch{copyText.textContent="تعذر النسخ";}});
-    const csv=document.createElement("button");csv.type="button";csv.className="tool-button";csv.textContent="تصدير النتائج CSV";
+    const csv=document.createElement("button");csv.type="button";csv.className="tool-button";csv.textContent="تنزيل جدول النتائج";
     csv.addEventListener("click",()=>{const rows=[["السورة","رقم السورة","رقم الآية","النص","عدد التطابقات"],...lastMatches.map(x=>[x.ayah.surah.name_ar,x.ayah.surah.number,x.ayah.number,x.ayah.words.join(" "),x.wordIndexes.length])];const csvText="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n");const blob=new Blob([csvText],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="mishkat-search-results.csv";a.click();URL.revokeObjectURL(url);});
     const print=document.createElement("button");print.type="button";print.className="tool-button";print.textContent="طباعة النتائج";print.addEventListener("click",()=>window.print());
     toolbar.append(copy,copyText,csv,print);root.append(toolbar);
     const distribution=new Map();for(const x of matches){const k=x.ayah.surah.number;const v=distribution.get(k)||{name:x.ayah.surah.name_ar,count:0,occ:0};v.count++;v.occ+=x.wordIndexes.length;distribution.set(k,v);}
     const stats=document.createElement("details");stats.className="surah-distribution";const st=document.createElement("summary");st.textContent="التوزيع حسب السور ("+distribution.size+" سورة)";stats.append(st);
-    const table=document.createElement("div");table.className="distribution-list";[...distribution.entries()].sort((a,b)=>a[0]-b[0]).forEach(([number,v])=>{const line=document.createElement("div");line.className="distribution-row";const name=document.createElement("span");name.textContent=number+" — "+v.name;const amount=document.createElement("b");amount.textContent=v.count+" آية · "+v.occ+" ورود";line.append(name,amount);table.append(line);});stats.append(table);root.append(stats);
+    const table=document.createElement("div");table.className="distribution-list";[...distribution.entries()].sort((a,b)=>a[0]-b[0]).forEach(([number,v])=>{const line=document.createElement("div");line.className="distribution-row";const name=document.createElement("span");name.textContent=v.name;const amount=document.createElement("b");amount.textContent=v.count+" آية · "+v.occ+" ورود";line.append(name,amount);table.append(line);});stats.append(table);root.append(stats);
   }
   if(!matches.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="لم نعثر على تطابق في النص أو الفهرس المحدد.";root.append(empty);return;}
   const list=document.createElement("div");list.className="result-list";
@@ -235,13 +243,13 @@ async function renderSearch(query,mode){
   if(!query.trim()){root.textContent="اكتب كلمة للبحث.";return;}
   if(mode==="query"){
     try{
-      const core=await import("./research-core.js");
+      const core=await import("./research-core.js?v=20261219-0515");
       const morph=currentKey==="hafs"?await loadMorphology().catch(()=>null):null;
       const verses=[];for(let i=0;i<mushaf.ayah_starts.length;i++){const a=ayahRecord(mushaf,i);verses.push({ref:a.surah.number+":"+a.number,surah:a.surah,number:a.number,start:a.start,words:a.words,text:a.words.join(" ")})}
       const result=core.searchVerses(verses,morph,query);
       const matches=result.hits.filter(h=>!surahFilter||h.verse.surah.number===surahFilter).map(h=>{const a=ayahRecord(mushaf,verses.findIndex(v=>v.ref===h.verse.ref));return{ayah:a,wordIndexes:h.indexes.map(i=>a.start+i)}});
       showResults(matches,query,mode,"استعلام موحد · "+result.counts.occurrences+" ورود في "+result.counts.verses+" آية"+(result.warnings.length?" · "+result.warnings.join(" "):""));
-    }catch(error){root.textContent=error.message;}
+    }catch(error){root.textContent=userError(error);}
     return;
   }
   if(["lemma","root"].includes(mode)){
@@ -249,7 +257,7 @@ async function renderSearch(query,mode){
     root.textContent="جارٍ تحميل فهرس التحليل الصرفي…";
     try{
       const morph=await loadMorphology(),bw=arabicToBwConsonants(query);
-      let indexes=[],sourceLabel=mode==="root"?"الجذر · Quranic Arabic Corpus v0.4":"اللِّمّة · Quranic Arabic Corpus v0.4";
+      let indexes=[],sourceLabel=mode==="root"?"الجذر · الفهرس الصرفي القرآني":"اللِّمّة · الفهرس الصرفي القرآني";
       if(mode==="root"){
         const namedRoots={"محمد":"Hmd","احمد":"Hmd"};
         let resolved=namedRoots[searchKey(query)]||bw;
@@ -269,10 +277,10 @@ async function renderSearch(query,mode){
           }
           if(inferredRoots.size===1){
             resolved=[...inferredRoots][0];
-            sourceLabel="الجذر المستنتج ("+resolved+") · Quranic Arabic Corpus v0.4";
+            sourceLabel="الجذر المستنتج: "+bwToArabic(resolved)+" · الفهرس الصرفي القرآني";
           }else if(inferredRoots.size>1){
             indexes=[...new Set([...inferredRoots].flatMap(root=>morph.rootIndex[root]||[]))].sort((a,b)=>a-b);
-            sourceLabel="جذور محتملة متعددة · Quranic Arabic Corpus v0.4";
+            sourceLabel="جذور محتملة متعددة: "+[...inferredRoots].map(bwToArabic).join("، ")+" · الفهرس الصرفي القرآني";
           }
         }
         if(!indexes.length)indexes=morph.rootIndex[resolved]||[];
@@ -293,7 +301,7 @@ async function renderSearch(query,mode){
         sourceLabel="مطابقة نصية احتياطية · بعد إزالة التشكيل";
       }
       showResults(groupGlobalWordIndexes(indexes,surahFilter),query,mode,sourceLabel);
-    }catch(error){root.textContent=error.message;}
+    }catch(error){root.textContent=userError(error);}
     return;
   }
   const matches=[];

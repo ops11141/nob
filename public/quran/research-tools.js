@@ -1,28 +1,50 @@
-import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js";
-import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js";
-import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js";
+import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261219-0515";
+import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261219-0515";
+import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261219-0515";
 const groups=[
 {title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
 {title:"الحروف والأعداد",items:[["letters","إحصاء الحروف"],["abjad","حساب الجُمّل"],["muqattaat","الحروف المقطعة"],["numeric","اختبار الأنماط العددية"]]},
 {title:"الاستكشاف",items:[["smart","المستكشف الذكي"],["story","مسار القصة القرآنية"],["discover","اكتشف بنفسك"],["editions","القراءات والروايات"],["saved","سجل الاكتشافات"]]}
 ];
-const R=id=>document.getElementById(id), norm=s=>String(s||"").normalize("NFC").replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").trim();
+const R=id=>document.getElementById(id), norm=s=>String(s||"").normalize("NFC").replace(/([ٱا])ل[ً-ٕ]*ّي/g,"$1للي").replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").trim();
 const stop=new Set("من في على الى عن ما لا ان هو هي هم هن كان كانت ثم قد يا هذا هذه ذلك تلك الذي التي الذين".split(" "));
 let chosen=null;
 const DEFAULT_WORD_AI_URL="https://mishkat-quran-ai.ops11141.workers.dev";
-const BW_ARABIC={"'":"ء",A:"ا",b:"ب",t:"ت",v:"ث",j:"ج",H:"ح",x:"خ",d:"د","*":"ذ",r:"ر",z:"ز",s:"س","$":"ش",S:"ص",D:"ض",T:"ط",Z:"ظ",E:"ع",g:"غ",f:"ف",q:"ق",k:"ك",l:"ل",m:"م",n:"ن",h:"ه",w:"و",y:"ي",Y:"ى",p:"ة","&":"ؤ","}":"ئ",">":"أ","<":"إ","|":"آ","{":"ٱ",a:"\u064E",i:"\u0650",u:"\u064F",F:"\u064B",N:"\u064C",K:"\u064D","~":"\u0651","`":"\u0670","^":"\u0653",o:"\u0652"};
+const BW_ARABIC={"'":"ء",A:"ا",b:"ب",t:"ت",v:"ث",j:"ج",H:"ح",x:"خ",d:"د","*":"ذ",r:"ر",z:"ز",s:"س","$":"ش",S:"ص",D:"ض",T:"ط",Z:"ظ",E:"ع",g:"غ",f:"ف",q:"ق",k:"ك",l:"ل",m:"م",n:"ن",h:"ه",w:"و",y:"ي",Y:"ى",p:"ة","&":"ؤ","}":"ئ",">":"أ","<":"إ","|":"آ","{":"ٱ",a:"\u064E",i:"\u0650",u:"\u064F",F:"\u064B",N:"\u064C",K:"\u064D","~":"\u0651","`":"\u0670","^":"\u0653",o:"\u0652","#":"ء"};
 function bwToArabic(code){const text=String(code??"");if(!/[A-Za-z$*{}<>|&~`]/.test(text))return text;return [...text].map(ch=>BW_ARABIC[ch]??"").join("")}
-function featureLabel(value){return bwToArabic(value)}
-function featureType(type){return {root:"جذر",lemma:"لِمّة",word:"لفظ",form:"صيغة",term:"لفظ"}[type]||type||""}
+function featureLabel(value){const t=bwToArabic(value&&typeof value==="object"?(value.value??value.feature??value.term??value.root??value.lemma??""):value);return t||"—"}
+function featureType(type){return {root:"جذر",lemma:"لِمّة",word:"لفظ",form:"صيغة",term:"لفظ",token:"لفظ",both:"جذر ولِمّة"}[type]||"عنصر"}
+function safeText(x){
+ if(x==null)return "—";
+ if(typeof x==="number")return Number.isFinite(x)?String(x):"—";
+ if(Array.isArray(x))return x.map(safeText).filter(t=>t&&t!=="—").join("، ")||"—";
+ if(typeof x==="object"){
+  if(x.text)return safeText(x.text);
+  if(x.value!==undefined||x.feature!==undefined||x.term!==undefined||x.root!==undefined||x.lemma!==undefined)return featureLabel(x);
+  if(x.name_ar)return safeText(x.name_ar);
+  if(x.label)return safeText(x.label);
+  if(x.name)return safeText(x.name);
+  return "—";
+ }
+ const t=String(x);
+ return /^(undefined|NaN|null|\[object Object\])$/.test(t.trim())?"—":t;
+}
+function userError(error){
+ const raw=String(error?.message||error||"");
+ if(!/[\u0600-\u06FF]/.test(raw))return "حدث خطأ غير متوقع؛ أعد المحاولة.";
+ const cleaned=raw.replace(/https?:\/\/\S+/g,"").replace(/[A-Za-z][A-Za-z0-9_.-]*/g,"").replace(/\(\s*\)/g,"").replace(/\s{2,}/g," ").replace(/\s+([،؛:.])/g,"$1").trim();
+ return cleaned||"حدث خطأ غير متوقع؛ أعد المحاولة.";
+}
+function surahName(n){const d=mushaf();return d?.surahs?.[Number(n)-1]?.name_ar||"سورة غير معروفة"}
 function api(){return window.MishkatData}
 function mushaf(){return api()?.getMushaf?.()||null}
 function verses(){
  const d=mushaf();if(!d)return[];let si=0;
  return d.ayah_starts.map((st,i)=>{while(si+1<d.surahs.length&&d.surahs[si+1].first_ayah<=i)si++;const en=d.ayah_starts[i+1]??d.words.length;return{index:i,start:st,end:en,number:i-d.surahs[si].first_ayah+1,surah:d.surahs[si],words:d.words.slice(st,en),text:d.words.slice(st,en).join(" ")}});
 }
-function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
-function table(head,rows){const t=el("table","research-table"),h=el("thead"),hr=el("tr");head.forEach(x=>hr.append(el("th","",x)));h.append(hr);t.append(h);const b=el("tbody");rows.forEach(row=>{const r=el("tr");row.forEach(x=>r.append(el("td","",String(x))));b.append(r)});t.append(b);return t}
+function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=safeText(txt);return n}
+function table(head,rows){const t=el("table","research-table"),h=el("thead"),hr=el("tr");head.forEach(x=>hr.append(el("th","",x)));h.append(hr);t.append(h);const b=el("tbody");rows.forEach(row=>{const r=el("tr");row.forEach(x=>r.append(el("td","",safeText(x))));b.append(r)});t.append(b);return t}
 function out(title,desc){const o=R("research-output");o.replaceChildren(el("h3","research-result-title",title));if(desc)o.append(el("p","research-note",desc));return o}
 function msg(s){const o=R("research-output");o.replaceChildren(el("p","research-note",s))}
 function field(label,id,placeholder){return '<label class="research-field">'+label+'<input id="'+id+'" placeholder="'+(placeholder||"")+'"></label>'}
@@ -32,12 +54,12 @@ function num(id){return Number(R(id)?.value||0)}
 
 function toolLinks(items){const box=el("div","tool-links");items.forEach(([tool,label,fields])=>{const b=el("button","",label);b.type="button";b.onclick=()=>openToolWith(tool,fields||{});box.append(b)});return box}
 function openToolWith(tool,fields={}){openTool(tool);Object.entries(fields).forEach(([id,value])=>{const n=R(id);if(n)n.value=value});}
-function barRows(rows){const box=el("div","");const max=Math.max(1,...rows.map(r=>r[1]));rows.forEach(([label,value,suffix])=>{const row=el("div","bar-row");row.append(el("span","",label));const track=el("div","bar-track"),fill=el("div","bar-fill");fill.style.width=Math.max(2,value/max*100)+"%";track.append(fill);row.append(track,el("b","",String(value)+(suffix||"")));box.append(row)});return box}
+function barRows(rows){const box=el("div","");const max=Math.max(1,...rows.map(r=>Number.isFinite(r[1])?r[1]:0));rows.forEach(([label,value,suffix])=>{const v=Number.isFinite(value)?value:0;const row=el("div","bar-row");row.append(el("span","",safeText(label)));const track=el("div","bar-track"),fill=el("div","bar-fill");fill.style.width=Math.max(2,v/max*100)+"%";track.append(fill);row.append(track,el("b","",safeText(value)+(suffix||"")));box.append(row)});return box}
 function downloadText(name,text,type="text/plain;charset=utf-8"){const blob=new Blob([text],{type}),url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),500)}
 function notebookEntries(){try{return JSON.parse(localStorage.getItem("mishkat-notebook")||"[]")}catch{return[]}}
 function saveNotebookEntries(entries){localStorage.setItem("mishkat-notebook",JSON.stringify(entries.slice(-200)))}
 
-function refsVerses(refs,list,limit=3){const byRef=new Map((list||verses()).map(v=>[v.surah.number+":"+v.number,v]));return (refs||[]).slice(0,limit).map(ref=>{const v=byRef.get(ref);return v?"﴿"+v.text+"﴾ ("+v.surah.name_ar+" "+v.number+")":ref}).join("\n")}
+function refsVerses(refs,list,limit=3){const byRef=new Map((list||verses()).map(v=>[v.surah.number+":"+v.number,v]));return (refs||[]).slice(0,limit).map(ref=>{const v=byRef.get(ref);return v?"﴿"+v.text+"﴾ ("+v.surah.name_ar+" "+v.number+")":"شاهد غير متاح في النص المحمّل"}).join("\n")}
 function verseRecords(list){return list.map(v=>({ref:v.surah.number+":"+v.number,surah:v.surah,number:v.number,start:v.start,words:v.words,text:v.text}))}
 let morphParallelCache=null;
 async function morphParallel(list){
@@ -62,14 +84,14 @@ function fillSurahs(){
 function markup(k){
  const run='<button type="button" class="button gold" id="research-run">تنفيذ التحليل</button>';
  if(k==="meaning")return '<div class="meaning-intro"><b>تفسير الكلمة من سياقاتها في القرآن</b><p>المنهج واحد لكل كلمة: نجمع جميع مواضع الجذر، ونحدد في كل آية صاحب الحال أو الفاعل ومتعلَّق الكلمة والحدث وأثره، ثم نقارن المواضع لاستخراج القاسم المشترك والفروق والاستثناءات. بعد ذلك فقط يأتي مستطيل مستقل أسفل الدراسة لما تذكره المعاجم.</p><ol class="meaning-method"><li>جمع الشواهد</li><li>تحليل كل سياق</li><li>تحديد المتعلَّق</li><li>المقارنة والاستنتاج</li><li>المعاجم في خانة منفصلة</li></ol></div>'+field("الكلمة أو الجذر المراد دراسته","wm-q","مثال: أسف أو سلخ أو نسلخ")+'<label class="research-field">طريقة المطابقة<select id="wm-mode"><option value="root" selected>الجذر وجميع مشتقاته — الموصى به</option><option value="exact">اللفظ المطابق بعد إزالة التشكيل</option><option value="contains">كل لفظ يحتوي على الكلمة</option></select></label>'+field("رابط وكيل الاستنتاج السياقي بالذكاء الاصطناعي (مربوط افتراضيًا)","wm-ai-url","https://…workers.dev")+'<p class="research-note">ابدأ بالجذر أو بأي صيغة قرآنية منه. البحث الجذري يعتمد الفهرس الصرفي، ولا يضم كلمات لمجرد تشابه الحروف. وكيل الاستنتاج مربوط افتراضيًا، ولا تُرسل الشواهد إليه إلا عند ضغط زر الاستنتاج.</p><button type="button" class="button gold" id="research-run">ابدأ الدراسة القرآنية</button>';
- if(k==="root")return field("كلمة أو صيغة قرآنية","rt-q","مثال: السامري")+field("استعلام موحد اختياري","rt-query","root:سلخ مكي نزول:1-20")+run;
+ if(k==="root")return field("كلمة أو صيغة قرآنية","rt-q","مثال: السامري")+field("استعلام موحد اختياري","rt-query","جذر:سلخ مكي")+run;
  if(k==="lemma")return field("الكلمة أو اللِّمّة","lm-q","مثال: قلم")+run;
  if(k==="trace")return field("كلمة أو جزء من كلمة","tr-q","مثال: قلم")+sel("نطاق البحث","tr-surah")+'<label class="research-field">ترتيب المسار<select id="tr-order"><option value="mushaf">ترتيب المصحف</option><option value="revelation">ترتيب النزول المشهور</option></select></label>'+run;
  if(k==="numeric")return '<p class="research-note">مختبر فرضيات: حدّد الفرضية والنموذج الصفري قبل رؤية النتيجة. التوافق الذي يُكتشف بعد الفحص استكشافي ولا يثبت قصداً.</p><label class="research-field">الفرضية المسبقة<textarea id="nq-hypothesis" rows="2" placeholder="مثال: نسبة السور المكية أعلى من 0.6"></textarea></label>'+field("النجاحات المشاهدة","nq-observed","مثال: 82")+field("عدد المحاولات","nq-trials","مثال: 114")+field("احتمال النجاح تحت الفرضية الصفرية","nq-p0","مثال: 0.6")+field("عدد الاختبارات التي فُحصت فعلاً","nq-tests","1")+'<label class="research-field">اتجاه الاختبار<select id="nq-alt"><option value="two-sided">جانبان</option><option value="greater">أكبر</option><option value="less">أصغر</option></select></label>'+run;
  if(k==="frequency")return sel("نطاق الإحصاء","fq-surah")+run;
  if(k==="cooccur")return field("الكلمة المحورية","co-q","مثال: الليل")+sel("نطاق البحث","co-surah")+'<label class="research-field">نوع الاقتران<select id="co-mode"><option value="verse">في الآية نفسها</option><option value="near">ضمن مسافة محددة</option></select></label><label class="research-field">أقصى مسافة بين الكلمتين<select id="co-distance"><option value="2">كلمتان</option><option value="3">3 كلمات</option><option value="5" selected>5 كلمات</option><option value="10">10 كلمات</option><option value="20">20 كلمة</option></select></label><label class="research-field">عرض النتائج<select id="co-limit"><option value="all">كل النتائج</option><option value="100">أعلى 100</option><option value="50">أعلى 50</option><option value="30">أعلى 30</option></select></label><label class="research-check"><input type="checkbox" id="co-stop" checked> استبعاد أدوات الربط والكلمات الشائعة</label>'+run;
  if(k==="phrase")return field("العبارة المتتابعة (اتركها فارغة لاكتشاف العبارات)","ph-q","اكتب العبارة دون تشكيل")+sel("نطاق البحث","ph-surah")+'<label class="research-field">طول العبارة عند الاكتشاف<select id="ph-n"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>'+run;
- if(k==="related")return field("مرجع آية مثل 2:255 أو كلمة للانطلاق منها","re-q","مثال: 2:255 أو القلم")+sel("نطاق البحث","re-surah")+run;
+ if(k==="related")return field("آية باسم السورة ورقمها أو كلمة للانطلاق منها","re-q","مثال: البقرة 255 أو القلم")+sel("نطاق البحث","re-surah")+run;
  if(k==="compare")return '<div class="research-two">'+sel("السورة الأولى","cp-one")+sel("السورة الثانية","cp-two")+'</div>'+run;
  if(k==="letters")return sel("نطاق الإحصاء","lt-surah")+'<label class="research-check"><input type="checkbox" id="lt-normal" checked> توحيد أشكال الألف والياء</label><label class="research-field">مقارنة مع سورة (اختياري)<select id="lt-compare"><option value="0">بدون مقارنة</option></select></label>'+run;
  if(k==="abjad")return field("نص اختياري لحساب قيمته","ab-q","اتركه فارغاً لحساب سورة مختارة")+sel("السورة عند ترك النص فارغاً","ab-surah")+'<label class="research-field">طريقة الجُمّل<select id="ab-method"><option value="mashriqi">المشرقي</option><option value="maghrebi">المغربي</option></select></label><p class="research-note">يُعرض التفصيل حرفاً حرفاً. اختلاف الطرق والرسم يغيّر الناتج، فلا يُبنى استنتاج على رقم وحده.</p>'+run;
@@ -79,7 +101,7 @@ function markup(k){
  if(k==="smart")return '<div class="smart-intro"><span class="smart-orb">✧</span><div><b>جلسة استكشاف شاملة</b><p>يفحص المستكشف نص الرواية المحمّلة كاملاً، ويجمع نتائج الإحصاء والاقتران والتوزيع بين السور، ثم يقترح أسئلة تفتح مسارات جديدة للبحث.</p></div></div><label class="research-check"><input type="checkbox" id="smart-include-rare" checked> تضمين الألفاظ قليلة الورود</label><label class="research-check"><input type="checkbox" id="smart-include-pairs" checked> تضمين الاقترانات اللفظية</label><button type="button" class="button gold" id="research-run">ابدأ الاستكشاف</button>';
  if(k==="discover")return '<label class="research-field">عدد النتائج<select id="ds-limit"><option>15</option><option>30</option><option>50</option></select></label>'+run;
  if(k==="editions")return '<p class="research-note">محاذاة الروايات السبع آيةً آيةً مع إبراز اختلاف النص والترقيم والكلمات. الفهرس الصرفي خاص بحفص فقط.</p><div class="research-two"><label class="research-field">الرواية الأساس<select id="ed-base"></select></label><label class="research-field">الرواية المقابلة<select id="ed-other"></select></label></div><label class="research-field">نطاق المحاذاة<select id="ed-scope"><option value="surah">سورة واحدة</option><option value="all">المصحف كاملاً (ملخص)</option></select></label>'+sel("السورة","ed-surah")+'<div id="research-editions" class="research-editions"></div>'+run+'<button class="button primary" id="go-edition" type="button">فتح اختيار الرواية</button>';
- if(k==="saved")return '<p class="research-note">دفتر بحث محلي: فرضيات وشواهد وملاحظات ونتائج، مع تصدير واستيراد ومشاركة. تُحفظ البيانات في هذا المتصفح فقط.</p>'+field("عنوان القيد الجديد","nb-title","فرضية أو سؤال بحثي")+'<label class="research-field">الفرضية<textarea id="nb-hypothesis" rows="2"></textarea></label><label class="research-field">الشواهد (مرجع في كل سطر)<textarea id="nb-evidence" rows="3" placeholder="7:175"></textarea></label><label class="research-field">الملاحظات<textarea id="nb-notes" rows="2"></textarea></label><label class="research-field">النتيجة<textarea id="nb-result" rows="2"></textarea></label><button class="tool-button" id="nb-add" type="button">إضافة إلى دفتر البحث</button><button class="tool-button" id="nb-export-json" type="button">تصدير JSON</button><button class="tool-button" id="nb-export-md" type="button">تصدير Markdown</button><label class="research-field">استيراد JSON<input type="file" id="nb-import" accept="application/json"></label><button class="tool-button" id="clear-saved" type="button">مسح السجل المحلي</button>';
+ if(k==="saved")return '<p class="research-note">دفتر بحث محلي: فرضيات وشواهد وملاحظات ونتائج، مع تصدير واستيراد ومشاركة. تُحفظ البيانات في هذا المتصفح فقط.</p>'+field("عنوان القيد الجديد","nb-title","فرضية أو سؤال بحثي")+'<label class="research-field">الفرضية<textarea id="nb-hypothesis" rows="2"></textarea></label><label class="research-field">الشواهد (اسم السورة ورقم الآية في كل سطر)<textarea id="nb-evidence" rows="3" placeholder="الأعراف 175"></textarea></label><label class="research-field">الملاحظات<textarea id="nb-notes" rows="2"></textarea></label><label class="research-field">النتيجة<textarea id="nb-result" rows="2"></textarea></label><button class="tool-button" id="nb-add" type="button">إضافة إلى دفتر البحث</button><button class="tool-button" id="nb-export-json" type="button">تصدير ملف البيانات</button><button class="tool-button" id="nb-export-md" type="button">تصدير ملف نصي منسق</button><label class="research-field">استيراد ملف البيانات<input type="file" id="nb-import" accept="application/json"></label><button class="tool-button" id="clear-saved" type="button">مسح السجل المحلي</button>';
  return "";
 }
 function openTool(k){
@@ -102,6 +124,15 @@ function renderEditions(){
  fill("ed-base",api()?.getCurrentKey?.()||"hafs");fill("ed-other","warsh");
  box.append(el("p","research-note","المتاح: حفص، شعبة، ورش، قالون، الدوري، السوسي، البزي. الفهرس الصرفي الحالي خاص بحفص، ولا يُستخدم لغيرها."));
 }
+function resolveVerseRef(line){
+ const text=String(line||"").trim().replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-0x660));
+ const numeric=text.match(/^(\d+)\s*[:：]\s*(\d+)$/);
+ const named=text.match(/^(.+?)\s+(\d+)$/);
+ const all=verses();
+ if(numeric)return all.find(v=>v.surah.number===Number(numeric[1])&&v.number===Number(numeric[2]))||null;
+ if(named){const name=norm(named[1]).replace(/^سورة\s+/,"");return all.find(v=>norm(v.surah.name_ar).replace(/^ال/,"")===name.replace(/^ال/,"")&&v.number===Number(named[2]))||null}
+ return null;
+}
 function renderSaved(){
  const o=R("research-output");o.replaceChildren(el("h3","research-result-title","دفتر البحث وسجل الاكتشافات"));
  const entries=notebookEntries();
@@ -110,7 +141,7 @@ function renderSaved(){
   const c=el("article","notebook-entry");
   c.append(el("b","",entry.title||"قيد بحثي"),el("small","",entry.createdAt?new Date(entry.createdAt).toLocaleString("ar-SA"):""));
   if(entry.hypothesis)c.append(el("p","","الفرضية: "+entry.hypothesis));
-  const ev=(entry.evidence||[]).map(x=>typeof x==="string"?x:(x.ref||x.text||"")).filter(Boolean);
+  const ev=(entry.evidence||[]).map(x=>typeof x==="string"?(refsVerses([x],null,1)==="شاهد غير متاح في النص المحمّل"?x:refsVerses([x],null,1)):(x.text||refsVerses([x.ref],null,1))).filter(Boolean);
   if(ev.length)c.append(el("p","","الشواهد: "+ev.join("، ")));
   if(entry.notes)c.append(el("p","","الملاحظات: "+entry.notes));
   if(entry.result)c.append(el("p","","النتيجة: "+entry.result));
@@ -126,17 +157,17 @@ function renderSaved(){
 function wireNotebook(){
  R("nb-add")?.addEventListener("click",()=>{
   try{
-   const evidence=val("nb-evidence").split(/\n+/).map(x=>x.trim()).filter(Boolean).map(ref=>({ref}));
+   const evidence=val("nb-evidence").split(/\n+/).map(x=>x.trim()).filter(Boolean).map(line=>{const v=resolveVerseRef(line);return v?{ref:v.surah.number+":"+v.number,text:"﴿"+v.text+"﴾ ("+v.surah.name_ar+" "+v.number+")"}:{ref:line}});
    const entry=createNotebookEntry({title:val("nb-title")||"قيد بحثي",hypothesis:val("nb-hypothesis"),evidence,notes:val("nb-notes"),result:val("nb-result")});
    const entries=notebookEntries();entries.push(entry);saveNotebookEntries(entries);renderSaved();
-  }catch(error){msg("تعذر إضافة القيد: "+error.message)}
+  }catch(error){msg("تعذر إضافة القيد: "+userError(error))}
  });
  R("nb-export-json")?.addEventListener("click",()=>downloadText("mishkat-notebook.json",exportNotebookJSON(notebookEntries()),"application/json;charset=utf-8"));
  R("nb-export-md")?.addEventListener("click",()=>downloadText("mishkat-notebook.md",exportNotebookMarkdown(notebookEntries()),"text/markdown;charset=utf-8"));
  R("nb-import")?.addEventListener("change",async event=>{
   const file=event.target.files?.[0];if(!file)return;
   try{const imported=importNotebookJSON(await file.text());const list=Array.isArray(imported)?imported:(imported.entries||[]);saveNotebookEntries([...notebookEntries(),...list]);renderSaved()}
-  catch(error){msg("تعذر الاستيراد: "+error.message)}
+  catch(error){msg("تعذر الاستيراد: "+userError(error))}
  });
 }
 function saveButton(title,summary){
@@ -246,7 +277,7 @@ async function runSmartExplorer(){
  }
  if(rare.length){
   const card=smartFinding("ألفاظ قليلة الورود","ورود مفرد","هذه ألفاظ ظهرت مرة واحدة وفق التطبيع اللفظي المستخدم. الندرة الإحصائية ليست دلالة بحد ذاتها.");
-  const t=table(["اللفظ","السورة","رقم الآية"],rare.map(x=>[x.word,x.verses[0].surah.name_ar,x.verses[0].number])),body=t.querySelector("tbody");
+  const t=table(["اللفظ","السورة","الآية"],rare.map(x=>[x.word,x.verses[0].surah.name_ar,"﴿"+x.verses[0].text+"﴾ ("+x.verses[0].number+")"])),body=t.querySelector("tbody");
   rare.forEach((x,i)=>{
    const btn=el("button","smart-word",x.word);btn.type="button";
    btn.onclick=()=>{let box=card.querySelector(".smart-expanded");if(box)box.remove();box=el("div","smart-expanded");smartEvidenceList(box,x.verses,1);card.append(box)};
@@ -255,11 +286,11 @@ async function runSmartExplorer(){
   card.append(t);output.append(card);
  }
  if(roots.length){
-  const card=smartFinding("جذور ممتدة بين السور","تحليل صرفي","استُخدم فهرس Quranic Arabic Corpus v0.4 المتاح لحفص فقط. تُعرض الجذور حسب عدد مواضعها وانتشارها بين السور، ولا يعني ذلك تماثل دلالات جميع المشتقات.");
-  const t=table(["الجذر","عدد المواضع","عدد السور"],roots.slice(0,8).map(x=>[x.arabic||x.code,x.count,x.surahs.size])),body=t.querySelector("tbody");
+  const card=smartFinding("جذور ممتدة بين السور","تحليل صرفي","استُخدم الفهرس الصرفي القرآني المتاح لحفص فقط. تُعرض الجذور حسب عدد مواضعها وانتشارها بين السور، ولا يعني ذلك تماثل دلالات جميع المشتقات.");
+  const t=table(["الجذر","عدد المواضع","عدد السور"],roots.slice(0,8).map(x=>[x.arabic||bwToArabic(x.code),x.count,x.surahs.size])),body=t.querySelector("tbody");
   roots.slice(0,8).forEach((x,i)=>{
-   const btn=el("button","smart-word",x.arabic||x.code);btn.type="button";
-   btn.onclick=()=>{R("search-input").value=x.arabic||x.code;R("match-mode").value="root";R("search-form").requestSubmit();document.querySelector(".search-panel")?.scrollIntoView({behavior:"smooth"})};
+   const btn=el("button","smart-word",x.arabic||bwToArabic(x.code));btn.type="button";
+   btn.onclick=()=>{R("search-input").value=x.arabic||bwToArabic(x.code);R("match-mode").value="root";R("search-form").requestSubmit();document.querySelector(".search-panel")?.scrollIntoView({behavior:"smooth"})};
    body.children[i].children[0].replaceChildren(btn);
   });
   card.append(t);output.append(card);
@@ -289,14 +320,14 @@ async function runSmartExplorer(){
  try{
   const scan=discoveryScan(verseRecords(vs),{morph:await morphParallel(vs),limit:8,cooccurrenceLimit:8,rareLimit:8,surahRelationLimit:5});
   const card=smartFinding("مسح اكتشاف مرتب بقوة الدليل","اكتشاف استكشافي","اقترانات قوية وصيغ نادرة وعلاقات سور، مع شواهد وحدود. هذا مولّد فرضيات لا مختبِرها؛ التأكيد بفرضية مسبقة ونموذج صفري وتصحيح تعدد الاختبارات.");
-  if(scan.strongCooccurrences?.length)card.append(table(["اللفظان","آيات مشتركة","المتوقع","G²","شواهد"],scan.strongCooccurrences.map(r=>[r.termA+" + "+r.termB,r.count,fmt(r.expected,1),fmt(r.logLikelihood,1),refsVerses(r.refs,vs,2)])));
-  if(scan.surahRelations?.length)card.append(table(["علاقة سورتين","عناصر مميزة مشتركة","الدرجة"],scan.surahRelations.map(r=>[(d.surahs[r.surahA-1]?.name_ar||r.surahA)+" ↔ "+(d.surahs[r.surahB-1]?.name_ar||r.surahB),(r.sharedDistinctive||[]).slice(0,6).map(x=>featureLabel(x.value)).join("، "),fmt(r.score,3)])));
+  if(scan.strongCooccurrences?.length)card.append(table(["اللفظان","آيات مشتركة","المتوقع","مقياس قوة الارتباط","شواهد"],scan.strongCooccurrences.map(r=>[r.termA+" + "+r.termB,r.count,fmt(r.expected,1),fmt(r.logLikelihood,1),refsVerses(r.refs,vs,2)])));
+  if(scan.surahRelations?.length)card.append(table(["علاقة سورتين","عناصر مميزة مشتركة","الدرجة"],scan.surahRelations.map(r=>[surahName(r.surahA)+" ↔ "+surahName(r.surahB),(r.sharedDistinctive||[]).slice(0,6).map(x=>featureType(x.type)+" "+featureLabel(x.value)).join("، "),fmt(r.score,3)])));
   card.append(el("p","research-note","فرضية مضادة للفحص: قد يعلو الاقتران لمجرد كثرة الأزواج الممكنة ("+(scan.multipleTesting?.possiblePairs??"—")+" زوجاً)؛ قارن بتبديل عشوائي قبل أي استنتاج."));
   output.append(card);
  }catch{}
  const questions=smartFinding("أسئلة يفتحها الفحص","مسارات للتدبر","هذه أسئلة مقترحة لمراجعة النص بنفسك، وليست إجابات أو تفسيرات جاهزة.");
  if(across[0])questions.append(el("p","smart-question","ما أوجه الاختلاف بين مواضع لفظ «"+across[0].word+"» في السور التي ورد فيها؟"));
- if(roots[0])questions.append(el("p","smart-question","ما الصيغ والمواضع التي يجمعها الجذر «"+(roots[0].arabic||roots[0].code)+"»؟ وهل تختلف سياقاتها؟"));
+ if(roots[0])questions.append(el("p","smart-question","ما الصيغ والمواضع التي يجمعها الجذر «"+(roots[0].arabic||bwToArabic(roots[0].code))+"»؟ وهل تختلف سياقاتها؟"));
  if(phrases[0])questions.append(el("p","smart-question","ما السياقات التي تكررت فيها العبارة «"+phrases[0].phrase+"»؟"));
  if(pairs[0])questions.append(el("p","smart-question","ما السياقات المختلفة التي اجتمع فيها اللفظان «"+pairs[0].a+"» و«"+pairs[0].b+"»؟"));
  if(highest&&lowest)questions.append(el("p","smart-question","ما الذي يفسر اختلاف مؤشر التنوع اللفظي بين "+highest.surah.name_ar+" و"+lowest.surah.name_ar+"؟ افحص النص والسياق قبل أي استنتاج."));
@@ -405,7 +436,7 @@ async function runWordMeaning(){
    }
    if(!rootCodes.length){msg("لم يُعثر على جذر مطابق في الفهرس الصرفي. لم نستخدم التشابه أو احتواء الحروف لتخمين الجذر. جرّب كتابة الجذر الثلاثي أو اللفظ القرآني مضبوطاً دون تشكيل.");return}
    rootWordIndexes=new Set(morph.rootIndex[rootCodes[0]]||[]);
-  }catch(error){msg("تعذر تحميل فهرس الجذور: "+error.message);return}
+  }catch(error){msg("تعذر تحميل فهرس الجذور: "+userError(error));return}
  }
  all.forEach(v=>{
   const indexes=[];
@@ -425,7 +456,7 @@ async function runWordMeaning(){
  });
  const matchLabel=mode==="root"?"الجذر الصرفي المحدد: "+bwToArabic(rootCodes[0]):mode==="contains"?"كل لفظ يحتوي على النص المدخل":"اللفظ المطابق بعد إزالة التشكيل";
  const o=out("دراسة كلمة: "+q,"المطابقة: "+matchLabel+". العدّ من الرواية المحمّلة حالياً: "+(api()?.getEditions?.()?.[api()?.getCurrentKey?.()]?.name||"الرواية الحالية")+".");
- if(mode==="root")o.append(el("p","research-note","تم اعتماد جذر واحد مطابق في الفهرس الصرفي: "+rootCodes[0]+". لم تُضم كلمات لمجرد تشابه الحروف أو احتواء اللفظ على جزء من الكلمة."));
+ if(mode==="root")o.append(el("p","research-note","تم اعتماد جذر واحد مطابق في الفهرس الصرفي: "+bwToArabic(rootCodes[0])+". لم تُضم كلمات لمجرد تشابه الحروف أو احتواء اللفظ على جزء من الكلمة."));
  const stats=el("div","meaning-stats");
  [["مرات الورود",occurrences],["الآيات",hits.length],["السور",surahCounts.size]].forEach(([label,value])=>{const x=el("div","meaning-stat");x.append(el("small","",label),el("b","",String(value)));stats.append(x)});
  o.append(stats);
@@ -523,12 +554,12 @@ async function runWordMeaning(){
  }
  const aiBox=el("section","meaning-ai-box");
  aiBox.append(el("h4","research-subtitle","الاستنتاج الآلي من جميع السياقات"));
- aiBox.append(el("p","research-note","وكيل Cloudflare مربوط افتراضيًا؛ وعند ضغط الزر تُرسل إليه الآيات المطابقة وسياقها القريب فقط ليحلل كل موضع، ويحدد المتعلَّق، ويقارن المواضع، ويستخرج القاسم المشترك والفروق والاستثناءات. لا تُستخدم المعاجم في هذا الاستنتاج؛ فهي في المستطيل المنفصل أسفل الدراسة."));
+ aiBox.append(el("p","research-note","وكيل الاستنتاج مربوط افتراضيًا؛ وعند ضغط الزر تُرسل إليه الآيات المطابقة وسياقها القريب فقط ليحلل كل موضع، ويحدد المتعلَّق، ويقارن المواضع، ويستخرج القاسم المشترك والفروق والاستثناءات. لا تُستخدم المعاجم في هذا الاستنتاج؛ فهي في المستطيل المنفصل أسفل الدراسة."));
  const aiButton=el("button","button gold","استنتج المعنى من جميع السياقات");aiButton.type="button";
  const aiResult=el("div","meaning-ai-result","لم يُطلب الاستنتاج الآلي بعد.");aiResult.setAttribute("aria-live","polite");
  aiButton.addEventListener("click",async()=>{
   if(!aiUrl){aiResult.textContent="تعذر تحديد رابط وكيل الاستنتاج السياقي. أعد بدء الدراسة ثم اضغط هذا الزر.";return}
-  if(!/^https:\/\//.test(aiUrl)){aiResult.textContent="رابط الوكيل يجب أن يبدأ بـ https://";return}
+  if(!/^https:\/\//.test(aiUrl)){aiResult.textContent="رابط الوكيل يجب أن يكون رابطًا آمنًا كاملًا";return}
   if(!hits.length){aiResult.textContent="لا توجد شواهد قرآنية مطابقة لإرسالها إلى الوكيل.";return}
   aiButton.disabled=true;aiButton.textContent="جارٍ تحليل جميع السياقات…";
   try{
@@ -538,7 +569,7 @@ async function runWordMeaning(){
    const postToWorker=async(body)=>{
     const response=await fetch(aiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok||!data.analysis)throw new Error((data.error||"تعذر الحصول على تحليل من الوكيل.")+(data.detail?" ("+data.detail+")":""));
+    if(!response.ok||!data.analysis)throw new Error(userError(new Error(data.error||"تعذر الحصول على تحليل من الوكيل.")));
     return data;
    };
    // الكلمات كثيرة المواضع تُقسَّم دفعات لا تتجاوز حد الوكيل، ثم تُدمج دراساتها
@@ -576,7 +607,7 @@ async function runWordMeaning(){
     finalData={analysis:level[0].analysis,notice:"هذا استنباط مساعد قابل للمراجعة، وليس تفسيراً قطعياً. راجع نص كل آية في المصحف."};
    }
    aiResult.textContent=finalData.analysis+(finalData.notice?"\n\n"+finalData.notice:"");
-  }catch(error){aiResult.textContent="تعذر إكمال الاستنتاج الآلي: "+error.message}
+  }catch(error){aiResult.textContent="تعذر إكمال الاستنتاج الآلي: "+userError(error)}
   aiButton.disabled=false;aiButton.textContent="استنتج المعنى من جميع السياقات";
  });
  aiBox.append(aiButton,aiResult);
@@ -610,7 +641,7 @@ async function runWordMeaning(){
  }else{
   result.textContent="لم تُضف بعد مادة معجمية موثقة لهذه الكلمة في النسخة المحلية. لن نعرض نصاً مخمّناً أو نتيجة فارغة على أنها مادة معجمية. ستُضاف المادة بعد مراجعة مصدر معجمي محدد، وتبقى هذه الخانة منفصلة عن الاستنتاج السياقي أعلاه.";
  }
- saveButton("تفسير الكلمات: "+q,"عدد الورود: "+occurrences+" في "+hits.length+" آية ضمن "+surahCounts.size+" سورة. طريقة المطابقة: "+mode+".");
+ saveButton("تفسير الكلمات: "+q,"عدد الورود: "+occurrences+" في "+hits.length+" آية ضمن "+surahCounts.size+" سورة. طريقة المطابقة: "+matchLabel+".");
 }
 async function run(k){
  if(k==="meaning"){runWordMeaning();return}
@@ -653,7 +684,7 @@ async function run(k){
   o.append(toolLinks([["meaning","تفسير الكلمات",{"wm-q":val("tr-q")}],["root","خريطة الجذر",{"rt-q":val("tr-q")}],["cooccur","الاقتران",{"co-q":val("tr-q")}]]));
   if(found.length){
    const timeline=el("div","timeline");
-   found.slice(0,200).forEach(x=>{const row=el("div","timeline-row");row.append(el("b","",order==="revelation"?"نزول "+revelationRank(x.v.surah.number):x.v.surah.name_ar+" "+x.v.number));const body=el("div","");body.append(verseButton(x.v),el("p","","اللفظ: "+x.w+" · موضعه "+x.pos+" في الآية. المتعلَّق يُقرأ من سياق الآية: "+x.v.text));row.append(body);timeline.append(row)});
+   found.slice(0,200).forEach(x=>{const row=el("div","timeline-row");row.append(el("b","",order==="revelation"?x.v.surah.name_ar+" · ترتيب النزول "+revelationRank(x.v.surah.number):x.v.surah.name_ar+" "+x.v.number));const body=el("div","");body.append(verseButton(x.v),el("p","","اللفظ: "+x.w+" · موضعه "+x.pos+" في الآية. المتعلَّق يُقرأ من سياق الآية: "+x.v.text));row.append(body);timeline.append(row)});
    o.append(timeline);
    if(found.length>200)o.append(el("p","research-note","عُرضت أول 200 موضع؛ العدّ شامل."));
   } else o.append(el("p","research-note","لم يظهر تطابق."));
@@ -720,13 +751,13 @@ async function run(k){
   const o=out("تحليل اقتران الكلمات","الكلمة المحورية: «"+q+"» · النطاق: "+scopeLabel+" · "+modeLabel+". ظهرت في "+local.targetVerses.length+" آية، وارتبطت بـ"+local.stats.size+" لفظاً مختلفاً. الاقتران إحصاء لفظي ولا يثبت علاقة معنوية.");
   const summary=el("div","cooccur-summary");
   [["آيات الكلمة المحورية",local.targetVerses.length],["الكلمات المقترنة",local.stats.size],["آيات المحور في القرآن",global.targetVerses.length]].forEach(([a,b])=>{const x=el("div","cooccur-stat");x.append(el("small","",a),el("b","",String(b)));summary.append(x)});o.append(summary);
-  try{const coll=collocations(verseRecords(scope(s)),val("co-q"),{limit:20,minCooccurrence:2,excludeStopwords:exclude});if(coll.length){o.append(el("h4","research-subtitle","قوة الاقتران إحصائياً (G² وPMI)"));o.append(table(["الكلمة","آيات مشتركة","المتوقع استقلالاً","G²","PMI","Jaccard"],coll.map(r=>[r.term,r.cooccurrence,fmt(r.expected,1),fmt(r.logLikelihood,1),fmt(r.pmi,2),fmt(r.jaccard,3)])));o.append(el("p","research-note","G² يوازن التكرار وقوة الارتباط، وPMI يضخّم النادر؛ كلاهما وصفي ولا يثبت علاقة معنوية."))}}catch{}
+  try{const coll=collocations(verseRecords(scope(s)),val("co-q"),{limit:20,minCooccurrence:2,excludeStopwords:exclude});if(coll.length){o.append(el("h4","research-subtitle","قوة الاقتران إحصائياً"));o.append(table(["الكلمة","آيات مشتركة","المتوقع استقلالاً","مقياس قوة الارتباط","معلومة التشارك","تشابه الاشتراك"],coll.map(r=>[r.term,r.cooccurrence,fmt(r.expected,1),fmt(r.logLikelihood,1),fmt(r.pmi,2),fmt(r.jaccard,3)])));o.append(el("p","research-note","مقياس قوة الارتباط يوازن التكرار وقوة الارتباط، ومعلومة التشارك تضخّم النادر؛ كلاهما وصفي ولا يثبت علاقة معنوية."))}}catch{}
   const t=table(["الكلمة المقترنة","آيات النطاق","مرات الاقتران","آيات القرآن","أقرب مسافة"],shown.map(x=>[x.word,x.verses,x.pairs,x.allVerses,x.minDistance]));
   shown.forEach((x,i)=>{const cell=t.querySelector("tbody").children[i].children[0],b=el("button","frequency-word",x.word);b.type="button";b.addEventListener("click",()=>showPair(x));cell.replaceChildren(b)});o.append(t);
   if(rows.length>shown.length)o.append(el("p","research-note","يعرض الجدول "+shown.length+" من أصل "+rows.length+" نتيجة؛ اختر «كل النتائج» لإظهار البقية."));
   const tools=el("div","result-tools"),copy=el("button","tool-button","نسخ جدول الاقتران");copy.type="button";
   copy.addEventListener("click",()=>{const txt=[["الكلمة","آيات النطاق","مرات الاقتران","آيات القرآن","أقرب مسافة"],...shown.map(x=>[x.word,x.verses,x.pairs,x.allVerses,x.minDistance])].map(a=>a.join("\t")).join("\n");navigator.clipboard?.writeText(txt).then(()=>copy.textContent="تم النسخ").catch(()=>copy.textContent="تعذر النسخ")});
-  const csv=el("button","tool-button","تنزيل CSV");csv.type="button";csv.addEventListener("click",()=>{const txt=[["الكلمة","آيات النطاق","مرات الاقتران","آيات القرآن","أقرب مسافة"],...rows.map(x=>[x.word,x.verses,x.pairs,x.allVerses,x.minDistance])].map(a=>a.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const blob=new Blob(["\\uFEFF"+txt],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="mishkat-word-pairing.csv";a.click();URL.revokeObjectURL(url)});tools.append(copy,csv);o.append(tools);
+  const csv=el("button","tool-button","تنزيل الجدول");csv.type="button";csv.addEventListener("click",()=>{const txt=[["الكلمة","آيات النطاق","مرات الاقتران","آيات القرآن","أقرب مسافة"],...rows.map(x=>[x.word,x.verses,x.pairs,x.allVerses,x.minDistance])].map(a=>a.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const blob=new Blob(["\\uFEFF"+txt],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="mishkat-word-pairing.csv";a.click();URL.revokeObjectURL(url)});tools.append(copy,csv);o.append(tools);
   const network=el("section","cooccur-network-list");network.append(el("h4","research-subtitle","أبرز الاقترانات"));
   shown.slice(0,12).forEach(x=>{const b=el("button","cooccur-node",x.word+" · "+x.verses+" آية");b.type="button";b.addEventListener("click",()=>showPair(x));network.append(b)});if(shown.length)o.append(network);
   const detail=el("section","frequency-details");detail.id="cooccur-details";o.append(detail);
@@ -749,21 +780,23 @@ async function run(k){
  if(k==="related"){
   const raw=val("re-q"),s=num("re-surah");if(!raw){msg("اكتب مرجع آية أو كلمة أولاً.");return}
   const list=scope(s),morph=await morphParallel(list);
-  const target=/^\d+\s*[:：]\s*\d+$/.test(raw)?raw.replace(/\s/g,""):raw;
-  let rows;try{rows=relatedVerses(verseRecords(list),target,{limit:30,morph})}catch(error){msg(error.message);return}
+  const resolvedRef=resolveVerseRef(raw);const target=resolvedRef?resolvedRef.surah.number+":"+resolvedRef.number:raw;
+  let rows;try{rows=relatedVerses(verseRecords(list),target,{limit:30,morph})}catch(error){msg(userError(error));return}
   const o=out("الآيات المتقاربة","تقارب لفظي"+(morph?" وجذري ولِمّي بفهرس حفص":" لفظي فقط؛ الفهرس الصرفي لحفص")+" مع سبب ودرجة لكل نتيجة. التقارب قرينة بحث لا إثبات صلة معنوية.");
   rows.forEach(r=>{const v=vs.find(x=>x.surah.number+":"+x.number===r.ref),c=el("article","research-verse");if(v)c.append(verseButton(v));c.append(el("small","","الدرجة "+fmt(r.score)+" · تغطية "+fmt(r.coverage,2)+" · "+(r.reasons||[]).join(" · ")),el("p","",r.text));o.append(c)});
-  saveButton("آيات متقاربة: "+raw,"أعلى نتيجة: "+(rows[0]?.ref||"—"));return;
+  saveButton("آيات متقاربة: "+raw,"أعلى نتيجة: "+(rows[0]?refsVerses([rows[0].ref],vs,1):"—"));return;
  }
  if(k==="compare"){
   const a=num("cp-one"),b=num("cp-two");if(!a||!b||a===b){msg("اختر سورتين مختلفتين.");return}
   const va=scope(a),vb=scope(b),freq=list=>{const m=new Map();list.forEach(v=>v.words.forEach(w=>{const x=norm(w);if(x)m.set(x,(m.get(x)||0)+1)}));return m},ma=freq(va),mb=freq(vb),shared=[...ma.keys()].filter(x=>mb.has(x)&&x.length>2&&!stop.has(x)).sort((x,y)=>(ma.get(y)+mb.get(y))-(ma.get(x)+mb.get(x)));
-  const morphAll=await morphParallel(vs),records=verseRecords(vs);
-  const fpA=surahFingerprint(verseRecords(va),records,{morph:morphAll,limit:20,minCount:2});
-  const fpB=surahFingerprint(verseRecords(vb),records,{morph:morphAll,limit:20,minCount:2});
-  const o=out("مقارنة السورتين",d.surahs[a-1].name_ar+" و"+d.surahs[b-1].name_ar+" · بصمة جذور/لِمّات مميزة وأسلوب واقترانات. التميز الإحصائي وصف للتوزيع لا حكم على الموضوع."+(morphAll?"":" بلا فهرس صرفي خارج حفص، فالبصمة لفظية."));
+  await morphParallel(vs);const records=verseRecords(vs);
+  // خريطة بالمرجع لا مصفوفة موازية، حتى لا تأخذ آيات السورة صرف أول المصحف.
+  const morphRefMap=morphParallelCache||null;
+  const fpA=surahFingerprint(verseRecords(va),records,{morph:morphRefMap,limit:20,minCount:2});
+  const fpB=surahFingerprint(verseRecords(vb),records,{morph:morphRefMap,limit:20,minCount:2});
+  const o=out("مقارنة السورتين",d.surahs[a-1].name_ar+" و"+d.surahs[b-1].name_ar+" · بصمة جذور/لِمّات مميزة وأسلوب واقترانات. التميز الإحصائي وصف للتوزيع لا حكم على الموضوع."+(morphRefMap?"":" بلا فهرس صرفي خارج حفص، فالبصمة لفظية."));
   o.append(table(["المؤشر",d.surahs[a-1].name_ar,d.surahs[b-1].name_ar],[["الآيات",va.length,vb.length],["الكلمات",va.reduce((n,v)=>n+v.words.length,0),vb.reduce((n,v)=>n+v.words.length,0)],["متوسط كلمات الآية",fmt(va.reduce((n,v)=>n+v.words.length,0)/va.length,1),fmt(vb.reduce((n,v)=>n+v.words.length,0)/vb.length,1)],["الألفاظ المختلفة",ma.size,mb.size],["الألفاظ المشتركة",shared.length,shared.length]]));
-  const fpTable=(title,fp)=>{o.append(el("h4","research-subtitle",title));o.append(table(["العنصر المميز","النوع","في السورة","في البقية","z"],(fp.features||fp.terms||[]).slice(0,20).map(f=>[featureLabel(f.feature||f.term||f.root||f.lemma||""),featureType(f.type||f.kind||fp.featureMode),f.countInSurah??f.count??"",f.countInRest??f.restCount??"",fmt(f.zScore??f.z,2)])))};
+  const fpTable=(title,fp)=>{o.append(el("h4","research-subtitle",title));o.append(table(["العنصر المميز","النوع","في السورة","في البقية","الدرجة المعيارية"],(fp.features||fp.terms||[]).slice(0,20).map(f=>[featureLabel(f.feature||f.term||f.root||f.lemma||""),featureType(f.type||f.kind||fp.featureMode),f.countInSurah??f.count??"—",f.countInRest??f.restCount??"—",fmt(f.zScore??f.z,2)])))};
   fpTable("بصمة "+d.surahs[a-1].name_ar,fpA);fpTable("بصمة "+d.surahs[b-1].name_ar,fpB);
   o.append(el("h4","research-subtitle","الألفاظ المشتركة الأكثر وروداً"),table(["اللفظ","تكرارها في الأولى","تكرارها في الثانية"],shared.slice(0,40).map(x=>[x,ma.get(x),mb.get(x)])));
   saveButton("مقارنة السورتين","الألفاظ المشتركة: "+shared.length);return;
@@ -775,7 +808,7 @@ async function run(k){
   const o=out("إحصاء الحروف","المجموع "+(dist.total??rows.reduce((n,r)=>n+r[1],0))+" حرفاً · "+(s?d.surahs[s-1].name_ar:"القرآن كاملاً")+". توزيع وصفي.");
   o.append(barRows(rows.slice(0,30).map(r=>[r[0],r[1]])));
   o.append(table(["الحرف","التكرار","النسبة"],rows));
-  if(cmp&&cmp!==s){const other=letterDistribution(scope(cmp).map(v=>v.text));const om=new Map((other.letters||other.rows||[]).map(r=>[r.letter,r]));o.append(el("h4","research-subtitle","المقارنة مع "+d.surahs[cmp-1].name_ar));o.append(table(["الحرف","نسبة الأولى","نسبة المقارنة","الفرق"],rows.map(r=>{const x=om.get(r[0]);const a=parseFloat(r[2]),b2=((x?.ratio??x?.share??0)*100);return[r[0],r[2],fmt(b2,3)+"%",fmt(a-b2,3)+"%"]})))}
+  if(cmp&&cmp!==s){const other=letterDistribution(scope(cmp).map(v=>v.text));const om=new Map((other.letters||other.rows||[]).map(r=>[r.letter,r]));o.append(el("h4","research-subtitle","المقارنة مع "+d.surahs[cmp-1].name_ar));o.append(table(["الحرف","نسبة الأولى","نسبة المقارنة","الفرق"],rows.map(r=>{const x=om.get(r[0]);const a=parseFloat(r[2]),b2=((x?.proportion??x?.ratio??x?.share??0)*100);return[r[0],r[2],fmt(b2,3)+"%",fmt(a-b2,3)+"%"]})))}
   saveButton("إحصاء الحروف","عدد الحروف: "+(dist.total||""));return;
  }
  if(k==="abjad"){
@@ -784,8 +817,8 @@ async function run(k){
   const o=out("حساب الجُمّل","المجموع: "+result.total+" · الطريقة: "+(method==="maghrebi"?"المغربي":"المشرقي")+" · "+(q?"النص المدخل":d.surahs[s-1].name_ar)+". اختلاف الطريقة والرسم يغيّر الناتج.");
   const detail=result.letters||result.breakdown||result.details||[];
   const agg=new Map();detail.forEach(r=>{const x=agg.get(r.normalized||r.letter)||{letter:r.normalized||r.letter,value:r.value,count:0};x.count++;agg.set(x.letter,x)});o.append(table(["الحرف","القيمة","التكرار","المجموع"],[...agg.values()].map(r=>[r.letter,r.value,r.count,r.value*r.count])));
-  if(result.ignored?.length){const chars=[...new Set(result.ignored.map(x=>typeof x==="string"?x:x.char).filter(c=>c&&!/\s/.test(c)))];o.append(el("p","research-note","لم يدخل الحساب "+result.ignored.length+" رمزاً (تشكيل ومسافات وعلامات وقف غالباً)"+(chars.length?"، منها: "+chars.slice(0,30).join(" "):"")+"."))}
-  saveButton("حساب الجمل","المجموع ("+method+"): "+result.total);return;
+  if(result.ignored?.length){const chars=[...new Set(result.ignored.map(x=>typeof x==="string"?x:x.char).filter(c=>c&&/[\u0600-\u06FF]/.test(c)&&!/\s/.test(c)))];o.append(el("p","research-note","لم يدخل الحساب "+result.ignored.length+" رمزاً (تشكيل ومسافات وعلامات وقف غالباً)"+(chars.length?"، منها: "+chars.slice(0,30).join(" "):"")+"."))}
+  saveButton("حساب الجمل","المجموع بالطريقة "+(method==="maghrebi"?"المغربية":"المشرقية")+": "+result.total);return;
  }
  if(k==="numeric"){
   const hypothesis=val("nq-hypothesis"),observed=Number(val("nq-observed")),trials=Number(val("nq-trials")),p0=Number(val("nq-p0")),tests=Math.max(1,Number(val("nq-tests"))||1),alternative=val("nq-alt")||"two-sided";
@@ -794,14 +827,14 @@ async function run(k){
   const result=hypothesisTest({observed,trials,probability:p0,alternative,simulations:20000,seed:"mishkat"});
   const adjusted=adjustPValues(Array(tests).fill(result.pValue),"bh")[0];
   const o=out("مختبر الفرضيات العددية","الفرضية المسبقة: "+hypothesis);
-  o.append(table(["المؤشر","القيمة"],[["المشاهد",observed+" من "+trials],["المتوقع تحت النموذج الصفري",fmt(result.expected??trials*p0,2)],["قيمة p (محاكاة حتمية البذرة)",fmt(result.pValue,5)],["قيمة p الدقيقة",result.exactPValue==null?"—":fmt(result.exactPValue,5)],["بعد تصحيح "+tests+" اختباراً (BH)",fmt(adjusted,5)],["عدد المحاكاة",result.simulations||20000]]));
-  o.append(el("p","research-note","قيمة p الصغيرة تعني أن النتيجة غير معتادة تحت النموذج الصفري المحدد، لا أنها تثبت قصداً أو دلالة. إن صيغت الفرضية بعد رؤية النمط فالنتيجة استكشافية مهما صغرت p، ويجب أن يشمل عدد الاختبارات كل البدائل المفحوصة فعلاً."));
-  saveButton("فرضية عددية",hypothesis+" · p="+fmt(result.pValue,5)+" · مصححة="+fmt(adjusted,5));return;
+  o.append(table(["المؤشر","القيمة"],[["المشاهد",observed+" من "+trials],["المتوقع تحت النموذج الصفري",fmt(result.expected??trials*p0,2)],["احتمال التطرف (محاكاة حتمية البذرة)",fmt(result.pValue,5)],["احتمال التطرف الدقيق",result.exactPValue==null?"—":fmt(result.exactPValue,5)],["بعد تصحيح تعدد الاختبارات ("+tests+" اختباراً)",fmt(adjusted,5)],["عدد المحاكاة",result.simulations||20000]]));
+  o.append(el("p","research-note","احتمال التطرف الصغير يعني أن النتيجة غير معتادة تحت النموذج الصفري المحدد، لا أنها تثبت قصداً أو دلالة. إن صيغت الفرضية بعد رؤية النمط فالنتيجة استكشافية مهما صغر الاحتمال، ويجب أن يشمل عدد الاختبارات كل البدائل المفحوصة فعلاً."));
+  saveButton("فرضية عددية",hypothesis+" · احتمال التطرف "+fmt(result.pValue,5)+" · وبعد التصحيح "+fmt(adjusted,5));return;
  }
  if(k==="muqattaat"){
   const opens={2:"الم",3:"الم",7:"المص",10:"الر",11:"الر",12:"الر",13:"المر",14:"الر",15:"الر",19:"كهيعص",20:"طه",26:"طسم",27:"طس",28:"طسم",29:"الم",30:"الم",31:"الم",32:"الم",36:"يس",38:"ص",40:"حم",41:"حم",42:"حم عسق",43:"حم",44:"حم",45:"حم",46:"حم",50:"ق",68:"ن"};
-  const rows=Object.entries(opens).map(([n,opening])=>{const s=Number(n),text=scope(s).map(v=>v.text).join(" "),letters=[...new Set(norm(opening).replace(/\s/g,""))];return[s,d.surahs[s-1].name_ar,opening,letters.map(c=>c+":"+[...text].filter(x=>norm(x)===c).length).join(" · "),letters.length]});
-  const o=out("الحروف المقطعة","إحصاء وصفي لحروف الفاتحة في نص السورة كاملاً، ولا يستنتج دلالة أو شفرة مقصودة.");o.append(table(["السورة","اسمها","الفاتحة","تكرار الحروف","حروف مميزة"],rows));saveButton("إحصاء الحروف المقطعة","تم إحصاء حروف الفواتح في السور المدرجة.");return;
+  const rows=Object.entries(opens).map(([n,opening])=>{const s=Number(n),text=scope(s).map(v=>v.text).join(" "),letters=[...new Set(norm(opening).replace(/\s/g,""))];return[d.surahs[s-1].name_ar,opening,letters.map(c=>c+":"+[...text].filter(x=>norm(x)===c).length).join(" · "),letters.length]});
+  const o=out("الحروف المقطعة","إحصاء وصفي لحروف الفاتحة في نص السورة كاملاً، ولا يستنتج دلالة أو شفرة مقصودة.");o.append(table(["السورة","الفاتحة","تكرار الحروف","حروف مميزة"],rows));saveButton("إحصاء الحروف المقطعة","تم إحصاء حروف الفواتح في السور المدرجة.");return;
  }
  if(k==="discover"){
   const limit=num("ds-limit")||15,morph=await morphParallel(vs);
@@ -810,11 +843,11 @@ async function run(k){
   (scan.limitations||[]).forEach(x=>o.append(el("p","research-note",x)));
   if(scan.multipleTesting)o.append(el("p","research-note","أزواج ممكنة فُحصت ضمنياً: "+(scan.multipleTesting.possiblePairs??scan.multipleTesting.pairs??"عدد كبير")+" زوجاً؛ كلما كبر العدد ازداد احتمال ظهور نمط بالصدفة."));
   o.append(el("h4","research-subtitle","اقترانات قوية مرتبة بقوة الدليل الوصفي"));
-  o.append(table(["اللفظان","آيات مشتركة","المتوقع استقلالاً","G²","شواهد"],(scan.strongCooccurrences||[]).slice(0,limit).map(r=>[(r.termA||r.a||"")+" + "+(r.termB||r.b||""),r.count??r.cooccurrence??r.both??"",fmt(r.expected,1),fmt(r.logLikelihood,1),refsVerses(r.refs,vs,2)])));
+  o.append(table(["اللفظان","آيات مشتركة","المتوقع استقلالاً","مقياس قوة الارتباط","شواهد"],(scan.strongCooccurrences||[]).slice(0,limit).map(r=>[(r.termA||r.a||"")+" + "+(r.termB||r.b||""),r.count??r.cooccurrence??r.both??"",fmt(r.expected,1),fmt(r.logLikelihood,1),refsVerses(r.refs,vs,2)])));
   o.append(el("h4","research-subtitle","صيغ نادرة"));
   o.append(table(["الصيغة","الورود","شواهد"],(scan.rareForms||[]).slice(0,limit).map(r=>[r.term||r.form||r.text||"",r.count??"", refsVerses(r.refs,vs,2)])));
   if(scan.rareRoots?.length){o.append(el("h4","research-subtitle","جذور نادرة (حفص)"));o.append(table(["الجذر","الورود","شواهد"],scan.rareRoots.slice(0,limit).map(r=>[featureLabel(r.value||r.root||r.term||""),r.count??"",refsVerses(r.refs,vs,2)])))}
-  if(scan.surahRelations?.length){o.append(el("h4","research-subtitle","علاقات سور بتشابه البصمات"));o.append(table(["السورتان","عناصر مشتركة مميزة","الدرجة"],scan.surahRelations.slice(0,10).map(r=>[(d.surahs[(r.surahA??r.a)-1]?.name_ar||r.surahA||r.a||"")+" ↔ "+(d.surahs[(r.surahB??r.b)-1]?.name_ar||r.surahB||r.b||""),(r.sharedDistinctive||r.shared||[]).slice(0,8).map(x=>featureLabel(x.value||x)).join("، "),fmt(r.score,3)])))}
+  if(scan.surahRelations?.length){o.append(el("h4","research-subtitle","علاقات سور بتشابه البصمات"));o.append(table(["السورتان","عناصر مشتركة مميزة","الدرجة"],scan.surahRelations.slice(0,10).map(r=>[surahName(r.surahA??r.a)+" ↔ "+surahName(r.surahB??r.b),(r.sharedDistinctive||r.shared||[]).slice(0,8).map(x=>typeof x==="object"?featureType(x.type)+" "+featureLabel(x.value):featureLabel(x)).join("، "),fmt(r.score,3)])))}
   saveButton("لوحة الاكتشاف","مسح استكشافي؛ أقوى اقتران: "+(((scan.strongCooccurrences||[])[0]?.termA||"")+" + "+((scan.strongCooccurrences||[])[0]?.termB||"")));return;
  }
  if(k==="editions"){
@@ -832,7 +865,7 @@ async function run(k){
    const diffs=alignment.pairs.filter(p2=>p2.status!=="matched"||!p2.equalIgnoringDiacritics);
    o.append(el("h4","research-subtitle","مواضع الاختلاف ("+diffs.length+")"));
    diffs.slice(0,100).forEach(pair=>{
-    const c=el("article","research-verse");c.append(el("b","",pair.key+" · "+({matched:"مطابقة المرجع","missing-in-other":"مفقودة في المقابلة","extra-in-other":"زائدة في المقابلة"}[pair.status]||pair.status)));
+    const c=el("article","research-verse");c.append(el("b","","سورة "+surahName(pair.surah)+" · الآية "+pair.number+" · "+({matched:"مطابقة المرجع","missing-in-other":"مفقودة في المقابلة","extra-in-other":"زائدة في المقابلة"}[pair.status]||"حالة غير معروفة")));
     if(pair.base)c.append(el("p","","الأساس: "+pair.base.text));
     if(pair.other)c.append(el("p","","المقابلة: "+pair.other.text));
     if(pair.diff){const line=el("p","");pair.diff.forEach(op=>{const span=el("span",op.type==="equal"?"":op.type==="insert"?"diff-add":op.type==="delete"?"diff-del":"diff-rep",(op.b?.join(" ")||op.a?.join(" ")||"")+" ");line.append(span)});c.append(line)}
@@ -840,7 +873,7 @@ async function run(k){
    });
    if(diffs.length>100)o.append(el("p","research-note","عُرضت أول 100 مواضع اختلاف؛ الملخص شامل."));
    saveButton("محاذاة روايات",names[baseKey].name+" ↔ "+names[otherKey].name+": مختلف بعد التشكيل "+summary.differentBeyondDiacritics);return;
-  }catch(error){msg("تعذرت المحاذاة: "+error.message);return}
+  }catch(error){msg("تعذرت المحاذاة: "+userError(error));return}
  }
  if(k==="saved"){renderSaved();return}
 }

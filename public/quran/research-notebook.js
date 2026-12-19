@@ -40,7 +40,7 @@ function stripDiacriticsText(text) {
 
 function wordToString(word) {
   if (typeof word === "string") return word;
-  if (word && typeof word === "object") return String(word.text ?? word.word ?? word.form ?? "");
+  if (word && typeof word === "object") { const t = word.text ?? word.word ?? word.form; return typeof t === "string" ? t : ""; }
   return String(word ?? "");
 }
 
@@ -62,7 +62,7 @@ export function verseKey(verse) {
   const surah = verse?.surah?.number ?? verse?.surahNumber;
   const number = verse?.number ?? verse?.numberInSurah ?? verse?.ayah;
   if (!Number.isInteger(surah) || surah < 1 || !Number.isInteger(number) || number < 1) {
-    throw new TypeError("الآية تحتاج surah.number و number صحيحين موجبين");
+    throw new TypeError("الآية تحتاج رقم سورة ورقم آية صحيحين موجبين");
   }
   return `${surah}:${number}`;
 }
@@ -81,7 +81,7 @@ function indexEdition(verses, name) {
     try {
       key = verseKey(verse);
     } catch {
-      throw new TypeError(`${name}[${i}] بلا surah.number/number صالحين`);
+      throw new TypeError("آية بلا رقم سورة أو رقم آية صالحين");
     }
     if (byKey.has(key)) duplicates.push(key);
     else byKey.set(key, verse);
@@ -238,7 +238,7 @@ export function alignEditions(baseVerses, otherVerses, options = {}) {
 /** ملخص عددي لنتيجة alignEditions. */
 export function summarizeAlignment(alignment) {
   if (!alignment || !Array.isArray(alignment.pairs)) {
-    throw new TypeError("summarizeAlignment تحتاج نتيجة alignEditions");
+    throw new TypeError("تلخيص المحاذاة يحتاج نتيجة محاذاة صالحة");
   }
   const matched = alignment.pairs.filter((p) => p.status === "matched");
   const identicalText = matched.filter((p) => p.textEqual).length;
@@ -291,7 +291,7 @@ export function wordDiff(aWords, bWords, options = {}) {
       : (x, y) => x === y);
   const maxCells = options.maxCells ?? 4_000_000;
   if ((a.length + 1) * (b.length + 1) > maxCells) {
-    throw new RangeError(`wordDiff: الحجم (${a.length}×${b.length}) يتجاوز حد maxCells=${maxCells}`);
+    throw new RangeError(`فروق الكلمات: الحجم (${a.length}×${b.length}) يتجاوز الحد المسموح ${maxCells}`);
   }
 
   const dp = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
@@ -359,12 +359,13 @@ function normalizeEvidence(evidence) {
     if (typeof item === "string") return item.trim();
     if (item && typeof item === "object") {
       const clean = {};
-      if (item.ref != null) clean.ref = String(item.ref).trim();
-      if (item.text != null) clean.text = String(item.text).trim();
-      if (item.note != null) clean.note = String(item.note).trim();
+      // الحقول النصية فقط؛ كائن في ref/text/note لا يتحول إلى [object Object].
+      if (typeof item.ref === "string") clean.ref = item.ref.trim();
+      if (typeof item.text === "string") clean.text = item.text.trim();
+      if (typeof item.note === "string") clean.note = item.note.trim();
       return clean;
     }
-    return String(item).trim();
+    return "";
   }).filter((item) => (typeof item === "string" ? item : Object.keys(item).length));
 }
 
@@ -376,7 +377,7 @@ export function validateEntry(entry) {
   const errors = [];
   const fail = (field, message) => errors.push({ field, message });
   if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-    return { valid: false, errors: [{ field: "entry", message: "المدخل يجب أن يكون كائنًا" }] };
+    return { valid: false, errors: [{ field: "entry", message: "القيد يجب أن يكون كائنًا" }] };
   }
   for (const key of findSecretKeys(entry)) {
     fail(key, "ممنوع تخزين أسرار (مفاتيح/كلمات مرور/رموز) في دفتر البحث");
@@ -384,31 +385,32 @@ export function validateEntry(entry) {
   if (typeof entry.title !== "string" || !entry.title.trim()) {
     fail("title", "العنوان مطلوب");
   }
+  const FIELD_LABELS = { title: "العنوان", hypothesis: "الفرضية", notes: "الملاحظات", result: "النتيجة", tool: "الأداة", query: "الاستعلام" };
   for (const field of ["title", "hypothesis", "notes", "result", "tool", "query"]) {
     const v = entry[field];
     if (v == null) continue;
-    if (typeof v !== "string") fail(field, `${field} يجب أن يكون نصًا`);
-    else if (v.length > FIELD_LIMITS[field]) fail(field, `${field} يتجاوز ${FIELD_LIMITS[field]} حرفًا`);
+    if (typeof v !== "string") fail(field, `${FIELD_LABELS[field]} يجب أن يكون نصًا`);
+    else if (v.length > FIELD_LIMITS[field]) fail(field, `${FIELD_LABELS[field]} يتجاوز ${FIELD_LIMITS[field]} حرفًا`);
   }
   if (entry.evidence != null) {
     const items = Array.isArray(entry.evidence) ? entry.evidence : [entry.evidence];
-    if (items.length > MAX_EVIDENCE_ITEMS) fail("evidence", `الأدلة تتجاوز ${MAX_EVIDENCE_ITEMS} عنصرًا`);
+    if (items.length > MAX_EVIDENCE_ITEMS) fail("evidence", `الشواهد تتجاوز ${MAX_EVIDENCE_ITEMS} عنصرًا`);
     items.forEach((item, idx) => {
       const ok = typeof item === "string"
         || (item && typeof item === "object" && !Array.isArray(item)
           && ["ref", "text", "note"].some((f) => typeof item[f] === "string"));
-      if (!ok) fail(`evidence[${idx}]`, "عنصر الدليل يجب أن يكون نصًا أو {ref,text,note}");
+      if (!ok) fail(`evidence[${idx}]`, "عنصر الشاهد يجب أن يكون نصًا أو يحمل نص آية وملاحظة");
       else if (JSON.stringify(item).length > MAX_EVIDENCE_ITEM_LENGTH) {
-        fail(`evidence[${idx}]`, `عنصر الدليل يتجاوز ${MAX_EVIDENCE_ITEM_LENGTH} حرفًا`);
+        fail(`evidence[${idx}]`, `عنصر الشاهد يتجاوز ${MAX_EVIDENCE_ITEM_LENGTH} حرفًا`);
       }
     });
   }
   if (entry.id != null && (typeof entry.id !== "string" || !entry.id.trim() || entry.id.length > 128)) {
-    fail("id", "id يجب أن يكون نصًا غير فارغ");
+    fail("id", "معرّف القيد يجب أن يكون نصًا غير فارغ");
   }
   for (const field of ["createdAt", "updatedAt"]) {
     if (entry[field] != null && Number.isNaN(Date.parse(entry[field]))) {
-      fail(field, `${field} يجب أن يكون تاريخًا صالحًا (ISO)`);
+      fail(field, "التاريخ يجب أن يكون صالحًا");
     }
   }
   return { valid: errors.length === 0, errors };
@@ -448,7 +450,7 @@ function sanitizeEntry(entry, { now = new Date(), id } = {}) {
 export function createNotebookEntry(input, options = {}) {
   const { valid, errors } = validateEntry(input ?? {});
   if (!valid) {
-    const err = new TypeError(`مدخل دفتر بحث غير صالح: ${errors.map((e) => `${e.field}: ${e.message}`).join("؛ ")}`);
+    const err = new TypeError(`قيد دفتر بحث غير صالح: ${errors.map((e) => e.message).join("؛ ")}`);
     err.errors = errors;
     throw err;
   }
@@ -456,11 +458,11 @@ export function createNotebookEntry(input, options = {}) {
 }
 
 function checkedEntries(entries, caller) {
-  if (!Array.isArray(entries)) throw new TypeError(`${caller}: entries يجب أن تكون مصفوفة`);
+  if (!Array.isArray(entries)) throw new TypeError("قيود الدفتر يجب أن تكون مصفوفة");
   return entries.map((entry, i) => {
     const { valid, errors } = validateEntry(entry);
     if (!valid) {
-      throw new TypeError(`${caller}: المدخل ${i} غير صالح: ${errors.map((e) => `${e.field}: ${e.message}`).join("؛ ")}`);
+      throw new TypeError(`القيد ${i + 1} غير صالح: ${errors.map((e) => e.message).join("؛ ")}`);
     }
     return sanitizeEntry(entry);
   });
@@ -468,7 +470,7 @@ function checkedEntries(entries, caller) {
 
 /** تصدير الدفتر JSON مُغلَّفًا ببيانات الصيغة. */
 export function exportNotebookJSON(entries, options = {}) {
-  const clean = checkedEntries(entries, "exportNotebookJSON");
+  const clean = checkedEntries(entries, "تصدير الدفتر");
   return JSON.stringify({
     format: NOTEBOOK_FORMAT,
     version: NOTEBOOK_VERSION,
@@ -482,29 +484,29 @@ export function exportNotebookJSON(entries, options = {}) {
  * @returns {Array} مدخلات مُنقّاة ومُتحقق منها، مع الحفاظ على id/createdAt إن وُجدا
  */
 export function importNotebookJSON(text) {
-  if (typeof text !== "string") throw new TypeError("importNotebookJSON: النص مطلوب");
+  if (typeof text !== "string") throw new TypeError("استيراد الدفتر: النص مطلوب");
   if (text.length > MAX_IMPORT_LENGTH) {
-    throw new RangeError(`importNotebookJSON: النص يتجاوز حد ${MAX_IMPORT_LENGTH} حرفًا`);
+    throw new RangeError(`استيراد الدفتر: النص يتجاوز حد ${MAX_IMPORT_LENGTH} حرفًا`);
   }
   let parsed;
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new SyntaxError("importNotebookJSON: JSON غير صالح");
+    throw new SyntaxError("استيراد الدفتر: ملف البيانات غير صالح");
   }
   const list = Array.isArray(parsed) ? parsed : parsed?.entries;
   if (!Array.isArray(list)) {
-    throw new TypeError("importNotebookJSON: لا توجد مصفوفة entries");
+    throw new TypeError("استيراد الدفتر: لا توجد قيود في الملف");
   }
   if (!Array.isArray(parsed) && parsed.format != null && parsed.format !== NOTEBOOK_FORMAT) {
-    throw new TypeError(`importNotebookJSON: صيغة غير مدعومة (${parsed.format})`);
+    throw new TypeError("استيراد الدفتر: صيغة الملف غير مدعومة");
   }
-  return checkedEntries(list, "importNotebookJSON");
+  return checkedEntries(list, "استيراد الدفتر");
 }
 
 /** تصدير الدفتر Markdown عربيًا قابلًا للقراءة والمشاركة. */
 export function exportNotebookMarkdown(entries) {
-  const clean = checkedEntries(entries, "exportNotebookMarkdown");
+  const clean = checkedEntries(entries, "تصدير الدفتر");
   const lines = ["# دفتر البحث — مِشكاة", ""];
   if (!clean.length) {
     lines.push("_لا توجد مدخلات بعد._", "");
@@ -515,19 +517,20 @@ export function exportNotebookMarkdown(entries) {
     const meta = [];
     if (entry.tool) meta.push(`- **الأداة:** ${entry.tool}`);
     if (entry.query) meta.push(`- **الاستعلام:** ${entry.query}`);
-    meta.push(`- **أُنشئ:** ${entry.createdAt}`);
-    if (entry.updatedAt !== entry.createdAt) meta.push(`- **حُدِّث:** ${entry.updatedAt}`);
+    meta.push(`- **أُنشئ:** ${new Date(entry.createdAt).toLocaleDateString("ar-EG-u-nu-latn")}`);
+    if (entry.updatedAt !== entry.createdAt) meta.push(`- **حُدِّث:** ${new Date(entry.updatedAt).toLocaleDateString("ar-EG-u-nu-latn")}`);
     lines.push(...meta, "");
     const section = (heading, body) => { if (body) lines.push(`### ${heading}`, "", body, ""); };
     section("الفرضية", entry.hypothesis);
     if (entry.evidence.length) {
-      lines.push("### الأدلة", "");
+      lines.push("### الشواهد", "");
       for (const item of entry.evidence) {
         if (typeof item === "string") lines.push(`- ${item}`);
         else {
-          const head = item.ref ? `**${item.ref}**` : "";
+          // نص الآية هو الشاهد؛ مرجع باسم السورة يُعرض معه، والرقمي وحده لا يُعرض إن حضر النص.
           const body = [item.text, item.note].filter(Boolean).join(" — ");
-          lines.push(`- ${[head, body].filter(Boolean).join(": ")}`);
+          const namedRef = item.ref && /[\u0600-\u06FF]/.test(item.ref) ? `**${item.ref}**` : "";
+          lines.push(`- ${[namedRef, body].filter(Boolean).join(": ") || item.ref || ""}`);
         }
       }
       lines.push("");
@@ -558,7 +561,7 @@ function bytesToBase64Url(bytes) {
 
 function base64UrlToBytes(text) {
   if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) {
-    throw new SyntaxError("decodeShareState: base64url غير صالح");
+    throw new SyntaxError("رابط المشاركة غير صالح");
   }
   const bytes = [];
   let buffer = 0;
@@ -583,13 +586,13 @@ export function encodeShareState(state, options = {}) {
   const maxLength = options.maxLength ?? MAX_SHARE_LENGTH;
   const secretKeys = findSecretKeys(state);
   if (secretKeys.length) {
-    throw new TypeError(`encodeShareState: ممنوع مشاركة أسرار (${secretKeys.join(", ")})`);
+    throw new TypeError("ممنوع مشاركة أسرار في رابط القيد");
   }
   const json = JSON.stringify(state);
-  if (json === undefined) throw new TypeError("encodeShareState: الحالة يجب أن تكون قابلة لـ JSON");
+  if (json === undefined) throw new TypeError("القيد غير قابل للمشاركة");
   const encoded = bytesToBase64Url(new TextEncoder().encode(json));
   if (encoded.length > maxLength) {
-    throw new RangeError(`encodeShareState: الناتج (${encoded.length}) يتجاوز حد ${maxLength} حرفًا`);
+    throw new RangeError("القيد أكبر من حد رابط المشاركة");
   }
   return encoded;
 }
@@ -597,15 +600,15 @@ export function encodeShareState(state, options = {}) {
 /** فك حالة مشاركة مُرمّزة بـ encodeShareState. */
 export function decodeShareState(text, options = {}) {
   const maxLength = options.maxLength ?? MAX_SHARE_LENGTH;
-  if (typeof text !== "string" || !text) throw new TypeError("decodeShareState: النص مطلوب");
+  if (typeof text !== "string" || !text) throw new TypeError("رابط المشاركة ناقص");
   if (text.length > maxLength) {
-    throw new RangeError(`decodeShareState: النص (${text.length}) يتجاوز حد ${maxLength} حرفًا`);
+    throw new RangeError("رابط المشاركة أطول من الحد المسموح");
   }
   const json = new TextDecoder("utf-8", { fatal: true }).decode(base64UrlToBytes(text));
   try {
     return JSON.parse(json);
   } catch {
-    throw new SyntaxError("decodeShareState: المحتوى ليس JSON صالحًا");
+    throw new SyntaxError("محتوى رابط المشاركة غير صالح");
   }
 }
 
@@ -629,7 +632,7 @@ export function createMemoryAdapter() {
  */
 export function createLocalStorageAdapter(storage = globalThis.localStorage) {
   if (!storage || typeof storage.getItem !== "function" || typeof storage.setItem !== "function") {
-    throw new TypeError("createLocalStorageAdapter: localStorage غير متاح في هذه البيئة");
+    throw new TypeError("التخزين المحلي غير متاح في هذه البيئة");
   }
   return {
     getItem: (key) => storage.getItem(key),
@@ -645,7 +648,7 @@ export function createLocalStorageAdapter(storage = globalThis.localStorage) {
  */
 export function createNotebookStore(adapter, options = {}) {
   if (!adapter || typeof adapter.getItem !== "function" || typeof adapter.setItem !== "function") {
-    throw new TypeError("createNotebookStore: adapter بواجهة {getItem,setItem,removeItem} مطلوب");
+    throw new TypeError("مخزن الدفتر يحتاج واجهة تخزين صالحة");
   }
   const key = options.key ?? "mishkat:research-notebook:v1";
   const list = () => {
@@ -668,7 +671,7 @@ export function createNotebookStore(adapter, options = {}) {
     update(id, patch) {
       const entries = list();
       const idx = entries.findIndex((e) => e.id === id);
-      if (idx === -1) throw new RangeError(`store.update: لا مدخل بالمعرف ${id}`);
+      if (idx === -1) throw new RangeError(`لا قيد بالمعرّف ${id}`);
       const merged = { ...entries[idx], ...patch, id, updatedAt: new Date().toISOString() };
       const { valid, errors } = validateEntry(merged);
       if (!valid) throw new TypeError(`store.update: ${errors.map((e) => `${e.field}: ${e.message}`).join("؛ ")}`);

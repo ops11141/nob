@@ -140,6 +140,23 @@ function arabicToCode(text) {
   return [...stripMarks(text)].map((ch) => ARABIC_TO_CODE[ch] ?? "").join("");
 }
 
+// عكس التحويل لعرض رموز الفهرس على المستخدم بحروف عربية دائمًا؛
+// لا يجوز أن يظهر رمز Buckwalter خام في سبب مطابقة أو تحذير.
+const CODE_TO_ARABIC = {
+  "'": "ء", A: "ا", b: "ب", t: "ت", v: "ث", j: "ج", H: "ح", x: "خ",
+  d: "د", "*": "ذ", r: "ر", z: "ز", s: "س", $: "ش", S: "ص", D: "ض",
+  T: "ط", Z: "ظ", E: "ع", g: "غ", f: "ف", q: "ق", k: "ك", l: "ل",
+  m: "م", n: "ن", h: "ه", w: "و", y: "ي", Y: "ى", p: "ة", "&": "ؤ",
+  "}": "ئ", ">": "أ", "<": "إ", "|": "آ", "{": "ٱ", a: "\u064E",
+  i: "\u0650", u: "\u064F", F: "\u064B", N: "\u064C", K: "\u064D",
+  "~": "\u0651", "`": "\u0670", "^": "\u0653", o: "\u0652", "#": "ء",
+};
+export function codeToArabic(code) {
+  const text = String(code ?? "");
+  if (!/[A-Za-z$*{}<>|&~`#]/.test(text)) return text;
+  return [...text].map((ch) => CODE_TO_ARABIC[ch] ?? "").join("");
+}
+
 // هيكل صامت (consonantal skeleton) لمطابقة lemma: مفاتيح lemmaIndex تحمل
 // الحركات والشدة برموز Buckwalter (مثل {ll~ah و{nsalaxa)، فتُحذف الحركات
 // وتُوحَّد صور الهمزة والألف والتاء المربوطة والياء المقصورة في الطرفين،
@@ -209,6 +226,15 @@ function wordTerm(value) {
 function phraseTerm(value) {
   const words = value.split(/\s+/).map(normalizeArabic).filter(Boolean);
   return { type: "phrase", value, words };
+}
+
+function surahNumberByName(name) {
+  const target = normalizeArabic(String(name).replace(/_/g, " "));
+  const idx = SURAH_NAMES.findIndex((n) => {
+    const nn = normalizeArabic(n);
+    return nn === target || nn.replace(/^ال/, "") === target.replace(/^ال/, "");
+  });
+  return idx >= 0 ? idx + 1 : null;
 }
 
 // تحويل رمز واحد (بلا ~) إلى شرط أو مرشّح، وإضافته إلى البنية.
@@ -305,13 +331,26 @@ function addToken(parsed, rawToken, negated) {
       if (negated) { parsed.warnings.push("نفي مرشّح الآية غير مدعوم؛ تجاهلناه."); return; }
       const v = toLatinDigits(value);
       const m = v.match(/^(?:(\d+):)?(\d+)$/);
+      const named = v.match(/^(.+?):(\d+)$/);
+      const namedSurah = named && !/^\d+$/.test(named[1]) ? surahNumberByName(named[1]) : null;
       if (m) parsed.filters.ayahs.push({ surah: m[1] ? Number(m[1]) : null, ayah: Number(m[2]) });
-      else parsed.warnings.push(`مرجع آية غير مفهوم: «${value}» (مثال: آية:2:255).`);
+      else if (namedSurah) parsed.filters.ayahs.push({ surah: namedSurah, ayah: Number(named[2]) });
+      else parsed.warnings.push(`مرجع آية غير مفهوم: «${value}» (مثال: آية:البقرة:255).`);
       return;
     }
     case "range": {
       if (negated) { parsed.warnings.push("نفي النطاق غير مدعوم؛ تجاهلناه."); return; }
       const v = toLatinDigits(value).replace(/[–—]/g, "-");
+      const namedRange = v.match(/^(.+?):(\d+)-(\d+)$/);
+      const namedSurah = namedRange && !/^\d+$/.test(namedRange[1])
+        ? surahNumberByName(namedRange[1]) : null;
+      if (namedSurah) {
+        parsed.filters.ranges.push({
+          from: { surah: namedSurah, ayah: +namedRange[2] },
+          to: { surah: namedSurah, ayah: +namedRange[3] },
+        });
+        return;
+      }
       let m = v.match(/^(\d+):(\d+)-(\d+):(\d+)$/);
       if (m) {
         parsed.filters.ranges.push({
@@ -334,7 +373,7 @@ function addToken(parsed, rawToken, negated) {
         });
         return;
       }
-      parsed.warnings.push(`نطاق غير مفهوم: «${value}» (مثال: نطاق:2:255-257).`);
+      parsed.warnings.push(`نطاق غير مفهوم: «${value}» (اكتب اسم السورة ورقمي الآيتين، مثال: نطاق:البقرة:250-260).`);
       return;
     }
     case "revelation": {
@@ -469,14 +508,14 @@ function passesFilters(verse, filters, reasons) {
         : normalizeArabic(verse.surah?.name_ar).replace(/^ال/, "") ===
           normalizeArabic(s.name).replace(/^ال/, ""));
     if (!ok) return false;
-    reasons.push(`سورة ${verse.surah?.name_ar ?? surahNumber} (${surahNumber})`);
+    reasons.push(`سورة ${verse.surah?.name_ar ?? SURAH_NAMES[surahNumber - 1] ?? "غير معروفة"}`);
   }
 
   if (filters.ayahs.length) {
     const ok = filters.ayahs.some(
       (a) => a.ayah === ayahNumber && (a.surah == null || a.surah === surahNumber));
     if (!ok) return false;
-    reasons.push(`آية ${surahNumber}:${ayahNumber}`);
+    reasons.push(`سورة ${verse.surah?.name_ar ?? SURAH_NAMES[surahNumber - 1] ?? ""} · الآية ${ayahNumber}`);
   }
 
   for (const range of filters.ranges) {
@@ -485,9 +524,9 @@ function passesFilters(verse, filters, reasons) {
     const fromKey = range.from.surah * 1000 + (range.from.ayah ?? 1);
     const toKey = range.to.surah * 1000 + (range.to.ayah ?? 999);
     if (key < Math.min(fromKey, toKey) || key > Math.max(fromKey, toKey)) return false;
-    reasons.push(
-      `ضمن النطاق ${range.from.surah}${range.from.ayah ? ":" + range.from.ayah : ""}` +
-      `–${range.to.surah}${range.to.ayah ? ":" + range.to.ayah : ""}`);
+    const label = (r) =>
+      `سورة ${SURAH_NAMES[r.surah - 1] ?? ""}${r.ayah ? " · الآية " + r.ayah : ""}`;
+    reasons.push(`ضمن النطاق من ${label(range.from)} إلى ${label(range.to)}`);
   }
 
   if (filters.revelationTypes.length) {
@@ -548,7 +587,7 @@ function resolveRoot(term, morph, exactPositions, warnings) {
     }
     if (inferred.length > 1) {
       warnings.push(
-        `اللفظ «${term.value}» مرتبط بأكثر من جذر في الفهرس (${inferred.join("، ")})؛ ` +
+        `اللفظ «${term.value}» مرتبط بأكثر من جذر في الفهرس (${inferred.map(codeToArabic).join("، ")})؛ ` +
         "لم نخلط النتائج، ابحث عن الجذر المقصود مباشرة.");
       return { code: null, positions: new Set(), inferred: false };
     }
@@ -578,7 +617,7 @@ function resolveLemma(term, morph, warnings) {
     }
   }
   if (!codes.length) {
-    warnings.push(`لم يُعثر على صيغة (lemma) مطابقة لـ«${term.value}» في الفهرس الصرفي.`);
+    warnings.push(`لم يُعثر على صيغة مطابقة لـ«${term.value}» في الفهرس الصرفي.`);
   }
   return { code: codes.join("، ") || null, positions };
 }
@@ -661,7 +700,7 @@ export function searchVerses(verses, morph, query) {
         return {
           term,
           reason: resolved.code
-            ? `جذر «${term.value}» (${resolved.code})${resolved.inferred ? " — مستنتج من لفظ مطابق وحيد" : ""}`
+            ? `جذر «${codeToArabic(resolved.code)}»${resolved.inferred ? " — مستنتج من لفظ مطابق وحيد" : ""}`
             : `جذر «${term.value}» (غير موجود في الفهرس)`,
           match: (p) => {
             const at = [];
@@ -675,7 +714,7 @@ export function searchVerses(verses, morph, query) {
         return {
           term,
           reason: resolved.code
-            ? `صيغة «${term.value}» (${resolved.code})`
+            ? `صيغة «${resolved.code.split("، ").map(codeToArabic).join("، ")}»`
             : `صيغة «${term.value}» (غير موجودة في الفهرس)`,
           match: (p) => {
             const at = [];

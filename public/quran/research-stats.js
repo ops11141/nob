@@ -58,6 +58,7 @@ export function normalizeArabicToken(value, opts = {}) {
   const text = String(value ?? "").normalize("NFC").trim();
   if (opts.normalize === false) return text;
   let out = text
+    .replace(/([ٱا])ل[ً-ٕ]*ّي/g, "$1للي")
     .replace(DIACRITICS, "")
     .replace(/[أإآٱ]/g, "ا")
     .replace(/ى/g, "ي");
@@ -79,6 +80,23 @@ export function tokenizeArabic(text, opts = {}) {
     if (token && /\p{L}/u.test(token)) tokens.push(token);
   }
   return tokens;
+}
+
+// فكّ رموز الفهرس الصرفي (Buckwalter) إلى حروف عربية للعرض؛
+// النصوص الشارحة للمستخدم لا تحمل رموزًا لاتينية خامًا أبدًا.
+const CODE_TO_ARABIC = {
+  "'": "ء", A: "ا", b: "ب", t: "ت", v: "ث", j: "ج", H: "ح", x: "خ",
+  d: "د", "*": "ذ", r: "ر", z: "ز", s: "س", $: "ش", S: "ص", D: "ض",
+  T: "ط", Z: "ظ", E: "ع", g: "غ", f: "ف", q: "ق", k: "ك", l: "ل",
+  m: "م", n: "ن", h: "ه", w: "و", y: "ي", Y: "ى", p: "ة", "&": "ؤ",
+  "}": "ئ", ">": "أ", "<": "إ", "|": "آ", "{": "ٱ", a: "\u064E",
+  i: "\u0650", u: "\u064F", F: "\u064B", N: "\u064C", K: "\u064D",
+  "~": "\u0651", "`": "\u0670", "^": "\u0653", o: "\u0652", "#": "ء",
+};
+export function codeToArabic(code) {
+  const text = String(code ?? "");
+  if (!/[A-Za-z$*{}<>|&~`#]/.test(text)) return text;
+  return [...text].map((ch) => CODE_TO_ARABIC[ch] ?? "").join("");
 }
 
 /* ------------------------------------------------------------------ */
@@ -373,7 +391,7 @@ function applyLimit(items, limit, fallback) {
   const effective = limit === undefined ? fallback : limit;
   if (effective === null || effective === Infinity) return items;
   if (!Number.isInteger(effective) || effective < 0) {
-    throw new RangeError("limit يجب أن يكون عددًا صحيحًا غير سالب أو Infinity");
+    throw new RangeError("الحد يجب أن يكون عددًا صحيحًا غير سالب");
   }
   return items.slice(0, effective);
 }
@@ -483,11 +501,11 @@ export function cooccurrenceStats(verses, termA, termB, opts = {}) {
   const sameTerm = seqA.join(" ") === seqB.join(" ");
   if (sameTerm) {
     warnings.push(
-      "اللفظان متماثلان بعد التطبيع؛ جدول الاستقلال غير صالح فأُعيد logLikelihood بقيمة null.",
+      "اللفظان متماثلان بعد التطبيع؛ جدول الاستقلال غير صالح فلا تُحسب قوة الارتباط.",
     );
   }
   if (a === 0 || b === 0) {
-    warnings.push("أحد اللفظين غير وارد في المدونة؛ PMI غير معرّف.");
+    warnings.push("أحد اللفظين غير وارد في النص؛ معلومة التشارك غير معرّفة.");
   }
   if (total === 0) warnings.push("المدونة فارغة.");
   return {
@@ -553,7 +571,7 @@ export function collocations(verses, term, opts = {}) {
   const minFrequency = opts.minFrequency ?? 1;
   const sortBy = opts.sortBy ?? "logLikelihood";
   if (!["logLikelihood", "pmi", "count", "jaccard"].includes(sortBy)) {
-    throw new RangeError(`sortBy غير مدعوم: ${sortBy}`);
+    throw new RangeError(`طريقة الترتيب غير مدعومة: ${sortBy}`);
   }
 
   const documentFrequency = new Map();
@@ -744,10 +762,10 @@ export function surahFingerprint(versesOfSurah, allVerses, morphOrOptions, maybe
   }
   const featureMode = opts.feature ?? (morph ? "both" : "token");
   if (!["root", "lemma", "both", "token"].includes(featureMode)) {
-    throw new RangeError(`feature غير مدعوم: ${featureMode}`);
+    throw new RangeError(`نوع العنصر غير مدعوم: ${featureMode}`);
   }
   const alpha = opts.alpha ?? 0.5;
-  if (!(alpha > 0)) throw new RangeError("alpha يجب أن يكون موجبًا");
+  if (!(alpha > 0)) throw new RangeError("مقدار التنعيم يجب أن يكون موجبًا");
   const minCount = opts.minCount ?? 1;
   const prepareOpts = { ...opts, morph };
 
@@ -808,7 +826,7 @@ export function surahFingerprint(versesOfSurah, allVerses, morphOrOptions, maybe
       featureTotalsInRest: outStats.totalsByType,
     },
     method:
-      `log-odds مبسّط بتنعيم alpha=${alpha} ودرجة z تقريبية؛ ` +
+      `نسبة أرجحية لوغاريتمية مبسّطة بتنعيم مقداره ${alpha} ودرجة معيارية تقريبية؛ ` +
       "المقارنة ببقية المدونة بعد استبعاد آيات السورة منها عند وجودها فيها.",
     limitations: [
       "التميّز توزيعي وصفي؛ لا يثبت موضوعًا أو مقصدًا للسورة.",
@@ -872,7 +890,7 @@ export function relatedVerses(verses, target, opts = {}) {
     else targetItem = prepareCorpus([target], { ...opts, morph: opts.morph ?? null })[0];
   }
   if (!targetItem) {
-    throw new TypeError("target يجب أن يكون آية أو مرجع آية أو نصًا");
+    throw new TypeError("الهدف يجب أن يكون آية أو مرجع آية أو نصًا");
   }
 
   const weights = { lexical: 0.55, root: 0.3, lemma: 0.15, ...(opts.weights ?? {}) };
@@ -921,12 +939,12 @@ export function relatedVerses(verses, target, opts = {}) {
     }
     if (shared.roots.length) {
       reasons.push(
-        `اشتراك جذري في ${shared.roots.length}: ${shared.roots.slice(0, 8).join("، ")}`,
+        `اشتراك جذري في ${shared.roots.length}: ${shared.roots.slice(0, 8).map(codeToArabic).join("، ")}`,
       );
     }
     if (shared.lemmas.length) {
       reasons.push(
-        `اشتراك في اللِّمّات في ${shared.lemmas.length}: ${shared.lemmas.slice(0, 8).join("، ")}`,
+        `اشتراك في اللِّمّات في ${shared.lemmas.length}: ${shared.lemmas.slice(0, 8).map(codeToArabic).join("، ")}`,
       );
     }
     if (rootJaccard === null && lemmaJaccard === null) {
@@ -962,7 +980,7 @@ export function relatedVerses(verses, target, opts = {}) {
 function textsOf(input) {
   if (typeof input === "string") return [input];
   if (!Array.isArray(input)) {
-    throw new TypeError("texts يجب أن يكون نصًا أو مصفوفة نصوص/آيات");
+    throw new TypeError("النصوص يجب أن تكون نصًا أو مصفوفة نصوص أو آيات");
   }
   return input.map((item) =>
     typeof item === "string" ? item : verseText(item),
@@ -1069,7 +1087,7 @@ export function abjadValue(text, method = "mashriqi") {
   };
   const resolved = aliases[rawMethod];
   if (!resolved) {
-    throw new RangeError(`طريقة جُمّل غير مدعومة: ${options.method}`);
+    throw new RangeError(`طريقة الجُمّل غير مدعومة: ${options.method}`);
   }
   const table = resolved === "mashriqi" ? ABJAD_MASHRIQI : ABJAD_MAGHREBI;
   const taMarbuta = options.taMarbuta ?? "ha";
@@ -1108,7 +1126,7 @@ export function abjadValue(text, method = "mashriqi") {
     note:
       "الهمزات ألف، والألف المقصورة ياء، والتاء المربوطة " +
       (taMarbuta === "ta" ? "تاء=400" : "هاء=5") +
-      "؛ التشكيل والترقيم والمسافات متجاهَلة ومسجلة في ignored.",
+      "؛ التشكيل والترقيم والمسافات لا تدخل الحساب.",
   };
 }
 
@@ -1201,7 +1219,7 @@ function normalizeAlternative(value, fallback = "two-sided") {
   if (["two-sided", "twosided", "two_sided", "both", "ثنائي"].includes(raw)) {
     return "two-sided";
   }
-  throw new RangeError(`alternative غير مدعوم: ${value}`);
+  throw new RangeError(`اتجاه الاختبار غير مدعوم: ${value}`);
 }
 
 function quantile(sorted, q) {
@@ -1249,11 +1267,11 @@ function quantile(sorted, q) {
  */
 export function hypothesisTest(input = {}) {
   if (!input || typeof input !== "object") {
-    throw new TypeError("hypothesisTest يتطلب كائن إدخال");
+    throw new TypeError("اختبار الفرضية يتطلب بيانات إدخال");
   }
   const simulations = input.simulations ?? 10000;
   if (!Number.isInteger(simulations) || simulations < 1 || simulations > 1000000) {
-    throw new RangeError("simulations يجب أن يكون عددًا صحيحًا بين 1 و1000000");
+    throw new RangeError("عدد المحاكاة يجب أن يكون عددًا صحيحًا بين 1 و1000000");
   }
   const seed = input.seed ?? 1;
   const rng = seededRng(seed);
@@ -1269,8 +1287,8 @@ export function hypothesisTest(input = {}) {
   );
   if (!model) {
     throw new TypeError(
-      "حدّد نموذجًا: trials+probability، أو counts، أو values+labels، " +
-      "أو nullValues، أو simulate",
+      "حدّد نموذجًا: محاولات واحتمال، أو عدّات، أو قيم وتسميات، " +
+      "أو قيم صفرية، أو دالة محاكاة",
     );
   }
 
@@ -1285,11 +1303,11 @@ export function hypothesisTest(input = {}) {
   if (model === "binomial") {
     const trials = input.trials;
     if (!Number.isInteger(trials) || trials < 1) {
-      throw new RangeError("trials يجب أن يكون عددًا صحيحًا موجبًا");
+      throw new RangeError("عدد المحاولات يجب أن يكون عددًا صحيحًا موجبًا");
     }
     observed = input.observed ?? input.successes;
     if (!Number.isInteger(observed) || observed < 0 || observed > trials) {
-      throw new RangeError("observed/successes يجب أن يكون عددًا صحيحًا بين 0 وtrials");
+      throw new RangeError("عدد النجاحات المشاهدة يجب أن يكون عددًا صحيحًا بين صفر وعدد المحاولات");
     }
     let probability = input.probability ?? input.p0 ?? input.nullProbability;
     if (probability === undefined && input.expectedSuccesses !== undefined) {
@@ -1297,7 +1315,7 @@ export function hypothesisTest(input = {}) {
     }
     if (!(probability >= 0 && probability <= 1)) {
       throw new RangeError(
-        "probability (احتمال النجاح تحت الفرضية الصفرية) مطلوب وبين 0 و1",
+        "احتمال النجاح تحت الفرضية الصفرية مطلوب وبين صفر وواحد",
       );
     }
     expected = trials * probability;
@@ -1307,7 +1325,7 @@ export function hypothesisTest(input = {}) {
     if (useNormal) {
       notes.push(
         "حجم المحاكاة كبير؛ استُخدم تقريب طبيعي مقصوص لعينات ثنائي الحدين، " +
-        "واعتمد على exactPValue عند الحاجة لدقة أعلى.",
+        "واعتمد على الاحتمال الدقيق عند الحاجة إلى دقة أعلى.",
       );
     }
     simulateOnce = () => {
@@ -1335,25 +1353,25 @@ export function hypothesisTest(input = {}) {
     const counts = input.counts;
     if (!Array.isArray(counts) || counts.length < 2 ||
         counts.some((c) => !(c >= 0) || !Number.isFinite(c))) {
-      throw new RangeError("counts يجب أن تكون مصفوفة عدّات غير سالبة بطول 2 فأكثر");
+      throw new RangeError("العدّات يجب أن تكون مصفوفة أعداد غير سالبة بطول اثنين فأكثر");
     }
     const total = counts.reduce((sum, c) => sum + c, 0);
     if (!(total > 0) || !Number.isInteger(total)) {
-      throw new RangeError("مجموع counts يجب أن يكون عددًا صحيحًا موجبًا");
+      throw new RangeError("مجموع العدّات يجب أن يكون عددًا صحيحًا موجبًا");
     }
     if (total * simulations > 50000000) {
-      throw new RangeError("حجم المحاكاة كبير جدًا؛ قلّل simulations أو اجمع الفئات");
+      throw new RangeError("حجم المحاكاة كبير جدًا؛ قلّل عدد المحاكاة أو اجمع الفئات");
     }
     let probabilities = input.expectedProbabilities ?? input.probabilities ??
       counts.map(() => 1 / counts.length);
     if (!Array.isArray(probabilities) || probabilities.length !== counts.length ||
         probabilities.some((p) => !(p >= 0))) {
-      throw new RangeError("expectedProbabilities يجب أن تطابق طول counts وتكون غير سالبة");
+      throw new RangeError("الاحتمالات المتوقعة يجب أن تطابق طول العدّات وتكون غير سالبة");
     }
     const probabilitySum = probabilities.reduce((sum, p) => sum + p, 0);
     if (Math.abs(probabilitySum - 1) > 1e-6) {
       if (!input.normalizeProbabilities) {
-        throw new RangeError("مجموع expectedProbabilities يجب أن يكون 1");
+        throw new RangeError("مجموع الاحتمالات المتوقعة يجب أن يكون واحدًا");
       }
       probabilities = probabilities.map((p) => p / probabilitySum);
       notes.push("طُبّعت الاحتمالات المتوقعة لتجمع إلى 1.");
@@ -1367,7 +1385,7 @@ export function hypothesisTest(input = {}) {
     observed = chiSquare(counts);
     expected = counts.length - 1;
     if (alternative !== "greater") {
-      notes.push("إحصائية مربع كاي أحادية الجانب بطبيعتها؛ عومل الاختبار كـgreater.");
+      notes.push("إحصائية مربع كاي أحادية الجانب بطبيعتها؛ عومل الاختبار باتجاه الأكبر.");
       alternative = "greater";
     }
     const cumulative = [];
@@ -1405,7 +1423,7 @@ export function hypothesisTest(input = {}) {
     if (!Array.isArray(values) || !Array.isArray(labels) ||
         values.length !== labels.length || values.length < 2 ||
         values.some((v) => !Number.isFinite(v))) {
-      throw new RangeError("values وlabels يجب أن تتطابقا طولًا وتكون القيم منتهية");
+      throw new RangeError("القيم والتسميات يجب أن تتطابقا طولًا وتكون القيم منتهية");
     }
     const distinctLabels = [...new Set(labels)];
     if (distinctLabels.length !== 2) {
@@ -1424,7 +1442,7 @@ export function hypothesisTest(input = {}) {
       meanOf(values, labs, labelA) - meanOf(values, labs, labelB);
     observed = input.observed ?? difference(labels);
     if (!Number.isFinite(observed)) {
-      throw new RangeError("observed يجب أن يكون عددًا منتهيًا");
+      throw new RangeError("المشاهد يجب أن يكون عددًا منتهيًا");
     }
     expected = 0;
     center = center ?? 0;
@@ -1443,24 +1461,24 @@ export function hypothesisTest(input = {}) {
   } else if (model === "null-distribution") {
     observed = input.observed;
     if (!Number.isFinite(observed)) {
-      throw new RangeError("observed يجب أن يكون عددًا منتهيًا");
+      throw new RangeError("المشاهد يجب أن يكون عددًا منتهيًا");
     }
   } else if (model === "simulation" || model === "custom") {
     observed = input.observed;
     if (!Number.isFinite(observed) || typeof input.simulate !== "function") {
-      throw new TypeError("النموذج المخصص يتطلب observed ودالة simulate");
+      throw new TypeError("النموذج المخصص يتطلب قيمة مشاهدة ودالة محاكاة");
     }
     expected = input.expected ?? null;
     center = center ?? expected;
     simulateOnce = (i) => {
       const value = input.simulate(rng, i);
       if (!Number.isFinite(value)) {
-        throw new TypeError("simulate يجب أن تعيد عددًا منتهيًا");
+        throw new TypeError("دالة المحاكاة يجب أن تعيد عددًا منتهيًا");
       }
       return value;
     };
   } else {
-    throw new RangeError(`model غير مدعوم: ${model}`);
+    throw new RangeError(`النموذج غير مدعوم: ${model}`);
   }
 
   let samples;
@@ -1468,7 +1486,7 @@ export function hypothesisTest(input = {}) {
   if (model === "null-distribution") {
     samples = [...(input.nullValues ?? input.nullDistribution)];
     if (samples.length === 0 || samples.some((v) => !Number.isFinite(v))) {
-      throw new RangeError("nullValues يجب أن تكون أعدادًا منتهية غير فارغة");
+      throw new RangeError("القيم الصفرية يجب أن تكون أعدادًا منتهية غير فارغة");
     }
     effectiveSimulations = samples.length;
     notes.push("استُخدم توزيع صفري ممرَّر جاهزًا؛ لم تُجرَ محاكاة جديدة.");
@@ -1491,11 +1509,11 @@ export function hypothesisTest(input = {}) {
   const sorted = [...samples].sort((x, y) => x - y);
 
   const limitations = [
-    "قيمة p احتمالُ نتيجةٍ بهذا التطرف أو أشد تحت النموذج الصفري المعلن؛ ليست احتمال صحة الفرضية ولا مقياسًا لأهمية النمط.",
+    "احتمال التطرف هو احتمال نتيجة بهذا التطرف أو أشد تحت النموذج الصفري المعلن؛ ليس احتمال صحة الفرضية ولا مقياسًا لأهمية النمط.",
     input.preSpecified === true
       ? "أقرّ المستدعي بأن الفرضية حُدّدت قبل رؤية البيانات؛ تبقى صحة النموذج الصفري وافتراضاته مسؤولية التصميم البحثي."
       : "لم يُقرّ بأن الفرضية سابقة للبيانات: إن صيغت بعد ملاحظة النمط فالنتيجة استكشافية، والتوافق اللاحق لا يثبت دلالة.",
-    "عند تعدد الاختبارات أو البحث بين بدائل كثيرة يجب تصحيح قيم p (انظر adjustPValues) وإلا تضخّمت الإيجابيات الكاذبة.",
+    "عند تعدد الاختبارات أو البحث بين بدائل كثيرة يجب تصحيح احتمالات التطرف لتعدد الاختبارات وإلا تضخّمت الإيجابيات الكاذبة.",
     ...notes,
   ];
 
@@ -1527,7 +1545,7 @@ export function hypothesisTest(input = {}) {
       1, pValue * input.testsConducted,
     );
     result.limitations.push(
-      "طُبّق تصحيح Bonferroni على عدد الاختبارات المعلن؛ تصحيح BH يتطلب قيم p كلها عبر adjustPValues.",
+      "طُبّق تصحيح بونفيروني على عدد الاختبارات المعلن؛ والتصحيح الأشمل يتطلب احتمالات التطرف كلها معًا.",
     );
   }
   return result;
@@ -1548,7 +1566,7 @@ export function hypothesisTest(input = {}) {
 export function adjustPValues(pValues, method = "bh") {
   if (!Array.isArray(pValues) ||
       pValues.some((p) => !(p >= 0 && p <= 1))) {
-    throw new RangeError("pValues يجب أن تكون مصفوفة قيم بين 0 و1");
+    throw new RangeError("احتمالات التطرف يجب أن تكون مصفوفة قيم بين صفر وواحد");
   }
   const aliases = {
     bonferroni: "bonferroni",
@@ -1881,7 +1899,7 @@ export function discoveryScan(verses, morphOrOptions, maybeOptions) {
           sharedDistinctive: shared.slice(0, 10),
           sharedCount: shared.length,
           method:
-            "تشابه جيب التمام بين أعلى العناصر المميزة (log-odds z موجبة) في كل سورة",
+            "تشابه جيب التمام بين أعلى العناصر المميزة إحصائيًا في كل سورة",
         });
       }
     }
@@ -1925,7 +1943,7 @@ export function discoveryScan(verses, morphOrOptions, maybeOptions) {
         "الأقوى؛ أي اختبار لاحق يجب أن يصحّح لهذا الحجم لا لعدد النتائج المعروضة فقط.",
     },
     limitations: [
-      "مسح استكشافي مولِّد للفرضيات: لا قيم p هنا، ولا دلالة تُستنتج من توافق لاحق بعد فحص البيانات نفسها.",
+      "مسح استكشافي مولِّد للفرضيات: لا احتمالات دلالة هنا، ولا دلالة تُستنتج من توافق لاحق بعد فحص البيانات نفسها.",
       "الاقتران على مستوى الآية بعد التطبيع، واستُبعدت كلمات الربط الشائعة افتراضيًا؛ ليس تحليلًا تركيبيًا أو دلاليًا.",
       "الندرة وصفٌ للتكرار فقط؛ اللفظ النادر ليس بالضرورة مميزًا أو مقصودًا، وترتيب النادر أبجدي عند تساوي العدّ.",
       "علاقات السور مبنية على أعلى عناصر البصمة فقط؛ تشابه البصمة قرينة لعرض الشواهد لا إثبات صلة موضوعية.",
