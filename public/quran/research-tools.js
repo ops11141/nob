@@ -37,6 +37,7 @@ function downloadText(name,text,type="text/plain;charset=utf-8"){const blob=new 
 function notebookEntries(){try{return JSON.parse(localStorage.getItem("mishkat-notebook")||"[]")}catch{return[]}}
 function saveNotebookEntries(entries){localStorage.setItem("mishkat-notebook",JSON.stringify(entries.slice(-200)))}
 
+function refsVerses(refs,list,limit=3){const byRef=new Map((list||verses()).map(v=>[v.surah.number+":"+v.number,v]));return (refs||[]).slice(0,limit).map(ref=>{const v=byRef.get(ref);return v?"﴿"+v.text+"﴾ ("+v.surah.name_ar+" "+v.number+")":ref}).join("\n")}
 function verseRecords(list){return list.map(v=>({ref:v.surah.number+":"+v.number,surah:v.surah,number:v.number,start:v.start,words:v.words,text:v.text}))}
 let morphParallelCache=null;
 async function morphParallel(list){
@@ -288,7 +289,7 @@ async function runSmartExplorer(){
  try{
   const scan=discoveryScan(verseRecords(vs),{morph:await morphParallel(vs),limit:8,cooccurrenceLimit:8,rareLimit:8,surahRelationLimit:5});
   const card=smartFinding("مسح اكتشاف مرتب بقوة الدليل","اكتشاف استكشافي","اقترانات قوية وصيغ نادرة وعلاقات سور، مع شواهد وحدود. هذا مولّد فرضيات لا مختبِرها؛ التأكيد بفرضية مسبقة ونموذج صفري وتصحيح تعدد الاختبارات.");
-  if(scan.strongCooccurrences?.length)card.append(table(["اللفظان","آيات مشتركة","المتوقع","G²","شواهد"],scan.strongCooccurrences.map(r=>[r.termA+" + "+r.termB,r.count,fmt(r.expected,1),fmt(r.logLikelihood,1),(r.refs||[]).slice(0,3).join("، ")])));
+  if(scan.strongCooccurrences?.length)card.append(table(["اللفظان","آيات مشتركة","المتوقع","G²","شواهد"],scan.strongCooccurrences.map(r=>[r.termA+" + "+r.termB,r.count,fmt(r.expected,1),fmt(r.logLikelihood,1),refsVerses(r.refs,vs,2)])));
   if(scan.surahRelations?.length)card.append(table(["علاقة سورتين","عناصر مميزة مشتركة","الدرجة"],scan.surahRelations.map(r=>[r.surahA+" ↔ "+r.surahB,(r.sharedDistinctive||[]).slice(0,6).map(x=>featureLabel(x.value)).join("، "),fmt(r.score,3)])));
   card.append(el("p","research-note","فرضية مضادة للفحص: قد يعلو الاقتران لمجرد كثرة الأزواج الممكنة ("+(scan.multipleTesting?.possiblePairs??"—")+" زوجاً)؛ قارن بتبديل عشوائي قبل أي استنتاج."));
   output.append(card);
@@ -735,9 +736,9 @@ async function run(k){
   if(k==="phrase"){
   const raw=val("ph-q"),q=norm(raw),s=num("ph-surah"),n=num("ph-n")||3;
   if(!q){
-   const rows=ngrams(verseRecords(scope(s)),n,{limit:60,minCount:2});
+   const scoped=scope(s),rows=ngrams(verseRecords(scoped),n,{limit:60,minCount:2});
    const o=out("اكتشاف العبارات المتكررة","عبارات من "+n+" كلمات داخل حدود الآية فقط، مرتبة بالتكرار. التكرار وحده لا يثبت وحدة معنى.");
-   o.append(table(["العبارة","الورود","الآيات","أمثلة مراجع"],rows.map(r=>[r.text,r.count,r.verseCount,r.refs.slice(0,6).join("، ")])));
+   o.append(table(["العبارة","الورود","الآيات","أمثلة من الآيات"],rows.map(r=>[r.text,r.count,r.verseCount,refsVerses(r.refs,scoped,3)])));
    saveButton("عبارات "+n+" كلمات","أعلى عبارة: "+(rows[0]?.text||"—"));return;
   }
   const terms=q.split(/\s+/).filter(Boolean),hits=[];scope(s).forEach(v=>{const w=v.words.map(norm),pos=[];for(let i=0;i<=w.length-terms.length;i++)if(terms.every((t,j)=>t===w[i+j]))pos.push(i);if(pos.length)hits.push({v,pos})});
@@ -809,10 +810,10 @@ async function run(k){
   (scan.limitations||[]).forEach(x=>o.append(el("p","research-note",x)));
   if(scan.multipleTesting)o.append(el("p","research-note","أزواج ممكنة فُحصت ضمنياً: "+(scan.multipleTesting.possiblePairs??scan.multipleTesting.pairs??"عدد كبير")+" زوجاً؛ كلما كبر العدد ازداد احتمال ظهور نمط بالصدفة."));
   o.append(el("h4","research-subtitle","اقترانات قوية مرتبة بقوة الدليل الوصفي"));
-  o.append(table(["اللفظان","آيات مشتركة","المتوقع استقلالاً","G²","شواهد"],(scan.strongCooccurrences||[]).slice(0,limit).map(r=>[(r.termA||r.a||"")+" + "+(r.termB||r.b||""),r.count??r.cooccurrence??r.both??"",fmt(r.expected,1),fmt(r.logLikelihood,1),(r.refs||[]).slice(0,4).join("، ")])));
+  o.append(table(["اللفظان","آيات مشتركة","المتوقع استقلالاً","G²","شواهد"],(scan.strongCooccurrences||[]).slice(0,limit).map(r=>[(r.termA||r.a||"")+" + "+(r.termB||r.b||""),r.count??r.cooccurrence??r.both??"",fmt(r.expected,1),fmt(r.logLikelihood,1),refsVerses(r.refs,vs,2)])));
   o.append(el("h4","research-subtitle","صيغ نادرة"));
-  o.append(table(["الصيغة","الورود","شواهد"],(scan.rareForms||[]).slice(0,limit).map(r=>[r.term||r.form||r.text||"",r.count??"", (r.refs||[]).slice(0,4).join("، ")])));
-  if(scan.rareRoots?.length){o.append(el("h4","research-subtitle","جذور نادرة (حفص)"));o.append(table(["الجذر","الورود","شواهد"],scan.rareRoots.slice(0,limit).map(r=>[featureLabel(r.value||r.root||r.term||""),r.count??"",(r.refs||[]).slice(0,4).join("، ")])))}
+  o.append(table(["الصيغة","الورود","شواهد"],(scan.rareForms||[]).slice(0,limit).map(r=>[r.term||r.form||r.text||"",r.count??"", refsVerses(r.refs,vs,2)])));
+  if(scan.rareRoots?.length){o.append(el("h4","research-subtitle","جذور نادرة (حفص)"));o.append(table(["الجذر","الورود","شواهد"],scan.rareRoots.slice(0,limit).map(r=>[featureLabel(r.value||r.root||r.term||""),r.count??"",refsVerses(r.refs,vs,2)])))}
   if(scan.surahRelations?.length){o.append(el("h4","research-subtitle","علاقات سور بتشابه البصمات"));o.append(table(["السورتان","عناصر مشتركة مميزة","الدرجة"],scan.surahRelations.slice(0,10).map(r=>[(r.surahA??r.a??"")+" ↔ "+(r.surahB??r.b??""),(r.sharedDistinctive||r.shared||[]).slice(0,8).map(x=>featureLabel(x.value||x)).join("، "),fmt(r.score,3)])))}
   saveButton("لوحة الاكتشاف","مسح استكشافي؛ أقوى اقتران: "+(((scan.strongCooccurrences||[])[0]?.termA||"")+" + "+((scan.strongCooccurrences||[])[0]?.termB||"")));return;
  }

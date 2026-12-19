@@ -114,7 +114,7 @@ footer{color:#8f897b;border-top-color:#39382f}
 .research-table{border-collapse:collapse;width:100%;font-size:12px;margin:12px 0 20px;min-width:300px}
 .research-table th,.research-table td{border:1px solid #444335;padding:9px 11px;text-align:right}
 .research-table th{background:#2b2e25;color:#d6c18f}
-.research-table td{color:#e0d8c7}
+.research-table td{color:#e0d8c7;white-space:pre-line;vertical-align:top;line-height:1.9}
 .research-verse,.saved-card{padding:13px;margin:9px 0;background:#252820;border:1px solid #454334;border-radius:10px}
 .research-verse p,.saved-card p{font:20px/1.9 Amiri,serif;color:#e8dfcc;margin:7px 0}
 .research-verse small,.saved-card small{display:block;color:#b99a5e;font-size:11px;margin-top:5px}
