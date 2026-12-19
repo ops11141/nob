@@ -400,7 +400,7 @@ async function runWordMeaning(){
     const inferred=[];
     if(exactIndexes.size)Object.entries(morph.rootIndex||{}).forEach(([root,indexes])=>{if(indexes.some(index=>exactIndexes.has(index)))inferred.push(root)});
     if(inferred.length===1)rootCodes=inferred;
-    else if(inferred.length>1){msg("هذا اللفظ مرتبط بأكثر من جذر في الفهرس: "+inferred.join("، ")+". لم نخلط النتائج؛ ابحث عن الجذر المقصود مباشرة.");return}
+    else if(inferred.length>1){msg("هذا اللفظ مرتبط بأكثر من جذر في الفهرس: "+inferred.map(bwToArabic).join("، ")+". لم نخلط النتائج؛ ابحث عن الجذر المقصود مباشرة.");return}
    }
    if(!rootCodes.length){msg("لم يُعثر على جذر مطابق في الفهرس الصرفي. لم نستخدم التشابه أو احتواء الحروف لتخمين الجذر. جرّب كتابة الجذر الثلاثي أو اللفظ القرآني مضبوطاً دون تشكيل.");return}
    rootWordIndexes=new Set(morph.rootIndex[rootCodes[0]]||[]);
@@ -783,7 +783,7 @@ async function run(k){
   const o=out("حساب الجُمّل","المجموع: "+result.total+" · الطريقة: "+(method==="maghrebi"?"المغربي":"المشرقي")+" · "+(q?"النص المدخل":d.surahs[s-1].name_ar)+". اختلاف الطريقة والرسم يغيّر الناتج.");
   const detail=result.letters||result.breakdown||result.details||[];
   const agg=new Map();detail.forEach(r=>{const x=agg.get(r.normalized||r.letter)||{letter:r.normalized||r.letter,value:r.value,count:0};x.count++;agg.set(x.letter,x)});o.append(table(["الحرف","القيمة","التكرار","المجموع"],[...agg.values()].map(r=>[r.letter,r.value,r.count,r.value*r.count])));
-  if(result.ignored?.length)o.append(el("p","research-note","حروف/رموز لم تدخل الحساب: "+[...new Set(result.ignored)].join(" ")));
+  if(result.ignored?.length){const chars=[...new Set(result.ignored.map(x=>typeof x==="string"?x:x.char).filter(c=>c&&!/\s/.test(c)))];o.append(el("p","research-note","لم يدخل الحساب "+result.ignored.length+" رمزاً (تشكيل ومسافات وعلامات وقف غالباً)"+(chars.length?"، منها: "+chars.slice(0,30).join(" "):"")+"."))}
   saveButton("حساب الجمل","المجموع ("+method+"): "+result.total);return;
  }
  if(k==="numeric"){
