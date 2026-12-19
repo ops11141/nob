@@ -28,7 +28,7 @@ function fillSurahs(){
 }
 function markup(k){
  const run='<button type="button" class="button gold" id="research-run">تنفيذ التحليل</button>';
- if(k==="meaning")return '<div class="meaning-intro"><b>دراسة دلالة الكلمة من استعمالها في القرآن</b><p>نجمع مواضع الجذر، ونحلل كل آية في سياقها، ثم نقارن الاستعمالات لاستخراج المحور المشترك والفروق. الآيات هي الأصل، والمعاجم مرجع جانبي مستقل.</p></div>'+field("الكلمة أو الجذر المراد دراسته","wm-q","مثال: سلخ أو نسلخ")+'<label class="research-field">طريقة المطابقة<select id="wm-mode"><option value="root" selected>الجذر وجميع مشتقاته — الموصى به</option><option value="exact">اللفظ المطابق بعد إزالة التشكيل</option><option value="contains">كل لفظ يحتوي على الكلمة</option></select></label><p class="research-note">ابدأ بالجذر أو بأي صيغة قرآنية منه. البحث الجذري يعتمد الفهرس الصرفي، ولا يضم كلمات لمجرد تشابه الحروف.</p><button type="button" class="button gold" id="research-run">ابدأ الدراسة القرآنية</button>';
+ if(k==="meaning")return '<div class="meaning-intro"><b>تفسير الكلمة من سياقاتها في القرآن</b><p>المنهج واحد لكل كلمة: نجمع جميع مواضع الجذر، ونحدد في كل آية صاحب الحال أو الفاعل ومتعلَّق الكلمة والحدث وأثره، ثم نقارن المواضع لاستخراج القاسم المشترك والفروق والاستثناءات. بعد ذلك فقط يأتي مستطيل مستقل أسفل الدراسة لما تذكره المعاجم.</p><ol class="meaning-method"><li>جمع الشواهد</li><li>تحليل كل سياق</li><li>تحديد المتعلَّق</li><li>المقارنة والاستنتاج</li><li>المعاجم في خانة منفصلة</li></ol></div>'+field("الكلمة أو الجذر المراد دراسته","wm-q","مثال: أسف أو سلخ أو نسلخ")+'<label class="research-field">طريقة المطابقة<select id="wm-mode"><option value="root" selected>الجذر وجميع مشتقاته — الموصى به</option><option value="exact">اللفظ المطابق بعد إزالة التشكيل</option><option value="contains">كل لفظ يحتوي على الكلمة</option></select></label>'+field("رابط وكيل الاستنتاج السياقي بالذكاء الاصطناعي (اختياري)","wm-ai-url","https://…workers.dev")+'<p class="research-note">ابدأ بالجذر أو بأي صيغة قرآنية منه. البحث الجذري يعتمد الفهرس الصرفي، ولا يضم كلمات لمجرد تشابه الحروف. رابط الوكيل يُحفظ في متصفحك فقط، ولا تُرسل الشواهد إليه إلا عند ضغط زر الاستنتاج.</p><button type="button" class="button gold" id="research-run">ابدأ الدراسة القرآنية</button>';
  if(k==="root")return field("كلمة أو صيغة قرآنية","rt-q","مثال: السامري")+run;
  if(k==="lemma")return field("الكلمة","lm-q","مثال: قلم")+run;
  if(k==="trace")return field("كلمة أو جزء من كلمة","tr-q","مثال: قلم")+sel("نطاق البحث","tr-surah")+run;
@@ -54,7 +54,7 @@ function openTool(k){
  R("research-workspace").hidden=false;R("research-title").textContent=item[1];R("research-description").textContent=k==="smart"?"استكشاف آلي شامل للأنماط اللفظية والإحصائية في نص المصحف المحمّل.": "أداة تحليل مستقلة على نص الرواية المحمّلة.";
  document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===k));
  closeDrawer();R("research-body").innerHTML='<div class="research-form">'+markup(k)+'</div><div id="research-output" class="research-output"><p class="research-note">حمّل الرواية أولاً ثم نفّذ التحليل.</p></div>';
- fillSurahs();if(mushaf())msg("جاهز للتحليل على النص المحمّل.");
+ fillSurahs();if(R("wm-ai-url"))R("wm-ai-url").value=localStorage.getItem("mishkat-word-ai-url")||"";if(mushaf())msg("جاهز للتحليل على النص المحمّل.");
  if(k==="editions")renderEditions();if(k==="saved")renderSaved();
  if(k==="story")fillStoryPeople();
  R("research-run")?.addEventListener("click",()=>run(k));
@@ -306,7 +306,8 @@ function renderStoryExplorer(){
 }
 
 async function runWordMeaning(){
- const q=val("wm-q"),mode=val("wm-mode")||"exact";
+ const q=val("wm-q"),mode=val("wm-mode")||"exact",aiUrl=val("wm-ai-url").replace(/\/$/,"");
+ if(aiUrl)localStorage.setItem("mishkat-word-ai-url",aiUrl);
  if(!q){msg("اكتب كلمة أولاً.");return}
  const d=mushaf();if(!d){msg("حمّل الرواية أولاً.");return}
  const needle=norm(q),all=verses(),hits=[],neighbor=new Map(),forms=new Map(),surahCounts=new Map();
@@ -374,19 +375,19 @@ async function runWordMeaning(){
  context.append(el("p","research-note","توزيع الآيات بحسب السور: "+[...surahCounts].map(([name,count])=>name+" ("+count+")").join("، ")));
  o.append(context);
  const analysis=el("section","meaning-section");
- analysis.append(el("h4","research-subtitle","التحليل السياقي والاستنتاج التدبري"));
- analysis.append(el("p","research-note","نعرض أولاً ما يقوله السياق القرآني، ثم نفصل عنه الاستنتاج المحتمل. هذه قراءة تدبرية قابلة للمراجعة وليست نصاً قرآنياً ولا حكماً قطعياً."));
+ analysis.append(el("h4","research-subtitle","أولاً: الاستنتاج من سياقات القرآن"));
+ analysis.append(el("p","research-note","هذا القسم لا يستخدم المعاجم. نحدد في كل موضع صاحب الحال أو الفاعل، ومتعلَّق الكلمة، والحدث، وأثره، ثم نقارن جميع المواضع لاستخراج القاسم المشترك والفروق والاستثناءات. النتيجة استنتاج تدبري قابل للمراجعة، وليست نصاً قرآنياً ولا حكماً قطعياً."));
  const curatedStudies={
   "Asf":{
    title:"دراسة مادة (أ س ف) من مواضعها القرآنية",
    observations:[
-    [18,6,"الكهف 6 — ألم شديد من إعراض المخاطَبين","الآية تصف شدة ما يجده الرسول من الحزن والأسى حتى كاد يُهلك نفسه بسبب عدم إيمانهم. موضع الألم هنا نفسي عميق مرتبط بالإعراض عن الحق، وليس مجرد انزعاج عابر."],
-    [7,150,"الأعراف 150 — غضب وأسف موسى","عاد موسى فوجد قومه قد انحرفوا إلى عبادة العجل بعد الآيات، فوصفته الآية بأنه «غضبان أسفاً». اجتماع الغضب والأسف يدل في هذا السياق على انفعال بالغ تجاه ما وقع من قومه."],
-    [20,86,"طه 86 — ألم من نقض العهد والانحراف","وجد موسى قومه على عبادة العجل بعد مفارقته لهم، فواجههم بما وقع ونقضهم موعده. تكرار «غضبان أسفاً» يؤكد شدة تأثره وغضبه مما حدث."],
-    [12,84,"يوسف 84 — حزن يعقوب العميق","قال يعقوب «يا أسفى على يوسف»، ثم تصف الآية حاله بقولها «وابيضت عيناه من الحزن». هذا شاهد واضح على ورود الأسف في سياق ألم الفقد والحزن الشديد، فلا يصح حصره في ضياع الدين وحده."],
-    [43,55,"الزخرف 55 — التسبب في الغضب","جاء الفعل «آسفونا» في سياق تمادي فرعون وقومه، ثم أعقبه الانتقام منهم. هذا استعمال متعدٍّ يختلف تركيبه عن أسف يعقوب، فلا نساوي بينهما آلياً."]
+    [12,84,"يوسف 84 — الحسرة على فقد نبي","صاحب الأسف يعقوب، ومتعلَّقه يوسف. لم يكن يوسف عند يعقوب ابناً مفقوداً فحسب؛ فقد عرف من رؤياه عظيم شأنه ونبوته، والنبي يأتي بالدين والهداية. لذلك جاء النداء «يا أسفى على يوسف» حسرةً على غياب نبي، وظهر أثرها في ابيضاض عينيه من الحزن وكظمه له."],
+    [7,150,"الأعراف 150 — الحسرة والغضب لانحراف القوم","صاحب الأسف موسى، ومتعلَّقه انحراف قومه إلى عبادة العجل بعد غيابه. اقترن الأسف بالغضب، وظهر أثره في مواجهته قومه وإلقاء الألواح؛ فهو ألم وحسرة على ضياع التوحيد والدين، لا مجرد حزن عام."],
+    [20,86,"طه 86 — الحسرة على نقض العهد وعبادة العجل","تكرر وصف موسى بأنه «غضبان أسفاً» حين رجع إلى قومه فوجدهم قد أخلفوا موعده وانحرفوا. متعلَّق الأسف هنا أيضاً ضياع الدين والانحراف عن الهداية، وظهر أثره في عتابه قومه وتذكيرهم بوعد الله وغضبه."],
+    [18,6,"الكهف 6 — الحسرة على الإعراض عن الإيمان","متعلَّق الأسف عدم إيمان المخاطَبين بالحديث والوحي. بلغت حسرة الرسول ﷺ عليهم حداً حذّره الله معه من إهلاك نفسه؛ فالأسف هنا ألم شديد على ضياع الهداية وإعراض الناس عن الدين."],
+    [43,55,"الزخرف 55 — معاندة الحق واستيجاب الغضب","الفعل «آسفونا» مسند إلى فرعون وقومه، ومتعلَّقه معاندتهم الحق ورسول الله. جاء بعده الانتقام والإغراق؛ فهم فعلوا ما استوجب الغضب عليهم بسبب إصرارهم على الكفر والانحراف عن الدين."]
    ],
-   conclusion:"المشترك الذي يظهر من هذه المواضع هو تأثر شديد تجاه أمر عظيم: قد يظهر في صورة حزن وألم نفسي عميق عند الفقد، وقد يقترن بالغضب عند مشاهدة الانحراف ونقض العهد. وفي الكهف يظهر الأسى من إعراض المخاطَبين عن الإيمان، أما «آسفونا» في الزخرف فيأتي في تركيب يدل على أنهم أغضبوا. لذلك لا ينحصر الاستعمال القرآني في صورة واحدة، ولا يصح اختزاله في الحزن أو الغضب وحده."
+   conclusion:"القاسم المشترك بين المواضع الخمسة أن الأسف ليس اعتذاراً، بل حزن وحسرة شديدة يرتبط متعلَّقها بضياع الدين أو الهداية أو الانحراف عنهما: يعقوب يتحسر على فقد يوسف النبي، وموسى يتحسر ويغضب لعبادة قومه العجل، والرسول ﷺ يتحسر على إعراض قومه عن الإيمان، وقوم فرعون يعاندون الحق حتى يستوجبوا الغضب والانتقام. ففقد الابن حزن، أما الأسف في هذه السياقات فهو ألم وحسرة على أمر ديني عظيم ضاع أو انحرف عنه الناس."
   },
   "slx":{
    title:"دراسة مادة (س ل خ) من مواضعها القرآنية",
@@ -414,24 +415,58 @@ async function runWordMeaning(){
   analysis.append(el("h4","research-subtitle","المحور المشترك والفروق بين المواضع"));
   analysis.append(el("p","meaning-analysis-conclusion",study.conclusion));
  }else{
-  analysis.append(el("p","research-note","تحليل استقرائي أولي: نعرض كل موضع مع سياقه القريب، ونفصل بين وصف ما تقوله الآية وبين الاستنتاج المقترح. لا تنشئ الأداة معنى معجمياً أو حكماً نهائياً من مجرد تشابه الألفاظ؛ لذلك ستجد أسئلة مقارنة تساعد الباحث على اختبار أي معنى على جميع الشواهد."));
+  analysis.append(el("p","research-note","طُبّق المنهج نفسه على هذه الكلمة: بطاقة مستقلة لكل موضع لتحديد صاحب الحال أو الفاعل، ومتعلَّق الكلمة، والحدث، وأثره في تتمة السياق. بعد فحص جميع البطاقات تُقارن المواضع لاستخراج القاسم المشترك والفروق والاستثناءات، دون الرجوع إلى المعاجم في هذا القسم."));
   hits.forEach(({verse,indexes})=>{
    const card=el("article","meaning-verse");
    const prev=all[verse.index-1],next=all[verse.index+1];
-   card.append(el("b","meaning-context-title","موضع الاستعمال — سورة "+verse.surah.name_ar+" · الآية "+verse.number));
+   card.append(el("b","meaning-context-title","تحليل الموضع — سورة "+verse.surah.name_ar+" · الآية "+verse.number));
    if(prev)card.append(el("small","meaning-meta","السياق السابق: "+prev.text));
    const p=el("p","meaning-verse-text");
    verse.words.forEach((word,i)=>{const span=el("span","",word+" ");if(indexes.includes(i))span.replaceChildren(el("mark","",word));p.append(span)});
    card.append(p);
    if(next)card.append(el("small","meaning-meta","السياق اللاحق: "+next.text));
    const localWords=verse.words.map((w,i)=>({w,i})).filter(x=>indexes.some(ix=>Math.abs(ix-x.i)<=3));
-   card.append(el("p","meaning-analysis-text","صلة اللفظ في التركيب: "+localWords.map(x=>x.w).join(" ")+"。"));
-   card.append(el("p","research-note","أسئلة فحص هذا الموضع: ما الحدث الذي تصفه الآية؟ ما الذي تعلقت به الكلمة أو الفعل؟ من الفاعل وما أثر الحدث في تتمة الآية؟ وهل يظل المعنى المقترح صالحاً إذا قورن ببقية المواضع؟"));
+   const facts=el("ul","meaning-context-facts");
+   [["الصيغة المطابقة",indexes.map(i=>verse.words[i]).join("، ")],["التركيب القريب",localWords.map(x=>x.w).join(" ")],["عناصر يجب تحديدها من السياق","صاحب الحال أو الفاعل · متعلَّق الكلمة · الحدث · الأثر أو النتيجة في تتمة الآية"]].forEach(([label,value])=>{const li=el("li","");li.append(el("b","",label+": "),document.createTextNode(value));facts.append(li)});
+   card.append(facts);
+   const note=document.createElement("textarea");note.className="meaning-notes meaning-context-note";note.placeholder="استنتاج هذا الموضع: من صاحب الحال أو الفاعل؟ ما متعلَّق الكلمة؟ وما الحدث وأثره؟";
+   const noteKey="mishkat-word-context:"+needle+":"+verse.surah.number+":"+verse.number;
+   note.value=localStorage.getItem(noteKey)||"";
+   note.addEventListener("input",()=>localStorage.setItem(noteKey,note.value));
+   card.append(note);
    analysis.append(card);
   });
-  analysis.append(el("h4","research-subtitle","المقارنة واختبار المعنى المشترك"));
-  analysis.append(el("p","meaning-analysis-conclusion","لا تُثبت هذه النسخة معنى واحداً آلياً لهذه المادة؛ لأن استخراج الدلالة يحتاج إلى قراءة دلالية دقيقة للتركيب في كل آية. ابدأ بتحديد ما يجمع الاستعمالات، ثم اختبره على كل موضع، واذكر مواضع الاختلاف أو الاستثناء قبل اعتماد الخلاصة."));
+  analysis.append(el("h4","research-subtitle","المقارنة واستخراج القاسم المشترك"));
+  analysis.append(el("p","meaning-analysis-conclusion","اختبر أي معنى مقترح على جميع المواضع السابقة، لا على موضع واحد. اذكر ما يجمع الاستعمالات، وما يختلف باختلاف الصيغة أو المتعلَّق أو السياق، وأي شاهد يقاوم التعميم، ثم صغ الاستنتاج بحدوده."));
+  [["common","القاسم المشترك بين جميع المواضع"],["differences","الفروق والاستثناءات بين المواضع"],["conclusion","الاستنتاج المحتمل من سياقات القرآن"]].forEach(([key,label])=>{
+   const field=document.createElement("textarea");field.className="meaning-notes meaning-synthesis-note";field.placeholder=label+"…";field.setAttribute("aria-label",label);
+   const storageKey="mishkat-word-synthesis:"+needle+":"+key;
+   field.value=localStorage.getItem(storageKey)||"";
+   field.addEventListener("input",()=>localStorage.setItem(storageKey,field.value));
+   analysis.append(el("h4","research-subtitle",label),field);
+  });
  }
+ const aiBox=el("section","meaning-ai-box");
+ aiBox.append(el("h4","research-subtitle","الاستنتاج الآلي من جميع السياقات"));
+ aiBox.append(el("p","research-note","عند ربط وكيل Cloudflare، تُرسل إليه الآيات المطابقة وسياقها القريب فقط ليحلل كل موضع، ويحدد المتعلَّق، ويقارن المواضع، ويستخرج القاسم المشترك والفروق والاستثناءات. لا تُستخدم المعاجم في هذا الاستنتاج؛ فهي في المستطيل المنفصل أسفل الدراسة."));
+ const aiButton=el("button","button gold","استنتج المعنى من جميع السياقات");aiButton.type="button";
+ const aiResult=el("div","meaning-ai-result","لم يُطلب الاستنتاج الآلي بعد.");aiResult.setAttribute("aria-live","polite");
+ aiButton.addEventListener("click",async()=>{
+  if(!aiUrl){aiResult.textContent="أضف رابط وكيل الاستنتاج السياقي في أعلى الأداة أولاً، ثم أعد بدء الدراسة واضغط هذا الزر.";return}
+  if(!/^https:\/\//.test(aiUrl)){aiResult.textContent="رابط الوكيل يجب أن يبدأ بـ https://";return}
+  if(!hits.length){aiResult.textContent="لا توجد شواهد قرآنية مطابقة لإرسالها إلى الوكيل.";return}
+  if(hits.length>120){aiResult.textContent="عدد الآيات المطابقة "+hits.length+"، والحد الحالي للوكيل 120 آية في الدراسة الواحدة. ضيّق طريقة المطابقة أو قسّم الدراسة حتى لا يُسقط أي شاهد بصمت.";return}
+  aiButton.disabled=true;aiButton.textContent="جارٍ تحليل جميع السياقات…";aiResult.textContent="جارٍ إرسال الشواهد إلى الوكيل وتحليل كل موضع ثم مقارنتها…";
+  try{
+   const response=await fetch(aiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({word:q,root:rootCodes[0]||needle,edition:api()?.getEditions?.()?.[api()?.getCurrentKey?.()]?.name||"الرواية الحالية",verses:hits.map(({verse,indexes})=>({surah:verse.surah.name_ar,surahNumber:verse.surah.number,ayah:verse.number,matchedForms:indexes.map(i=>verse.words[i]),before:all[verse.index-1]?.text||"",text:verse.text,after:all[verse.index+1]?.text||""}))})});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok||!data.analysis)throw new Error(data.error||"تعذر الحصول على تحليل من الوكيل.");
+   aiResult.textContent=data.analysis+(data.notice?"\n\n"+data.notice:"");
+  }catch(error){aiResult.textContent="تعذر إكمال الاستنتاج الآلي: "+error.message}
+  aiButton.disabled=false;aiButton.textContent="استنتج المعنى من جميع السياقات";
+ });
+ aiBox.append(aiButton,aiResult);
+ analysis.append(aiBox);
  const notes=document.createElement("textarea");notes.id="wm-notes";notes.className="meaning-notes";notes.placeholder="اكتب ملاحظتك واستنتاجك بعد مقارنة السياقات…";
  const save=el("button","button gold","حفظ ملاحظاتي في هذا المتصفح");save.type="button";
  save.addEventListener("click",()=>{const key="mishkat-word-meaning:"+needle;localStorage.setItem(key,notes.value);save.textContent="تم حفظ الملاحظات محلياً"});
@@ -439,8 +474,8 @@ async function runWordMeaning(){
  analysis.append(el("h4","research-subtitle","ملاحظات الباحث"),notes,save);
  o.append(analysis);
  const lex=el("section","meaning-section meaning-lexicon");
- lex.append(el("h4","research-subtitle","ما تذكره المعاجم — داخل الدراسة"));
- lex.append(el("p","research-note","هذا عرض معجمي جانبي مستقل عن الاستنباط القرآني. سيظهر النص هنا مباشرة دون إخراج القارئ إلى صفحة أخرى."));
+ lex.append(el("h4","research-subtitle","ثانياً: ما تذكره المعاجم — خانة منفصلة"));
+ lex.append(el("p","research-note","هذا المستطيل أسفل التحليل السياقي ومستقل عنه؛ لم تُستخدم مادته في استنتاج المعنى من آيات القرآن، ولا يُجعل بديلاً عن فحص جميع السياقات."));
  const result=el("div","meaning-dictionary-result","جارٍ تحميل المدخل المعجمي داخل هذا المستطيل…");
  lex.append(result);
  o.append(lex);
@@ -451,15 +486,15 @@ async function runWordMeaning(){
    ["مفردات ألفاظ القرآن — الراغب الأصفهاني","يجمع بين الحزن والغضب، ويذكر إمكان استعمال اللفظ لكل واحد منهما بحسب السياق."]
   ],note:"تتفق هذه النقول على أن المادة لا تنحصر في معنى واحد؛ ففيها الحزن والتلهف، وفي بعض الاستعمالات الغضب. هذا عرض معجمي منفصل، ولا يُجعل بديلاً عن فحص الآيات."}
  };
- const lexKey=needle.replace(/[ًٌٍَُِّْ]/g,"");
- const entry=localLexicon[lexKey]||(["اسفا","اسفي","اسفون","اسفونا"].includes(lexKey)?localLexicon["اسف"]:null);
+ const lexKey=needle.replace(/[ًٌٍَُِّْ\s]/g,"").replace(/^يا/,"");
+ const entry=localLexicon[lexKey]||(rootCodes[0]==="Asf"||["اسفا","اسفي","اسفون","اسفونا"].includes(lexKey)?localLexicon["اسف"]:null);
  if(entry){
   result.replaceChildren(el("b","meaning-context-title",entry.title));
   entry.entries.forEach(([source,summary])=>{const item=el("article","meaning-verse");item.append(el("b","meaning-meta",source),el("p","meaning-analysis-text",summary));result.append(item)});
   result.append(el("p","research-note",entry.note));
   result.dataset.source="خلاصات معجمية من لسان العرب ومقاييس اللغة ومفردات الراغب";
  }else{
-  result.textContent="لم تُضف بعد مادة معجمية موثقة لهذه الكلمة في النسخة المحلية. لن نعرض نصاً مخمّناً أو نتيجة فارغة على أنها مادة معجمية. ستُضاف المادة بعد مراجعة مصدر معجمي محدد.";
+  result.textContent="لم تُضف بعد مادة معجمية موثقة لهذه الكلمة في النسخة المحلية. لن نعرض نصاً مخمّناً أو نتيجة فارغة على أنها مادة معجمية. ستُضاف المادة بعد مراجعة مصدر معجمي محدد، وتبقى هذه الخانة منفصلة عن الاستنتاج السياقي أعلاه.";
  }
  saveButton("تفسير الكلمات: "+q,"عدد الورود: "+occurrences+" في "+hits.length+" آية ضمن "+surahCounts.size+" سورة. طريقة المطابقة: "+mode+".");
 }

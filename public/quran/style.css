@@ -270,3 +270,14 @@ footer{color:#8f897b;border-top-color:#39382f}
 .meaning-verse .research-note{margin:10px 0 0;padding:9px 11px;border-right:2px solid #6f765e;background:#252820;border-radius:7px;line-height:1.9}
 .meaning-verse .meaning-analysis-text{padding-top:5px}
 .meaning-analysis-conclusion{line-height:2.15}
+
+/* Generalized contextual word-meaning method */
+.meaning-method{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0;list-style:none;counter-reset:meaning-step}
+.meaning-method li{counter-increment:meaning-step;padding:5px 9px;border:1px solid #67563a;border-radius:999px;background:#1d241f;color:#e7dcc2;font-size:11px;line-height:1.7}
+.meaning-method li::before{content:counter(meaning-step) " · ";color:#d6bd83;font-weight:700}
+.meaning-context-facts{margin:10px 0;padding:10px 24px 10px 12px;border:1px solid #414438;border-radius:9px;background:#191c17;color:#ddd3c0;font-size:12px;line-height:1.9}
+.meaning-context-facts b{color:#e2ca91}
+.meaning-context-note,.meaning-synthesis-note{min-height:82px}
+.meaning-ai-box{margin:16px 0;padding:14px;border:1px solid #67563a;border-radius:12px;background:#1d241f}
+.meaning-ai-result{white-space:pre-wrap;margin-top:12px;padding:12px;border:1px solid #414438;border-radius:9px;background:#171a15;color:#eee5d4;font-size:13px;line-height:2}
+.meaning-lexicon{border-right:3px solid #7b8a68}
