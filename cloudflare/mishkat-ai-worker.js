@@ -1,7 +1,7 @@
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ALLOWED_ORIGIN = "https://ops11141.github.io";
 const MAX_VERSES = 120;
-const BATCH_SIZE = 15;
+const BATCH_SIZE = 12;
 const MAX_BODY = 600_000;
 const CACHE_TTL = 60 * 60 * 24 * 7;
 
@@ -74,6 +74,12 @@ async function analyzeBatch(env, payload, verses, batchNo, totalBatches) {
   return ask(env, SYSTEM, user, 3000);
 }
 
+async function mapLimited(items, limit, fn) {
+  const out = new Array(items.length); let next = 0;
+  async function worker() { while (next < items.length) { const i = next++; out[i] = await fn(items[i], i); } }
+  await Promise.all(Array.from({length: Math.min(limit, items.length)}, worker));
+  return out;
+}
 async function cacheKeyFor(raw) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
   const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -128,14 +134,13 @@ export default {
     const root = String(payload?.root || "").trim().slice(0, 30);
     const edition = String(payload?.edition || "").trim().slice(0, 60);
     if (payload?.mode === "synthesize") {
-      const analyses = Array.isArray(payload.analyses)
-        ? payload.analyses.map(a => String(a || "").slice(0, 6000)).filter(Boolean).slice(0, 40)
-        : [];
-      const refs = Array.isArray(payload.refs)
-        ? payload.refs.map(r => String(r || "").slice(0, 60)).filter(Boolean).slice(0, 4000)
-        : [];
-      if (!word || !root || analyses.length < 2 || refs.length === 0) {
+      const analyses = Array.isArray(payload.analyses) ? payload.analyses.map(a => String(a || "")) : [];
+      const refs = Array.isArray(payload.refs) ? payload.refs.map(r => String(r || "")) : [];
+      if (!word || !root || analyses.length < 2 || refs.length === 0 || analyses.some(a => !a.trim()) || refs.some(r => !r.trim())) {
         return json({ error: "بيانات دمج الدفعات غير مكتملة." }, 400);
+      }
+      if (analyses.length > 40 || refs.length > 4000 || analyses.some(a => a.length > 6000) || refs.some(r => r.length > 60)) {
+        return json({ error: "حجم بيانات الدمج يتجاوز الحد؛ قسّم الدمج هرمياً حتى لا يُسقط أي شاهد." }, 413);
       }
       try {
         const prompt = [
@@ -143,8 +148,8 @@ export default {
           "الكلمة المدخلة: " + word,
           "الجذر المعتمد: " + root,
           "الرواية: " + edition,
-          "عدد الآيات التي شملها الفحص بالضبط: " + refs.length + ". مراجعها الكاملة بالترتيب: " + refs.join("، ") + ". لا تغيّر هذا العدد، ولا تذكر أي مرجع خارج هذه القائمة، وتأكد أن قسم المواضع يضم كل مرجع مرة واحدة على الأقل، مجمّعاً بحسب السياق المتكرر.",
-          "اكتب النتيجة بهذا الترتيب فقط وبحد أقصى 450 كلمة: أصل الكلمة (جملة أو جملتان)؛ المواضع (سطر قصير لكل سياق مع تجميع مراجع السياق المتكرر في سطر واحد)؛ القاسم المشترك (جملة واحدة مع الفرق أو الاستثناء إن وجد)؛ الاستنتاج (جملة واحدة ثم درجة الثقة بين قوسين).",
+          "عدد الآيات التي شملها الفحص بالضبط: " + refs.length + ". مراجعها الكاملة بالترتيب: " + refs.join("، ") + ". لا تغيّر هذا العدد، ولا تذكر أي مرجع خارج هذه القائمة. إن كان العدد 120 أو أقل فاذكر كل مرجع مرة واحدة على الأقل مجمّعاً بحسب السياق؛ وإن تجاوز 120 فلا تسرد كل مرجع في الناتج المختصر، بل اذكر لكل سياق عدد آياته وأمثلة مرجعية ممثلة ونطاقات مضغوطة إن أمكن، مع التصريح أن جميع الشواهد فُحصت في الدفعات.",
+          "اكتب النتيجة بهذا الترتيب فقط وبحد أقصى 450 كلمة مهما كثرت الشواهد: أصل الكلمة: جملة أو جملتان عن صورتها الحسية الأصلية إن كانت واضحة وما يترتب عليها حتماً؛ المواضع: سطر قصير لكل سياق بصيغة المرجع أو عدد الآيات — المتعلَّق — المعنى في هذا السياق؛ القاسم المشترك: جملة واحدة مع الفرق أو الاستثناء إن وجد؛ الاستنتاج: جملة واحدة حاسمة بحدودها ثم درجة الثقة بين قوسين. لا تجعل التشابه اللفظي وحده دليلاً على وحدة المعنى.",
           "لا تذكر المعاجم؛ فهي خانة منفصلة في الموقع. لا تختلق مرجعاً أو معنى لم يرد في دراسات الدفعات التالية:",
           ...analyses.map((a, i) => "دراسة الدفعة " + (i + 1) + ":\n" + a)
         ].join("\n\n");
@@ -186,12 +191,10 @@ export default {
       for (let i = 0; i < safeVerses.length; i += BATCH_SIZE) {
         batches.push(safeVerses.slice(i, i + BATCH_SIZE));
       }
-      const notes = await Promise.all(
-        batches.map((batch, i) => analyzeBatch(env, { word, root, edition }, batch, i + 1, batches.length))
-      );
+      const notes = await mapLimited(batches, 3, (batch, i) => analyzeBatch(env, { word, root, edition }, batch, i + 1, batches.length));
 
       const finalPrompt = [
-        "المطلوب الآن تركيب دراسة واحدة بعد فحص جميع الشواهد والدفعات التالية.",
+        payload.chunkCount > 1 ? "هذه دفعة جزئية (" + (payload.chunkIndex || "?") + " من " + payload.chunkCount + ") من دراسة أكبر؛ ركّب دراسة هذه الدفعة فقط ولا تدّعِ أنها كل الشواهد." : "المطلوب الآن تركيب دراسة واحدة بعد فحص جميع الشواهد والدفعات التالية.",
         "الكلمة المدخلة: " + word,
         "الجذر المعتمد: " + root,
         "الرواية: " + edition,

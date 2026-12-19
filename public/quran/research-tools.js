@@ -477,7 +477,7 @@ async function runWordMeaning(){
     aiResult.textContent=chunks.length>1
      ?"جارٍ تحليل الدفعة "+(i+1)+" من "+chunks.length+" ("+hits.length+" آية إجمالاً)… قد يستغرق هذا وقتاً أطول للكلمات كثيرة المواضع، فلا تضغط الزر مرة ثانية."
      :"جارٍ إرسال الشواهد إلى الوكيل وتحليل كل موضع ثم مقارنتها…";
-    const data=await postToWorker({word:q,root:rootCode,edition:editionName,verses:chunks[i].map(versePayload)});
+    const data=await postToWorker({word:q,root:rootCode,edition:editionName,chunkIndex:i+1,chunkCount:chunks.length,verses:chunks[i].map(versePayload)});
     analyses.push(data.analysis);
    }
    let finalData;
