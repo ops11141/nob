@@ -232,7 +232,18 @@ async function renderSearch(query,mode){
   const root=$("search-results");root.replaceChildren();
   if(!mushaf){root.textContent="حمّل الرواية أولاً حتى يكون العدّ من نصها المعتمد.";return;}
   const needle=searchKey(query),surahFilter=Number($("surah-filter").value)||0;
-  if(!needle){root.textContent="اكتب كلمة للبحث.";return;}
+  if(!query.trim()){root.textContent="اكتب كلمة للبحث.";return;}
+  if(mode==="query"){
+    try{
+      const core=await import("./research-core.js");
+      const morph=currentKey==="hafs"?await loadMorphology().catch(()=>null):null;
+      const verses=[];for(let i=0;i<mushaf.ayah_starts.length;i++){const a=ayahRecord(mushaf,i);verses.push({ref:a.surah.number+":"+a.number,surah:a.surah,number:a.number,start:a.start,words:a.words,text:a.words.join(" ")})}
+      const result=core.searchVerses(verses,morph,query);
+      const matches=result.hits.filter(h=>!surahFilter||h.verse.surah.number===surahFilter).map(h=>{const a=ayahRecord(mushaf,verses.findIndex(v=>v.ref===h.verse.ref));return{ayah:a,wordIndexes:h.indexes.map(i=>a.start+i)}});
+      showResults(matches,query,mode,"استعلام موحد · "+result.counts.occurrences+" ورود في "+result.counts.verses+" آية"+(result.warnings.length?" · "+result.warnings.join(" "):""));
+    }catch(error){root.textContent=error.message;}
+    return;
+  }
   if(["lemma","root"].includes(mode)){
     if(currentKey!=="hafs"){root.textContent="البحث الصرفي غير متاح لهذه الرواية حالياً؛ اختر البحث الحرفي أو حمّل حفص.";return;}
     root.textContent="جارٍ تحميل فهرس التحليل الصرفي…";
@@ -337,7 +348,11 @@ $("surah-select").addEventListener("change",renderSurah);
 bindReaderOptions();
 $("font-size").addEventListener("input",()=>{if(mushaf)$("reader-content").style.setProperty("--reader-size",$("font-size").value+"px");});
 $("search-form").addEventListener("submit",event=>{event.preventDefault();renderSearch($("search-input").value,$("match-mode").value);});
+try{const savedQuery=localStorage.getItem("mishkat-last-query");if(savedQuery)$("search-input").value=savedQuery;const savedMode=localStorage.getItem("mishkat-last-mode");if(savedMode)$("match-mode").value=savedMode;}catch{}
+let searchTimer=null;
+$("search-input").addEventListener("input",()=>{try{localStorage.setItem("mishkat-last-query",$("search-input").value)}catch{}clearTimeout(searchTimer);if($("search-input").value.trim().length>=2)searchTimer=setTimeout(()=>renderSearch($("search-input").value,$("match-mode").value),600);});
+$("match-mode").addEventListener("change",()=>{try{localStorage.setItem("mishkat-last-mode",$("match-mode").value)}catch{}});
 $("edition").addEventListener("change",()=>{const e=EDITIONS[$("edition").value];if(e)$("reader-edition").textContent=e.name;});
 activateEdition();
 
-window.MishkatData={getMushaf:()=>mushaf,getMorphology:()=>morphData,loadMorphology,getEditions:()=>EDITIONS,getCurrentKey:()=>currentKey,search:(query,mode)=>renderSearch(query,mode)};
+window.MishkatData={getMushaf:()=>mushaf,getMorphology:()=>morphData,loadMorphology,loadEdition,getEditions:()=>EDITIONS,getCurrentKey:()=>currentKey,search:(query,mode)=>renderSearch(query,mode)};
