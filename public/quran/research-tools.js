@@ -669,6 +669,7 @@ async function run(k){
    const wb=el("button","frequency-word",word);wb.type="button";wb.title="عرض جميع الآيات التي ورد فيها اللفظ";wb.addEventListener("click",open);wordCell.replaceChildren(wb);
    const ab=el("button","frequency-open","عرض الآيات");ab.type="button";ab.addEventListener("click",open);actionCell.replaceChildren(ab);
   });
+  o.append(el("h4","research-subtitle","أعلى الألفاظ وروداً"),barRows(rows.slice(0,20)));
   o.append(t);
   const detail=el("section","frequency-details");detail.id="frequency-details";detail.setAttribute("aria-live","polite");o.append(detail);
   saveButton("إحصاء الكلمات","عدد الألفاظ المختلفة: "+rows.length+" في "+label+".");
@@ -847,4 +848,5 @@ function buildNav(){
 }
 function closeDrawer(){R("research-drawer").classList.remove("open");R("research-overlay").hidden=true}
 function ready(){if(chosen){fillSurahs();if(chosen==="story")run("story");else msg("تم تحميل الرواية. يمكنك تنفيذ التحليل.")}}
-buildNav();openTool("story");window.addEventListener("mishkat:data-ready",ready);if(mushaf())ready();
+buildNav();openTool("story");
+try{const shared=location.hash.match(/notebook=([A-Za-z0-9_-]+)/);if(shared){const entry=decodeShareState(shared[1]);const entries=notebookEntries();if(entry&&!entries.some(x=>x.id===entry.id)){entries.push(entry);saveNotebookEntries(entries)}openTool("saved")}}catch{}window.addEventListener("mishkat:data-ready",ready);if(mushaf())ready();
