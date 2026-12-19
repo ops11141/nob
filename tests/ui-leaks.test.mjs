@@ -176,6 +176,7 @@ const cases = [
   ["numeric", { "nq-hypothesis": "نسبة أعلى", "nq-observed": "82", "nq-trials": "114", "nq-p0": "0.6", "nq-tests": "3", "nq-alt": "two-sided" }],
   ["discover", { "ds-limit": "15" }],
   ["editions", { "ed-base": "hafs", "ed-other": "warsh", "ed-scope": "surah", "ed-surah": "2" }],
+  ["interactive", { "ni-surah": "28" }],
   ["saved", {}],
 ];
 for (const [tool, fields] of cases) {

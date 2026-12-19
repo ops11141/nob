@@ -1,12 +1,13 @@
-import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261219-0515";
-import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261219-0515";
-import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261219-0515";
+import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261219-1020";
+import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261219-1020";
+import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261219-1020";
 const groups=[
 {title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
 {title:"الحروف والأعداد",items:[["letters","إحصاء الحروف"],["abjad","حساب الجُمّل"],["muqattaat","الحروف المقطعة"],["numeric","اختبار الأنماط العددية"]]},
 {title:"الاستكشاف",items:[["smart","المستكشف الذكي"],["story","مسار القصة القرآنية"],["discover","اكتشف بنفسك"],["editions","القراءات والروايات"],["saved","سجل الاكتشافات"]]}
 ];
+groups.push({title:"الشبكات التفاعلية",items:[["interactive","نسخة تفاعلية"]]});
 const R=id=>document.getElementById(id), norm=s=>String(s||"").normalize("NFC").replace(/([ٱا])ل[ً-ٕ]*ّي/g,"$1للي").replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").trim();
 const stop=new Set("من في على الى عن ما لا ان هو هي هم هن كان كانت ثم قد يا هذا هذه ذلك تلك الذي التي الذين".split(" "));
 let chosen=null;
@@ -78,7 +79,7 @@ async function morphIndex(){if(api()?.getCurrentKey?.()!=="hafs")return null;try
 function fmt(x,d=3){return x==null||!Number.isFinite(x)?"—":Number(x).toFixed(d)}
 function fillSurahs(){
  const d=mushaf();if(!d)return;
- const allScope=new Set(["fq-surah","tr-surah","co-surah","ph-surah","re-surah","lt-surah","lt-compare"]);["fq-surah","tr-surah","co-surah","ph-surah","re-surah","lt-surah","ab-surah","cp-one","cp-two","ed-surah","lt-compare"].forEach(id=>{const s=R(id);if(s){const opts=d.surahs.map(x=>new Option(x.number+" — "+x.name_ar,String(x.number)));s.replaceChildren(...(allScope.has(id)?[new Option("كل السور","0"),...opts]:opts))}});
+ const allScope=new Set(["fq-surah","tr-surah","co-surah","ph-surah","re-surah","lt-surah","lt-compare"]);["fq-surah","tr-surah","co-surah","ph-surah","re-surah","lt-surah","ab-surah","ni-surah","cp-one","cp-two","ed-surah","lt-compare"].forEach(id=>{const s=R(id);if(s){const opts=d.surahs.map(x=>new Option(x.number+" — "+x.name_ar,String(x.number)));s.replaceChildren(...(allScope.has(id)?[new Option("كل السور","0"),...opts]:opts))}});
  if(R("cp-two"))R("cp-two").value="2";
 }
 function markup(k){
@@ -99,6 +100,7 @@ function markup(k){
  if(k==="story")return '<div class="smart-intro"><span class="smart-orb">۞</span><div><b>مسارات الشخصيات في القرآن</b><p>استكشف الشخصيات والوقائع عبر سور القرآن، مع فهرس مواضع الاسم ومسار موضوعي للأحداث والشواهد.</p></div></div><label class="research-field">اختر الشخصية أو القصة<select id="story-person"></select></label><p class="research-note">يفحص الأداة النص القرآني المحمّل كاملاً عن الأسماء والبدائل المدرجة. غياب الاسم لا يعني غياب الصلة، ولا يُفترض ترتيب زمني بلا قرينة.</p><button type="button" class="button gold" id="research-run">استكشاف الشخصية</button>';
 
  if(k==="smart")return '<div class="smart-intro"><span class="smart-orb">✧</span><div><b>جلسة استكشاف شاملة</b><p>يفحص المستكشف نص الرواية المحمّلة كاملاً، ويجمع نتائج الإحصاء والاقتران والتوزيع بين السور، ثم يقترح أسئلة تفتح مسارات جديدة للبحث.</p></div></div><label class="research-check"><input type="checkbox" id="smart-include-rare" checked> تضمين الألفاظ قليلة الورود</label><label class="research-check"><input type="checkbox" id="smart-include-pairs" checked> تضمين الاقترانات اللفظية</label><button type="button" class="button gold" id="research-run">ابدأ الاستكشاف</button>';
+ if(k==="interactive")return '<p class="research-note">شبكة روابط أشكال السور: شكل السورة هو تتابع أطوال آياتها بعدد الكلمات، والرابط يصل كل سورة بأقرب ثلاث سور لها شكلًا بعد توحيد المقياس. الأخضر مكي والأحمر مدني. انقر أي سورة في الشبكة أو اخترها من القائمة لعرض تفاصيلها وشكلها الهندسي. التشابه هنا أسلوبي عددي فقط، لا يثبت معنى ولا قصدًا.</p>'+sel("اختر سورة","ni-surah")+'<button type="button" class="button gold" id="research-run">عرض الشبكة التفاعلية</button>';
  if(k==="discover")return '<label class="research-field">عدد النتائج<select id="ds-limit"><option>15</option><option>30</option><option>50</option></select></label>'+run;
  if(k==="editions")return '<p class="research-note">محاذاة الروايات السبع آيةً آيةً مع إبراز اختلاف النص والترقيم والكلمات. الفهرس الصرفي خاص بحفص فقط.</p><div class="research-two"><label class="research-field">الرواية الأساس<select id="ed-base"></select></label><label class="research-field">الرواية المقابلة<select id="ed-other"></select></label></div><label class="research-field">نطاق المحاذاة<select id="ed-scope"><option value="surah">سورة واحدة</option><option value="all">المصحف كاملاً (ملخص)</option></select></label>'+sel("السورة","ed-surah")+'<div id="research-editions" class="research-editions"></div>'+run+'<button class="button primary" id="go-edition" type="button">فتح اختيار الرواية</button>';
  if(k==="saved")return '<p class="research-note">دفتر بحث محلي: فرضيات وشواهد وملاحظات ونتائج، مع تصدير واستيراد ومشاركة. تُحفظ البيانات في هذا المتصفح فقط.</p>'+field("عنوان القيد الجديد","nb-title","فرضية أو سؤال بحثي")+'<label class="research-field">الفرضية<textarea id="nb-hypothesis" rows="2"></textarea></label><label class="research-field">الشواهد (اسم السورة ورقم الآية في كل سطر)<textarea id="nb-evidence" rows="3" placeholder="الأعراف 175"></textarea></label><label class="research-field">الملاحظات<textarea id="nb-notes" rows="2"></textarea></label><label class="research-field">النتيجة<textarea id="nb-result" rows="2"></textarea></label><button class="tool-button" id="nb-add" type="button">إضافة إلى دفتر البحث</button><button class="tool-button" id="nb-export-json" type="button">تصدير ملف البيانات</button><button class="tool-button" id="nb-export-md" type="button">تصدير ملف نصي منسق</button><label class="research-field">استيراد ملف البيانات<input type="file" id="nb-import" accept="application/json"></label><button class="tool-button" id="clear-saved" type="button">مسح السجل المحلي</button>';
@@ -875,7 +877,111 @@ async function run(k){
    saveButton("محاذاة روايات",names[baseKey].name+" ↔ "+names[otherKey].name+": مختلف بعد التشكيل "+summary.differentBeyondDiacritics);return;
   }catch(error){msg("تعذرت المحاذاة: "+userError(error));return}
  }
+ if(k==="interactive"){renderInteractiveNetwork(vs);return}
  if(k==="saved"){renderSaved();return}
+}
+function countLetters(word){return String(word).replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g,"").replace(/ٱ/g,"ا").length}
+function renderInteractiveNetwork(vs){
+ const d=mushaf();
+ const bySurah=d.surahs.map(surah=>{
+  const ayahs=vs.filter(v=>v.surah.number===surah.number);
+  const lengths=ayahs.map(v=>v.words.length);
+  const words=lengths.reduce((a,b)=>a+b,0);
+  const letters=ayahs.reduce((a,v)=>a+v.words.reduce((x,w)=>x+countLetters(w),0),0);
+  const mean=words/Math.max(1,lengths.length);
+  const sample=Array.from({length:64},(_,i)=>{
+   if(!lengths.length)return 0;
+   const pos=i*(lengths.length-1)/63,lo=Math.floor(pos),hi=Math.min(lengths.length-1,lo+1);
+   return (lengths[lo]+(lengths[hi]-lengths[lo])*(pos-lo))/Math.max(1e-9,mean);
+  });
+  return {surah,ayahs:lengths.length,lengths,words,letters,mean,density:words?letters/words:0,
+   delta:letters-(4.1088*words+1.1607*lengths.length),sample};
+ });
+ bySurah.forEach(item=>{
+  item.nearest=bySurah.filter(x=>x!==item).map(x=>{
+   const dist=Math.sqrt(item.sample.reduce((a,v,i)=>a+(v-x.sample[i])**2,0)/64);
+   return {item:x,dist,similarity:Math.max(0,1-dist)};
+  }).sort((a,b)=>a.dist-b.dist).slice(0,3);
+ });
+ let seed=1234567;const rand=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648};
+ const pos=bySurah.map(()=>({x:rand()*2-1,y:rand()*2-1}));
+ const edges=[];bySurah.forEach((item,i)=>item.nearest.forEach(n=>edges.push([i,bySurah.indexOf(n.item)])));
+ for(let it=0;it<260;it++){
+  const force=pos.map(()=>({x:0,y:0}));
+  for(let i=0;i<pos.length;i++)for(let j=0;j<pos.length;j++){
+   if(i===j)continue;const dx=pos[i].x-pos[j].x,dy=pos[i].y-pos[j].y,dist=Math.sqrt(dx*dx+dy*dy)+1e-6;
+   force[i].x+=dx/(dist**3)*0.03;force[i].y+=dy/(dist**3)*0.03;
+  }
+  edges.forEach(([i,j])=>{const dx=pos[j].x-pos[i].x,dy=pos[j].y-pos[i].y;force[i].x+=dx*0.008;force[i].y+=dy*0.008;force[j].x-=dx*0.008;force[j].y-=dy*0.008});
+  pos.forEach((p,i)=>{p.x+=Math.max(-0.08,Math.min(0.08,force[i].x));p.y+=Math.max(-0.08,Math.min(0.08,force[i].y))});
+ }
+ const xs=pos.map(p=>p.x),ys=pos.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ const X=p=>60+(p.x-minX)/Math.max(1e-9,maxX-minX)*880, Y=p=>60+(p.y-minY)/Math.max(1e-9,maxY-minY)*880;
+ let selected=Math.min(114,Math.max(1,num("ni-surah")||28));
+ const o=out("نسخة تفاعلية","شبكة روابط أشكال السور الـ114. انقر سورة لإبرازها وروابطها وعرض بصمتها العددية وشكلها الهندسي. القاعدة: عدد الكلمات وعدد الحروف فقط.");
+ const controls=el("div","ni-controls");
+ const zoomIn=el("button","tool-button","تكبير"),zoomOut=el("button","tool-button","تصغير"),reset=el("button","tool-button","إعادة العرض");
+ controls.append(zoomIn,zoomOut,reset);o.append(controls);
+ const wrap=el("div","ni-wrap");o.append(wrap);
+ const details=el("div","ni-details");o.append(details);
+ let view={x:0,y:0,w:1000,h:1000};
+ function polar(item){
+  const max=Math.max(1,...item.lengths),cx=110,cy=110,R=92;
+  const pts=item.lengths.map((len,i)=>{const a=i/item.lengths.length*Math.PI*2-Math.PI/2,r=len/max*R;return (cx+Math.cos(a)*r).toFixed(1)+","+(cy+Math.sin(a)*r).toFixed(1)}).join(" ");
+  return '<svg class="ni-polar" viewBox="0 0 220 220"><circle cx="110" cy="110" r="92" class="ni-ring"/><polygon points="'+pts+'" class="ni-shape"/></svg>';
+ }
+ function draw(){
+  const selItem=bySurah[selected-1],near=new Set(selItem.nearest.map(n=>n.item.surah.number));
+  let svg='<svg id="ni-svg" class="ni-svg" viewBox="'+view.x+" "+view.y+" "+view.w+" "+view.h+'">';
+  edges.forEach(([i,j])=>{
+   const active=(i===selected-1||j===selected-1);
+   svg+='<line x1="'+X(pos[i]).toFixed(1)+'" y1="'+Y(pos[i]).toFixed(1)+'" x2="'+X(pos[j]).toFixed(1)+'" y2="'+Y(pos[j]).toFixed(1)+'" class="ni-edge'+(active?" ni-edge-active":"")+'"/>';
+  });
+  bySurah.forEach((item,i)=>{
+   const n=item.surah.number,cls=n===selected?"ni-node ni-selected":near.has(n)?"ni-node ni-near":"ni-node";
+   const fill=item.surah.revelation==="madani"?"#c0392b":"#1a7f64";
+   svg+='<g class="'+cls+'" data-surah="'+n+'" tabindex="0"><circle cx="'+X(pos[i]).toFixed(1)+'" cy="'+Y(pos[i]).toFixed(1)+'" r="'+(n===selected?17:11)+'" fill="'+fill+'"/><text x="'+X(pos[i]).toFixed(1)+'" y="'+(Y(pos[i])-16).toFixed(1)+'" class="ni-label">'+n+" "+item.surah.name_ar+"</text></g>";
+  });
+  svg+="</svg>";wrap.innerHTML=svg;
+  const item=selItem;
+  details.replaceChildren(
+   el("h4","research-subtitle","سورة "+item.surah.name_ar+" — "+item.surah.number+" — "+(item.surah.revelation==="madani"?"مدنية":"مكية")),
+   table(["المؤشر","القيمة"],[
+    ["عدد الآيات",item.ayahs],["عدد الكلمات",item.words],["عدد الحروف",item.letters],
+    ["الكثافة (حروف لكل كلمة)",fmt(item.density,3)],["طول الآية (كلمات)",fmt(item.mean,2)],
+    ["الانحراف Δ",fmt(item.delta,1)]
+   ]),
+   el("h4","research-subtitle","أقرب ثلاث سور شكلًا"),
+   table(["السورة","درجة التشابه","مسافة الشكل"],item.nearest.map(n=>[n.item.surah.number+" — "+n.item.surah.name_ar,fmt(n.similarity*100,1)+"٪",fmt(n.dist,3)])),
+   el("h4","research-subtitle","الشكل الهندسي القطبي"),
+   el("p","research-note","بعد كل نقطة عن المركز يساوي عدد كلمات آيتها، والآيات مرتبة حول الدائرة بترتيب المصحف.")
+  );
+  const holder=el("div","ni-polar-wrap");holder.innerHTML=polar(item);details.append(holder);
+  if(wrap.querySelectorAll){
+   wrap.querySelectorAll("[data-surah]").forEach(node=>{
+    const pick=()=>{selected=Number(node.dataset.surah);const sel=R("ni-surah");if(sel)sel.value=String(selected);draw()};
+    node.addEventListener("click",pick);
+    node.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick()}});
+   });
+   const svgEl=wrap.querySelector("#ni-svg");
+   if(svgEl&&svgEl.addEventListener){
+    let drag=null;
+    svgEl.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,view:{...view}}});
+    svgEl.addEventListener("pointermove",e=>{
+     if(!drag)return;const scale=view.w/Math.max(1,svgEl.clientWidth||1000);
+     view.x=drag.view.x-(e.clientX-drag.x)*scale;view.y=drag.view.y-(e.clientY-drag.y)*scale;
+     svgEl.setAttribute("viewBox",view.x+" "+view.y+" "+view.w+" "+view.h);
+    });
+    svgEl.addEventListener("pointerup",()=>{drag=null});
+    svgEl.addEventListener("pointerleave",()=>{drag=null});
+   }
+  }
+ }
+ zoomIn.onclick=()=>{view.x+=view.w*0.15;view.y+=view.h*0.15;view.w*=0.7;view.h*=0.7;draw()};
+ zoomOut.onclick=()=>{view.x-=view.w*0.2;view.y-=view.h*0.2;view.w*=1.4;view.h*=1.4;draw()};
+ reset.onclick=()=>{view={x:0,y:0,w:1000,h:1000};draw()};
+ const sel=R("ni-surah");if(sel){sel.value=String(selected);sel.onchange=()=>{selected=Number(sel.value)||28;draw()}}
+ draw();
 }
 function buildNav(){
  const nav=R("research-nav");groups.forEach(g=>{const sec=el("section","drawer-group");sec.append(el("h3","",g.title));g.items.forEach(([k,t])=>{const b=el("button","drawer-tool",t);b.type="button";b.dataset.tool=k;b.onclick=()=>openTool(k);sec.append(b)});nav.append(sec)});

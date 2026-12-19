@@ -305,3 +305,22 @@ footer{color:#8f897b;border-top-color:#39382f}
 :focus-visible{outline:2px solid #d6bd83;outline-offset:2px}
 @media(max-width:640px){.bar-row{grid-template-columns:64px 1fr auto}.timeline-row{grid-template-columns:1fr}.tool-links button{flex:1 1 42%}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* نسخة تفاعلية: شبكة روابط أشكال السور */
+.ni-controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.ni-wrap{border:1px solid #484435;border-radius:12px;background:#171a15;overflow:hidden;touch-action:none}
+.ni-svg{width:100%;height:min(78vh,760px);display:block;cursor:grab}
+.ni-svg:active{cursor:grabbing}
+.ni-edge{stroke:#8a8271;stroke-width:1;opacity:.22}
+.ni-edge-active{stroke:#d6bd83;stroke-width:3;opacity:.95}
+.ni-node{cursor:pointer}
+.ni-node circle{stroke:#fff;stroke-width:1.5}
+.ni-near circle{stroke:#d6bd83;stroke-width:4}
+.ni-selected circle{stroke:#fff;stroke-width:4}
+.ni-label{fill:#eee5d4;font:600 15px "IBM Plex Sans Arabic",sans-serif;text-anchor:middle;paint-order:stroke;stroke:#171a15;stroke-width:4px}
+.ni-details{margin-top:14px}
+.ni-polar-wrap{display:flex;justify-content:center;padding:10px}
+.ni-polar{width:min(320px,80vw);height:auto}
+.ni-ring{fill:none;stroke:#484435;stroke-width:1}
+.ni-shape{fill:rgba(26,127,100,.35);stroke:#d6bd83;stroke-width:2}
+@media(max-width:640px){.ni-svg{height:62vh}.ni-label{font-size:17px}}
