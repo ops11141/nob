@@ -1,8 +1,9 @@
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ALLOWED_ORIGIN = "https://ops11141.github.io";
 const MAX_VERSES = 120;
-const BATCH_SIZE = 12;
-const MAX_BODY = 180_000;
+const BATCH_SIZE = 15;
+const MAX_BODY = 600_000;
+const CACHE_TTL = 60 * 60 * 24 * 7;
 
 function json(data, status = 200, origin = ALLOWED_ORIGIN) {
   return new Response(JSON.stringify(data), {
@@ -73,6 +74,12 @@ async function analyzeBatch(env, payload, verses, batchNo, totalBatches) {
   return ask(env, SYSTEM, user, 3000);
 }
 
+async function cacheKeyFor(raw) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+  const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+  return new Request("https://mishkat-cache.invalid/" + hex);
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -100,18 +107,59 @@ export default {
     const length = Number(request.headers.get("content-length") || 0);
     if (length > MAX_BODY) return json({ error: "حجم الطلب أكبر من الحد المسموح." }, 413);
 
-    let payload;
+    let payload, rawBody = "";
     try {
-      const raw = await request.text();
+      const raw = await request.text(); rawBody = raw;
       if (raw.length > MAX_BODY) return json({ error: "حجم الطلب أكبر من الحد المسموح." }, 413);
       payload = JSON.parse(raw);
     } catch {
       return json({ error: "تعذر قراءة بيانات الطلب." }, 400);
     }
 
+    let cacheKey = null;
+    try {
+      if (typeof caches !== "undefined" && caches.default) {
+        cacheKey = await cacheKeyFor(rawBody);
+        const cached = await caches.default.match(cacheKey);
+        if (cached) return cached;
+      }
+    } catch {}
     const word = String(payload?.word || "").trim().slice(0, 80);
     const root = String(payload?.root || "").trim().slice(0, 30);
     const edition = String(payload?.edition || "").trim().slice(0, 60);
+    if (payload?.mode === "synthesize") {
+      const analyses = Array.isArray(payload.analyses)
+        ? payload.analyses.map(a => String(a || "").slice(0, 6000)).filter(Boolean).slice(0, 40)
+        : [];
+      const refs = Array.isArray(payload.refs)
+        ? payload.refs.map(r => String(r || "").slice(0, 60)).filter(Boolean).slice(0, 4000)
+        : [];
+      if (!word || !root || analyses.length < 2 || refs.length === 0) {
+        return json({ error: "بيانات دمج الدفعات غير مكتملة." }, 400);
+      }
+      try {
+        const prompt = [
+          "المطلوب دمج دراسات دفعات متتابعة لمادة واحدة في دراسة واحدة مختصرة، بعد فحص جميع الشواهد في الدفعات.",
+          "الكلمة المدخلة: " + word,
+          "الجذر المعتمد: " + root,
+          "الرواية: " + edition,
+          "عدد الآيات التي شملها الفحص بالضبط: " + refs.length + ". مراجعها الكاملة بالترتيب: " + refs.join("، ") + ". لا تغيّر هذا العدد، ولا تذكر أي مرجع خارج هذه القائمة، وتأكد أن قسم المواضع يضم كل مرجع مرة واحدة على الأقل، مجمّعاً بحسب السياق المتكرر.",
+          "اكتب النتيجة بهذا الترتيب فقط وبحد أقصى 450 كلمة: أصل الكلمة (جملة أو جملتان)؛ المواضع (سطر قصير لكل سياق مع تجميع مراجع السياق المتكرر في سطر واحد)؛ القاسم المشترك (جملة واحدة مع الفرق أو الاستثناء إن وجد)؛ الاستنتاج (جملة واحدة ثم درجة الثقة بين قوسين).",
+          "لا تذكر المعاجم؛ فهي خانة منفصلة في الموقع. لا تختلق مرجعاً أو معنى لم يرد في دراسات الدفعات التالية:",
+          ...analyses.map((a, i) => "دراسة الدفعة " + (i + 1) + ":\n" + a)
+        ].join("\n\n");
+        const analysis = await ask(env, SYSTEM, prompt, 4500);
+        const response = json({
+          ok: true, model: MODEL, word, root,
+          verseCount: refs.length, batchCount: analyses.length, analysis,
+          notice: "هذا استنباط مساعد قابل للمراجعة، وليس تفسيراً قطعياً. راجع نص كل آية في المصحف."
+        });
+        try { if (cacheKey) await caches.default.put(cacheKey, response.clone()); } catch {}
+        return response;
+      } catch (error) {
+        return json({ error: "تعذر إكمال التحليل حالياً.", detail: String(error?.message || error).slice(0, 300) }, 502);
+      }
+    }
     const verses = payload?.verses;
     if (!word || !root || !Array.isArray(verses) || verses.length === 0) {
       return json({ error: "بيانات الدراسة غير مكتملة." }, 400);
@@ -138,10 +186,9 @@ export default {
       for (let i = 0; i < safeVerses.length; i += BATCH_SIZE) {
         batches.push(safeVerses.slice(i, i + BATCH_SIZE));
       }
-      const notes = [];
-      for (let i = 0; i < batches.length; i++) {
-        notes.push(await analyzeBatch(env, { word, root, edition }, batches[i], i + 1, batches.length));
-      }
+      const notes = await Promise.all(
+        batches.map((batch, i) => analyzeBatch(env, { word, root, edition }, batch, i + 1, batches.length))
+      );
 
       const finalPrompt = [
         "المطلوب الآن تركيب دراسة واحدة بعد فحص جميع الشواهد والدفعات التالية.",
@@ -161,7 +208,7 @@ export default {
       ].join("\n\n");
 
       const analysis = await ask(env, SYSTEM, finalPrompt, 4500);
-      return json({
+      const response = json({
         ok: true,
         model: MODEL,
         word,
@@ -171,6 +218,8 @@ export default {
         analysis,
         notice: "هذا استنباط مساعد قابل للمراجعة، وليس تفسيراً قطعياً. راجع نص كل آية في المصحف."
       });
+      try { if (cacheKey) await caches.default.put(cacheKey, response.clone()); } catch {}
+      return response;
     } catch (error) {
       return json({ error: "تعذر إكمال التحليل حالياً.", detail: String(error?.message || error).slice(0, 300) }, 502);
     }

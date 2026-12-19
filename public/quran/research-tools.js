@@ -456,13 +456,52 @@ async function runWordMeaning(){
   if(!aiUrl){aiResult.textContent="تعذر تحديد رابط وكيل الاستنتاج السياقي. أعد بدء الدراسة ثم اضغط هذا الزر.";return}
   if(!/^https:\/\//.test(aiUrl)){aiResult.textContent="رابط الوكيل يجب أن يبدأ بـ https://";return}
   if(!hits.length){aiResult.textContent="لا توجد شواهد قرآنية مطابقة لإرسالها إلى الوكيل.";return}
-  if(hits.length>120){aiResult.textContent="عدد الآيات المطابقة "+hits.length+"، والحد الحالي للوكيل 120 آية في الدراسة الواحدة. ضيّق طريقة المطابقة أو قسّم الدراسة حتى لا يُسقط أي شاهد بصمت.";return}
-  aiButton.disabled=true;aiButton.textContent="جارٍ تحليل جميع السياقات…";aiResult.textContent="جارٍ إرسال الشواهد إلى الوكيل وتحليل كل موضع ثم مقارنتها…";
+  aiButton.disabled=true;aiButton.textContent="جارٍ تحليل جميع السياقات…";
   try{
-   const response=await fetch(aiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({word:q,root:rootCodes[0]||needle,edition:api()?.getEditions?.()?.[api()?.getCurrentKey?.()]?.name||"الرواية الحالية",verses:hits.map(({verse,indexes})=>({surah:verse.surah.name_ar,surahNumber:verse.surah.number,ayah:verse.number,matchedForms:indexes.map(i=>verse.words[i]),before:all[verse.index-1]?.text||"",text:verse.text,after:all[verse.index+1]?.text||""}))})});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok||!data.analysis)throw new Error((data.error||"تعذر الحصول على تحليل من الوكيل.")+(data.detail?" ("+data.detail+")":""));
-   aiResult.textContent=data.analysis+(data.notice?"\n\n"+data.notice:"");
+   const editionName=api()?.getEditions?.()?.[api()?.getCurrentKey?.()]?.name||"الرواية الحالية";
+   const rootCode=rootCodes[0]||needle;
+   const versePayload=({verse,indexes})=>({surah:verse.surah.name_ar,surahNumber:verse.surah.number,ayah:verse.number,matchedForms:indexes.map(i=>verse.words[i]),before:all[verse.index-1]?.text||"",text:verse.text,after:all[verse.index+1]?.text||""});
+   const postToWorker=async(body)=>{
+    const response=await fetch(aiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok||!data.analysis)throw new Error((data.error||"تعذر الحصول على تحليل من الوكيل.")+(data.detail?" ("+data.detail+")":""));
+    return data;
+   };
+   // الكلمات كثيرة المواضع تُقسَّم دفعات لا تتجاوز حد الوكيل، ثم تُدمج دراساتها
+   // في استنتاج واحد، حتى لا يُسقط أي شاهد وحتى تشمل الأداة كل الكلمات.
+   const CHUNK_SIZE=100;
+   const chunks=[];
+   for(let i=0;i<hits.length;i+=CHUNK_SIZE)chunks.push(hits.slice(i,i+CHUNK_SIZE));
+   const analyses=[];
+   for(let i=0;i<chunks.length;i++){
+    aiResult.textContent=chunks.length>1
+     ?"جارٍ تحليل الدفعة "+(i+1)+" من "+chunks.length+" ("+hits.length+" آية إجمالاً)… قد يستغرق هذا وقتاً أطول للكلمات كثيرة المواضع، فلا تضغط الزر مرة ثانية."
+     :"جارٍ إرسال الشواهد إلى الوكيل وتحليل كل موضع ثم مقارنتها…";
+    const data=await postToWorker({word:q,root:rootCode,edition:editionName,verses:chunks[i].map(versePayload)});
+    analyses.push(data.analysis);
+   }
+   let finalData;
+   if(analyses.length===1){
+    finalData={analysis:analyses[0],notice:"هذا استنباط مساعد قابل للمراجعة، وليس تفسيراً قطعياً. راجع نص كل آية في المصحف."};
+   }else{
+    // دمج هرمي: مجموعات من 6 دراسات مع مراجعها فقط، حتى لا يتضخم طلب الدمج
+    // للجذور الكبيرة جداً، ولا يُسقط أي مرجع في أي مستوى.
+    let level=analyses.map((analysis,i)=>({analysis,refs:chunks[i].map(({verse})=>verse.surah.name_ar+" "+verse.surah.number+":"+verse.number)}));
+    let round=0;
+    while(level.length>1){
+     round++;const next=[];
+     for(let i=0;i<level.length;i+=6){
+      const group=level.slice(i,i+6);
+      if(group.length===1){next.push(group[0]);continue}
+      aiResult.textContent="اكتمل تحليل الدفعات، وجارٍ دمجها هرمياً (مستوى "+round+")…";
+      const merged=await postToWorker({mode:"synthesize",word:q,root:rootCode,edition:editionName,analyses:group.map(x=>x.analysis),refs:group.flatMap(x=>x.refs)});
+      next.push({analysis:merged.analysis,refs:group.flatMap(x=>x.refs)});
+     }
+     level=next;
+    }
+    finalData={analysis:level[0].analysis,notice:"هذا استنباط مساعد قابل للمراجعة، وليس تفسيراً قطعياً. راجع نص كل آية في المصحف."};
+   }
+   aiResult.textContent=finalData.analysis+(finalData.notice?"\n\n"+finalData.notice:"");
   }catch(error){aiResult.textContent="تعذر إكمال الاستنتاج الآلي: "+error.message}
   aiButton.disabled=false;aiButton.textContent="استنتج المعنى من جميع السياقات";
  });
