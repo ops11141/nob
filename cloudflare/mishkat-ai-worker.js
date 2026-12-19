@@ -1,7 +1,7 @@
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ALLOWED_ORIGIN = "https://ops11141.github.io";
 const MAX_VERSES = 120;
-const BATCH_SIZE = 24;
+const BATCH_SIZE = 12;
 const MAX_BODY = 180_000;
 
 function json(data, status = 200, origin = ALLOWED_ORIGIN) {
@@ -20,10 +20,16 @@ function json(data, status = 200, origin = ALLOWED_ORIGIN) {
 
 function textFromResult(result) {
   if (typeof result === "string") return result;
-  if (typeof result?.response === "string") return result.response;
-  if (typeof result?.output_text === "string") return result.output_text;
-  if (typeof result?.result?.response === "string") return result.result.response;
-  return JSON.stringify(result);
+  const content = result?.choices?.[0]?.message?.content ?? result?.result?.choices?.[0]?.message?.content;
+  if (typeof content === "string" && content.trim()) return content;
+  if (Array.isArray(content)) {
+    const text = content.map(part => typeof part === "string" ? part : (part?.text || "")).join("").trim();
+    if (text) return text;
+  }
+  if (typeof result?.response === "string" && result.response.trim()) return result.response;
+  if (typeof result?.output_text === "string" && result.output_text.trim()) return result.output_text;
+  if (typeof result?.result?.response === "string" && result.result.response.trim()) return result.result.response;
+  throw new Error("Workers AI returned no readable analysis text.");
 }
 
 async function ask(env, system, user, maxTokens = 2200) {
@@ -34,7 +40,7 @@ async function ask(env, system, user, maxTokens = 2200) {
     ],
     temperature: 0.2,
     max_tokens: maxTokens,
-    reasoning_effort: "medium"
+    reasoning_effort: "low"
   });
   return textFromResult(result);
 }
@@ -56,12 +62,12 @@ async function analyzeBatch(env, payload, verses, batchNo, totalBatches) {
     "الرواية: " + payload.edition,
     "رقم الدفعة: " + batchNo + " من " + totalBatches,
     "حلّل كل شاهد دون إسقاط أي شاهد، واحتفظ بأرقام السور والآيات كما وردت.",
-    "لكل شاهد: حدّد صاحب الحال أو الفاعل، ومتعلَّق الكلمة، والحدث، وأثره أو نتيجته، والدلالة التي يسمح بها السياق، والبنية والتركيب، وما لا يمكن الجزم به.",
+    "لكل شاهد اكتب فقرة مركزة واحدة: صاحب الحال أو الفاعل، ومتعلَّق الكلمة، والحدث، وأثره أو نتيجته، والدلالة التي يسمح بها السياق، وما لا يمكن الجزم به. لا تكرر نص الآية كاملاً.",
     "في نهاية الدفعة: استخرج أوجه الاشتراك الأولية، والفروق، وأي شاهد لا ينسجم مع فرضية مشتركة.",
     "لا تكتب خلاصة نهائية للمادة كلها؛ ستأتي مرحلة مقارنة الدفعات.",
     JSON.stringify(verses)
   ].join("\n\n");
-  return ask(env, SYSTEM, user, 2600);
+  return ask(env, SYSTEM, user, 3600);
 }
 
 export default {
@@ -142,7 +148,7 @@ export default {
         "عدد الآيات التي شملها الفحص: " + safeVerses.length,
         "اكتب النتيجة بهذا الترتيب:",
         "1) نطاق الدراسة وعدد الشواهد.",
-        "2) تحليل كل موضع على حدة مع السورة والآية (لا تسقط أي موضع).",
+        "2) تحليل كل موضع على حدة مع السورة والآية في فقرة مركزة (لا تسقط أي موضع، ولا تكرر نصوص الآيات كاملة).",
         "3) أوجه الاشتراك التي تسندها الشواهد.",
         "4) أوجه الاختلاف بحسب السياق والصيغة والتركيب.",
         "5) الشواهد المخالفة أو التي تمنع تعميم معنى واحد.",
@@ -154,7 +160,7 @@ export default {
         ...notes.map((note, i) => "دفعة " + (i + 1) + ":\n" + note)
       ].join("\n\n");
 
-      const analysis = await ask(env, SYSTEM, finalPrompt, 5200);
+      const analysis = await ask(env, SYSTEM, finalPrompt, 9000);
       return json({
         ok: true,
         model: MODEL,
