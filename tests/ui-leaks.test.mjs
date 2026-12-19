@@ -176,7 +176,7 @@ const cases = [
   ["numeric", { "nq-hypothesis": "نسبة أعلى", "nq-observed": "82", "nq-trials": "114", "nq-p0": "0.6", "nq-tests": "3", "nq-alt": "two-sided" }],
   ["discover", { "ds-limit": "15" }],
   ["editions", { "ed-base": "hafs", "ed-other": "warsh", "ed-scope": "surah", "ed-surah": "2" }],
-  ["interactive", { "ni-surah": "28" }],
+  ["interactive", { "ni-surah": "74" }],
   ["saved", {}],
 ];
 for (const [tool, fields] of cases) {
@@ -185,5 +185,11 @@ for (const [tool, fields] of cases) {
   assert.doesNotMatch(text, /\[object Object\]|undefined|NaN/, tool + ": قيمة خام ظاهرة");
   assert.doesNotMatch(text, /\b(?:slx|root|lemma|G²|PMI|Jaccard|CSV|JSON|Markdown)\b/, tool + ": عنوان/رمز إنجليزي ظاهر");
   assert.doesNotMatch(text, /[$*{}<>|&~`#][A-Za-z]|[A-Za-z][$*{}<>|&~`#]/, tool + ": رمز Buckwalter ظاهر: " + text.slice(0, 200));
+  if (tool === "interactive") {
+    assert.match(text, /آية البيان المخترقة للإيقاع/, "interactive: عنوان آية البيان مفقود");
+    assert.match(text, /الآية \d+ من سورة/, "interactive: رقم آية البيان مفقود");
+    assert.match(text, /\d+\.\d مرة وسيط/, "interactive: نسبة الاختراق مفقودة");
+    assert.match(text, /أشد خمس سور اختراقًا/, "interactive: قائمة أشد خمس سور مفقودة");
+  }
 }
 console.log("ui leaks ok:", cases.length, "tools rendered, version", [...versions][0]);

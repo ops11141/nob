@@ -1,6 +1,6 @@
-import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261219-1020";
-import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261219-1020";
-import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261219-1020";
+import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261219-1028";
+import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261219-1028";
+import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261219-1028";
 const groups=[
 {title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
@@ -894,8 +894,12 @@ function renderInteractiveNetwork(vs){
    const pos=i*(lengths.length-1)/63,lo=Math.floor(pos),hi=Math.min(lengths.length-1,lo+1);
    return (lengths[lo]+(lengths[hi]-lengths[lo])*(pos-lo))/Math.max(1e-9,mean);
   });
+  const sorted=[...lengths].sort((a,b)=>a-b);
+  const median=sorted.length?(sorted.length%2?sorted[(sorted.length-1)/2]:(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2):0;
+  const spikeIndex=lengths.indexOf(Math.max(0,...lengths));
+  const spike={ayah:ayahs[spikeIndex],index:spikeIndex,words:lengths[spikeIndex]||0,median,ratio:median?(lengths[spikeIndex]||0)/median:0};
   return {surah,ayahs:lengths.length,lengths,words,letters,mean,density:words?letters/words:0,
-   delta:letters-(4.1088*words+1.1607*lengths.length),sample};
+   delta:letters-(4.1088*words+1.1607*lengths.length),sample,spike};
  });
  bySurah.forEach(item=>{
   item.nearest=bySurah.filter(x=>x!==item).map(x=>{
@@ -918,7 +922,7 @@ function renderInteractiveNetwork(vs){
  const xs=pos.map(p=>p.x),ys=pos.map(p=>p.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
  const X=p=>60+(p.x-minX)/Math.max(1e-9,maxX-minX)*880, Y=p=>60+(p.y-minY)/Math.max(1e-9,maxY-minY)*880;
  let selected=Math.min(114,Math.max(1,num("ni-surah")||28));
- const o=out("نسخة تفاعلية","شبكة روابط أشكال السور الـ114. انقر سورة لإبرازها وروابطها وعرض بصمتها العددية وشكلها الهندسي. القاعدة: عدد الكلمات وعدد الحروف فقط.");
+ const o=out("نسخة تفاعلية","شبكة روابط أشكال السور الـ114. انقر سورة لإبرازها وروابطها وعرض بصمتها العددية وشكلها الهندسي. القاعدة: عدد الكلمات وعدد الحروف فقط. وفي لوحة كل سورة تظهر «آية البيان المخترقة للإيقاع»: أطول آية فيها مقيسة إلى وسيط أطوال آياتها، فكلما ارتفعت النسبة دلّت على آية بيان طويلة تخترق إيقاع سورة قصيرة الآيات، وهو نمط بنيوي وصفي لا يثبت قصدًا.");
  const controls=el("div","ni-controls");
  const zoomIn=el("button","tool-button","تكبير"),zoomOut=el("button","tool-button","تصغير"),reset=el("button","tool-button","إعادة العرض");
  controls.append(zoomIn,zoomOut,reset);o.append(controls);
@@ -928,7 +932,9 @@ function renderInteractiveNetwork(vs){
  function polar(item){
   const max=Math.max(1,...item.lengths),cx=110,cy=110,R=92;
   const pts=item.lengths.map((len,i)=>{const a=i/item.lengths.length*Math.PI*2-Math.PI/2,r=len/max*R;return (cx+Math.cos(a)*r).toFixed(1)+","+(cy+Math.sin(a)*r).toFixed(1)}).join(" ");
-  return '<svg class="ni-polar" viewBox="0 0 220 220"><circle cx="110" cy="110" r="92" class="ni-ring"/><polygon points="'+pts+'" class="ni-shape"/></svg>';
+  const si=item.spike.index,sa=si/item.lengths.length*Math.PI*2-Math.PI/2,sr=item.spike.words/max*R;
+  const sx=(cx+Math.cos(sa)*sr).toFixed(1),sy=(cy+Math.sin(sa)*sr).toFixed(1);
+  return '<svg class="ni-polar" viewBox="0 0 220 220"><circle cx="110" cy="110" r="92" class="ni-ring"/><polygon points="'+pts+'" class="ni-shape"/><circle cx="'+sx+'" cy="'+sy+'" r="7" class="ni-spike-dot"/></svg>';
  }
  function draw(){
   const selItem=bySurah[selected-1],near=new Set(selItem.nearest.map(n=>n.item.surah.number));
@@ -954,8 +960,27 @@ function renderInteractiveNetwork(vs){
    el("h4","research-subtitle","أقرب ثلاث سور شكلًا"),
    table(["السورة","درجة التشابه","مسافة الشكل"],item.nearest.map(n=>[n.item.surah.number+" — "+n.item.surah.name_ar,fmt(n.similarity*100,1)+"٪",fmt(n.dist,3)])),
    el("h4","research-subtitle","الشكل الهندسي القطبي"),
-   el("p","research-note","بعد كل نقطة عن المركز يساوي عدد كلمات آيتها، والآيات مرتبة حول الدائرة بترتيب المصحف.")
+   el("p","research-note","بعد كل نقطة عن المركز يساوي عدد كلمات آيتها، والآيات مرتبة حول الدائرة بترتيب المصحف. النقطة الحمراء هي موضع آية البيان المخترقة للإيقاع في الشكل.")
   );
+  const spikeBox=el("section","ni-spike");
+  spikeBox.append(
+   el("h4","research-subtitle","آية البيان المخترقة للإيقاع"),
+   el("p","","الآية "+item.spike.ayah.number+" من سورة "+item.surah.name_ar+": "+item.spike.words+" كلمة، أي "+fmt(item.spike.ratio,1)+" مرة وسيط أطوال آيات السورة ("+fmt(item.spike.median,1)+" كلمات)."),
+   el("p","ni-spike-text","﴿"+item.spike.ayah.text+"﴾ ("+item.surah.name_ar+" "+item.spike.ayah.number+")")
+  );
+  details.append(spikeBox);
+  const topSpikes=[...bySurah].sort((a,b)=>b.spike.ratio-a.spike.ratio).slice(0,5);
+  const topBox=el("section","ni-top-spikes");
+  topBox.append(el("h4","research-subtitle","أشد خمس سور اختراقًا للإيقاع في المصحف"));
+  const topList=el("div","ni-top-list");
+  topSpikes.forEach(x=>{
+   const b=el("button","tool-button ni-top-button",x.surah.number+" — "+x.surah.name_ar+" · الآية "+x.spike.ayah.number+" · "+fmt(x.spike.ratio,1)+" مرة");
+   b.type="button";
+   b.onclick=()=>{selected=x.surah.number;const sel=R("ni-surah");if(sel)sel.value=String(selected);draw()};
+   topList.append(b);
+  });
+  topBox.append(topList,el("p","research-note","انقر أي سورة للانتقال إليها. هذا نمط بنيوي وصفي في أطوال الآيات، لا يثبت وحده معنى أو قصدًا."));
+  details.append(topBox);
   const holder=el("div","ni-polar-wrap");holder.innerHTML=polar(item);details.append(holder);
   if(wrap.querySelectorAll){
    wrap.querySelectorAll("[data-surah]").forEach(node=>{

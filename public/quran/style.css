@@ -323,4 +323,9 @@ footer{color:#8f897b;border-top-color:#39382f}
 .ni-polar{width:min(320px,80vw);height:auto}
 .ni-ring{fill:none;stroke:#484435;stroke-width:1}
 .ni-shape{fill:rgba(26,127,100,.35);stroke:#d6bd83;stroke-width:2}
+.ni-spike{margin-top:14px;padding:12px;border:1px solid #7a3b32;border-radius:12px;background:#241b18}
+.ni-spike-text{font-size:16px;line-height:2;color:#f3e9d2}
+.ni-spike-dot{fill:#e74c3c;stroke:#fff;stroke-width:2}
+.ni-top-spikes{margin-top:14px}
+.ni-top-list{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:640px){.ni-svg{height:62vh}.ni-label{font-size:17px}}
