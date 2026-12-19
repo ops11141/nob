@@ -33,16 +33,21 @@ function textFromResult(result) {
 }
 
 async function ask(env, system, user, maxTokens = 2200) {
-  const result = await env.AI.run(MODEL, {
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: user }
-    ],
-    temperature: 0.2,
-    max_tokens: maxTokens,
-    reasoning_effort: "low"
-  });
-  return textFromResult(result);
+  let lastError;
+  for (const limit of [maxTokens, maxTokens + 5000]) {
+    const result = await env.AI.run(MODEL, {
+      messages: [
+        { role: "system", content: system + "\nاكتب النتيجة النهائية مباشرة بإيجاز منظم، ولا تستهلك الإخراج في تفكير مطوّل أو تكرار." },
+        { role: "user", content: user }
+      ],
+      temperature: 0.2,
+      max_tokens: limit,
+      reasoning_effort: "low"
+    });
+    try { return textFromResult(result); }
+    catch (error) { lastError = error; }
+  }
+  throw lastError || new Error("Workers AI returned no readable analysis text.");
 }
 
 const SYSTEM = `أنت مساعد بحث لغوي قرآني يعمل بمنهج استقراء القرآن بالقرآن.
@@ -67,7 +72,7 @@ async function analyzeBatch(env, payload, verses, batchNo, totalBatches) {
     "لا تكتب خلاصة نهائية للمادة كلها؛ ستأتي مرحلة مقارنة الدفعات.",
     JSON.stringify(verses)
   ].join("\n\n");
-  return ask(env, SYSTEM, user, 3600);
+  return ask(env, SYSTEM, user, 6000);
 }
 
 export default {

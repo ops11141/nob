@@ -461,7 +461,7 @@ async function runWordMeaning(){
   try{
    const response=await fetch(aiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({word:q,root:rootCodes[0]||needle,edition:api()?.getEditions?.()?.[api()?.getCurrentKey?.()]?.name||"الرواية الحالية",verses:hits.map(({verse,indexes})=>({surah:verse.surah.name_ar,surahNumber:verse.surah.number,ayah:verse.number,matchedForms:indexes.map(i=>verse.words[i]),before:all[verse.index-1]?.text||"",text:verse.text,after:all[verse.index+1]?.text||""}))})});
    const data=await response.json().catch(()=>({}));
-   if(!response.ok||!data.analysis)throw new Error(data.error||"تعذر الحصول على تحليل من الوكيل.");
+   if(!response.ok||!data.analysis)throw new Error((data.error||"تعذر الحصول على تحليل من الوكيل.")+(data.detail?" ("+data.detail+")":""));
    aiResult.textContent=data.analysis+(data.notice?"\n\n"+data.notice:"");
   }catch(error){aiResult.textContent="تعذر إكمال الاستنتاج الآلي: "+error.message}
   aiButton.disabled=false;aiButton.textContent="استنتج المعنى من جميع السياقات";
