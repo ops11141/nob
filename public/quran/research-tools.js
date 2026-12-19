@@ -7,6 +7,7 @@ const groups=[
 const R=id=>document.getElementById(id), norm=s=>String(s||"").normalize("NFC").replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").trim();
 const stop=new Set("من في على الى عن ما لا ان هو هي هم هن كان كانت ثم قد يا هذا هذه ذلك تلك الذي التي الذين".split(" "));
 let chosen=null;
+const DEFAULT_WORD_AI_URL="https://mishkat-quran-ai.ops11141.workers.dev";
 function api(){return window.MishkatData}
 function mushaf(){return api()?.getMushaf?.()||null}
 function verses(){
@@ -28,7 +29,7 @@ function fillSurahs(){
 }
 function markup(k){
  const run='<button type="button" class="button gold" id="research-run">تنفيذ التحليل</button>';
- if(k==="meaning")return '<div class="meaning-intro"><b>تفسير الكلمة من سياقاتها في القرآن</b><p>المنهج واحد لكل كلمة: نجمع جميع مواضع الجذر، ونحدد في كل آية صاحب الحال أو الفاعل ومتعلَّق الكلمة والحدث وأثره، ثم نقارن المواضع لاستخراج القاسم المشترك والفروق والاستثناءات. بعد ذلك فقط يأتي مستطيل مستقل أسفل الدراسة لما تذكره المعاجم.</p><ol class="meaning-method"><li>جمع الشواهد</li><li>تحليل كل سياق</li><li>تحديد المتعلَّق</li><li>المقارنة والاستنتاج</li><li>المعاجم في خانة منفصلة</li></ol></div>'+field("الكلمة أو الجذر المراد دراسته","wm-q","مثال: أسف أو سلخ أو نسلخ")+'<label class="research-field">طريقة المطابقة<select id="wm-mode"><option value="root" selected>الجذر وجميع مشتقاته — الموصى به</option><option value="exact">اللفظ المطابق بعد إزالة التشكيل</option><option value="contains">كل لفظ يحتوي على الكلمة</option></select></label>'+field("رابط وكيل الاستنتاج السياقي بالذكاء الاصطناعي (اختياري)","wm-ai-url","https://…workers.dev")+'<p class="research-note">ابدأ بالجذر أو بأي صيغة قرآنية منه. البحث الجذري يعتمد الفهرس الصرفي، ولا يضم كلمات لمجرد تشابه الحروف. رابط الوكيل يُحفظ في متصفحك فقط، ولا تُرسل الشواهد إليه إلا عند ضغط زر الاستنتاج.</p><button type="button" class="button gold" id="research-run">ابدأ الدراسة القرآنية</button>';
+ if(k==="meaning")return '<div class="meaning-intro"><b>تفسير الكلمة من سياقاتها في القرآن</b><p>المنهج واحد لكل كلمة: نجمع جميع مواضع الجذر، ونحدد في كل آية صاحب الحال أو الفاعل ومتعلَّق الكلمة والحدث وأثره، ثم نقارن المواضع لاستخراج القاسم المشترك والفروق والاستثناءات. بعد ذلك فقط يأتي مستطيل مستقل أسفل الدراسة لما تذكره المعاجم.</p><ol class="meaning-method"><li>جمع الشواهد</li><li>تحليل كل سياق</li><li>تحديد المتعلَّق</li><li>المقارنة والاستنتاج</li><li>المعاجم في خانة منفصلة</li></ol></div>'+field("الكلمة أو الجذر المراد دراسته","wm-q","مثال: أسف أو سلخ أو نسلخ")+'<label class="research-field">طريقة المطابقة<select id="wm-mode"><option value="root" selected>الجذر وجميع مشتقاته — الموصى به</option><option value="exact">اللفظ المطابق بعد إزالة التشكيل</option><option value="contains">كل لفظ يحتوي على الكلمة</option></select></label>'+field("رابط وكيل الاستنتاج السياقي بالذكاء الاصطناعي (مربوط افتراضيًا)","wm-ai-url","https://…workers.dev")+'<p class="research-note">ابدأ بالجذر أو بأي صيغة قرآنية منه. البحث الجذري يعتمد الفهرس الصرفي، ولا يضم كلمات لمجرد تشابه الحروف. وكيل الاستنتاج مربوط افتراضيًا، ولا تُرسل الشواهد إليه إلا عند ضغط زر الاستنتاج.</p><button type="button" class="button gold" id="research-run">ابدأ الدراسة القرآنية</button>';
  if(k==="root")return field("كلمة أو صيغة قرآنية","rt-q","مثال: السامري")+run;
  if(k==="lemma")return field("الكلمة","lm-q","مثال: قلم")+run;
  if(k==="trace")return field("كلمة أو جزء من كلمة","tr-q","مثال: قلم")+sel("نطاق البحث","tr-surah")+run;
@@ -54,7 +55,7 @@ function openTool(k){
  R("research-workspace").hidden=false;R("research-title").textContent=item[1];R("research-description").textContent=k==="smart"?"استكشاف آلي شامل للأنماط اللفظية والإحصائية في نص المصحف المحمّل.": "أداة تحليل مستقلة على نص الرواية المحمّلة.";
  document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===k));
  closeDrawer();R("research-body").innerHTML='<div class="research-form">'+markup(k)+'</div><div id="research-output" class="research-output"><p class="research-note">حمّل الرواية أولاً ثم نفّذ التحليل.</p></div>';
- fillSurahs();if(R("wm-ai-url"))R("wm-ai-url").value=localStorage.getItem("mishkat-word-ai-url")||"";if(mushaf())msg("جاهز للتحليل على النص المحمّل.");
+ fillSurahs();if(R("wm-ai-url"))R("wm-ai-url").value=localStorage.getItem("mishkat-word-ai-url")||DEFAULT_WORD_AI_URL;if(mushaf())msg("جاهز للتحليل على النص المحمّل.");
  if(k==="editions")renderEditions();if(k==="saved")renderSaved();
  if(k==="story")fillStoryPeople();
  R("research-run")?.addEventListener("click",()=>run(k));
@@ -306,7 +307,7 @@ function renderStoryExplorer(){
 }
 
 async function runWordMeaning(){
- const q=val("wm-q"),mode=val("wm-mode")||"exact",aiUrl=val("wm-ai-url").replace(/\/$/,"");
+ const q=val("wm-q"),mode=val("wm-mode")||"exact",aiUrl=(val("wm-ai-url")||DEFAULT_WORD_AI_URL).replace(/\/$/,"");
  if(aiUrl)localStorage.setItem("mishkat-word-ai-url",aiUrl);
  if(!q){msg("اكتب كلمة أولاً.");return}
  const d=mushaf();if(!d){msg("حمّل الرواية أولاً.");return}
@@ -448,11 +449,11 @@ async function runWordMeaning(){
  }
  const aiBox=el("section","meaning-ai-box");
  aiBox.append(el("h4","research-subtitle","الاستنتاج الآلي من جميع السياقات"));
- aiBox.append(el("p","research-note","عند ربط وكيل Cloudflare، تُرسل إليه الآيات المطابقة وسياقها القريب فقط ليحلل كل موضع، ويحدد المتعلَّق، ويقارن المواضع، ويستخرج القاسم المشترك والفروق والاستثناءات. لا تُستخدم المعاجم في هذا الاستنتاج؛ فهي في المستطيل المنفصل أسفل الدراسة."));
+ aiBox.append(el("p","research-note","وكيل Cloudflare مربوط افتراضيًا؛ وعند ضغط الزر تُرسل إليه الآيات المطابقة وسياقها القريب فقط ليحلل كل موضع، ويحدد المتعلَّق، ويقارن المواضع، ويستخرج القاسم المشترك والفروق والاستثناءات. لا تُستخدم المعاجم في هذا الاستنتاج؛ فهي في المستطيل المنفصل أسفل الدراسة."));
  const aiButton=el("button","button gold","استنتج المعنى من جميع السياقات");aiButton.type="button";
  const aiResult=el("div","meaning-ai-result","لم يُطلب الاستنتاج الآلي بعد.");aiResult.setAttribute("aria-live","polite");
  aiButton.addEventListener("click",async()=>{
-  if(!aiUrl){aiResult.textContent="أضف رابط وكيل الاستنتاج السياقي في أعلى الأداة أولاً، ثم أعد بدء الدراسة واضغط هذا الزر.";return}
+  if(!aiUrl){aiResult.textContent="تعذر تحديد رابط وكيل الاستنتاج السياقي. أعد بدء الدراسة ثم اضغط هذا الزر.";return}
   if(!/^https:\/\//.test(aiUrl)){aiResult.textContent="رابط الوكيل يجب أن يبدأ بـ https://";return}
   if(!hits.length){aiResult.textContent="لا توجد شواهد قرآنية مطابقة لإرسالها إلى الوكيل.";return}
   if(hits.length>120){aiResult.textContent="عدد الآيات المطابقة "+hits.length+"، والحد الحالي للوكيل 120 آية في الدراسة الواحدة. ضيّق طريقة المطابقة أو قسّم الدراسة حتى لا يُسقط أي شاهد بصمت.";return}
