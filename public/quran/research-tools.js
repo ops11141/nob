@@ -290,7 +290,7 @@ async function runSmartExplorer(){
   const scan=discoveryScan(verseRecords(vs),{morph:await morphParallel(vs),limit:8,cooccurrenceLimit:8,rareLimit:8,surahRelationLimit:5});
   const card=smartFinding("مسح اكتشاف مرتب بقوة الدليل","اكتشاف استكشافي","اقترانات قوية وصيغ نادرة وعلاقات سور، مع شواهد وحدود. هذا مولّد فرضيات لا مختبِرها؛ التأكيد بفرضية مسبقة ونموذج صفري وتصحيح تعدد الاختبارات.");
   if(scan.strongCooccurrences?.length)card.append(table(["اللفظان","آيات مشتركة","المتوقع","G²","شواهد"],scan.strongCooccurrences.map(r=>[r.termA+" + "+r.termB,r.count,fmt(r.expected,1),fmt(r.logLikelihood,1),refsVerses(r.refs,vs,2)])));
-  if(scan.surahRelations?.length)card.append(table(["علاقة سورتين","عناصر مميزة مشتركة","الدرجة"],scan.surahRelations.map(r=>[r.surahA+" ↔ "+r.surahB,(r.sharedDistinctive||[]).slice(0,6).map(x=>featureLabel(x.value)).join("، "),fmt(r.score,3)])));
+  if(scan.surahRelations?.length)card.append(table(["علاقة سورتين","عناصر مميزة مشتركة","الدرجة"],scan.surahRelations.map(r=>[(d.surahs[r.surahA-1]?.name_ar||r.surahA)+" ↔ "+(d.surahs[r.surahB-1]?.name_ar||r.surahB),(r.sharedDistinctive||[]).slice(0,6).map(x=>featureLabel(x.value)).join("، "),fmt(r.score,3)])));
   card.append(el("p","research-note","فرضية مضادة للفحص: قد يعلو الاقتران لمجرد كثرة الأزواج الممكنة ("+(scan.multipleTesting?.possiblePairs??"—")+" زوجاً)؛ قارن بتبديل عشوائي قبل أي استنتاج."));
   output.append(card);
  }catch{}
@@ -814,7 +814,7 @@ async function run(k){
   o.append(el("h4","research-subtitle","صيغ نادرة"));
   o.append(table(["الصيغة","الورود","شواهد"],(scan.rareForms||[]).slice(0,limit).map(r=>[r.term||r.form||r.text||"",r.count??"", refsVerses(r.refs,vs,2)])));
   if(scan.rareRoots?.length){o.append(el("h4","research-subtitle","جذور نادرة (حفص)"));o.append(table(["الجذر","الورود","شواهد"],scan.rareRoots.slice(0,limit).map(r=>[featureLabel(r.value||r.root||r.term||""),r.count??"",refsVerses(r.refs,vs,2)])))}
-  if(scan.surahRelations?.length){o.append(el("h4","research-subtitle","علاقات سور بتشابه البصمات"));o.append(table(["السورتان","عناصر مشتركة مميزة","الدرجة"],scan.surahRelations.slice(0,10).map(r=>[(r.surahA??r.a??"")+" ↔ "+(r.surahB??r.b??""),(r.sharedDistinctive||r.shared||[]).slice(0,8).map(x=>featureLabel(x.value||x)).join("، "),fmt(r.score,3)])))}
+  if(scan.surahRelations?.length){o.append(el("h4","research-subtitle","علاقات سور بتشابه البصمات"));o.append(table(["السورتان","عناصر مشتركة مميزة","الدرجة"],scan.surahRelations.slice(0,10).map(r=>[(d.surahs[(r.surahA??r.a)-1]?.name_ar||r.surahA||r.a||"")+" ↔ "+(d.surahs[(r.surahB??r.b)-1]?.name_ar||r.surahB||r.b||""),(r.sharedDistinctive||r.shared||[]).slice(0,8).map(x=>featureLabel(x.value||x)).join("، "),fmt(r.score,3)])))}
   saveButton("لوحة الاكتشاف","مسح استكشافي؛ أقوى اقتران: "+(((scan.strongCooccurrences||[])[0]?.termA||"")+" + "+((scan.strongCooccurrences||[])[0]?.termB||"")));return;
  }
  if(k==="editions"){
