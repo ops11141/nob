@@ -348,7 +348,11 @@ footer{color:#8f897b;border-top-color:#39382f}
 .ni2-stages,.ni2-examples{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .ni2-stage-btn,.ni2-example-btn{font-size:16px;padding:10px 18px;border-width:2px}
 .ni2-legend{margin:10px 0;font-size:15px;color:#eee5d4}
-.ni2-wrap{border:1px solid #484435;border-radius:12px;background:#171a15;overflow:hidden}
+.ni2-wrap{border:1px solid #484435;border-radius:12px;background:#171a15;overflow:hidden;padding:6px 10px}
+.ni2-bar{cursor:pointer}
+.ni2-verse-top{margin:12px 0;padding:16px;border:2px solid #d6bd83;border-radius:12px;background:#252820}
+.ni2-verse-head{margin:0 0 8px;font-size:17px;font-weight:700;color:#d6bd83;line-height:1.9}
+.ni2-verse-text{margin:0;font-size:21px;line-height:2.2;color:#f3e9d2}
 .ni2-svg{width:100%;height:auto;display:block}
 .ni2-axis{stroke:#8a8271;stroke-width:2}
 .ni2-axis-label{fill:#d8cfbd;font:600 19px "IBM Plex Sans Arabic",sans-serif}

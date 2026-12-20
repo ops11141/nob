@@ -197,6 +197,11 @@ for (const [tool, fields] of cases) {
     assert.match(text, /الروايات السبع/, "interactive2: الروايات مفقودة");
     assert.match(text, /لمن يريد التفاصيل/, "interactive2: قسم التفاصيل مفقود");
     assert.doesNotMatch(text, /سبيرمان|الربيع الثالث|تضمين طيفي/, "interactive2: مصطلح إحصائي في الواجهة");
+    assert.match(text, /أطول آية في سورة/, "interactive2: عنوان نص أطول آية فوق الشريط مفقود");
+    assert.match(text, /﴿[^﴾]+﴾/, "interactive2: نص الآية فوق الشريط مفقود");
+    assert.match(toolsJs, /const X=r=>920-\(r-1\)\/113\*840/, "interactive2: هامش رسم الخطين مفقود");
+    assert.match(toolsJs, /clampX/, "interactive2: حصر تسميات الطرفين مفقود");
+    assert.doesNotMatch(toolsJs, /x="990"[^>]*ni2-axis-label/, "interactive2: تسمية محور عند الحافة تقص");
   }
   if (tool === "interactive") {
     assert.match(text, /آية البيان المخترقة للإيقاع/, "interactive: عنوان آية البيان مفقود");

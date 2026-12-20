@@ -1,6 +1,6 @@
-import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261220-1200";
-import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261220-1200";
-import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261220-1200";
+import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261220-1215";
+import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261220-1215";
+import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261220-1215";
 const groups=[
 {title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
@@ -987,12 +987,12 @@ function renderNumbersOrder(vs){
   const within=items.filter((x,i)=>Math.abs(ranks[i]-x.famous)<=20).length;
   const stageOk=items.filter((x,i)=>stageOf(ranks[i])===stageOf(x.famous)).length;
   featInfo.replaceChildren(el("p","ni2-sentence","القياس: "+label[1]+"، "+label[2]+". بهذا القياس وقعت "+stageOk+" سورة من 114 في مرحلتها الصحيحة، و"+within+" سورة قرب موضعها المشهور، ومتوسط بعدها عنه "+meanDiff.toFixed(0)+" خطوة. التخمين العشوائي يضع نحو 28 سورة فقط في مرحلتها."));
-  const X=r=>980-(r-1)/113*960;
+  const X=r=>920-(r-1)/113*840;
   let svg='<svg class="ni2-svg" viewBox="0 0 1000 320" role="img">';
-  svg+='<text x="990" y="34" class="ni2-axis-label" text-anchor="end">الترتيب المشهور: البداية يمينًا</text>';
-  svg+='<line x1="20" y1="70" x2="980" y2="70" class="ni2-axis"/>';
-  svg+='<line x1="20" y1="250" x2="980" y2="250" class="ni2-axis"/>';
-  svg+='<text x="990" y="292" class="ni2-axis-label" text-anchor="end">ترتيب الأرقام: البداية يمينًا</text>';
+  svg+='<text x="500" y="34" class="ni2-axis-label" text-anchor="middle">الترتيب المشهور: البداية يمينًا</text>';
+  svg+='<line x1="80" y1="70" x2="920" y2="70" class="ni2-axis"/>';
+  svg+='<line x1="80" y1="250" x2="920" y2="250" class="ni2-axis"/>';
+  svg+='<text x="500" y="292" class="ni2-axis-label" text-anchor="middle">ترتيب الأرقام: البداية يمينًا</text>';
   RHYTHM_STAGES.forEach(x=>{svg+='<rect x="'+X(x.to).toFixed(1)+'" y="52" width="'+(X(x.from)-X(x.to)).toFixed(1)+'" height="36" fill="'+x.color+'" opacity="0.16"/>';
    svg+='<rect x="'+X(x.to).toFixed(1)+'" y="232" width="'+(X(x.from)-X(x.to)).toFixed(1)+'" height="36" fill="'+x.color+'" opacity="0.16"/>'});
   items.forEach((item,i)=>{
@@ -1005,8 +1005,9 @@ function renderNumbersOrder(vs){
    svg+='<circle cx="'+X(item.famous).toFixed(1)+'" cy="70" r="'+r+'" fill="'+st.color+'"/>';
    svg+='<circle cx="'+X(ranks[i]).toFixed(1)+'" cy="250" r="'+r+'" fill="'+st.color+'"/>';
    if(isSel){
-    svg+='<text x="'+X(item.famous).toFixed(1)+'" y="46" class="ni2-sel-label">'+item.surah.name_ar+" "+item.famous+'</text>';
-    svg+='<text x="'+X(ranks[i]).toFixed(1)+'" y="282" class="ni2-sel-label">'+item.surah.name_ar+" "+ranks[i]+'</text>';
+    const clampX=v=>Math.max(120,Math.min(880,v));
+    svg+='<text x="'+clampX(X(item.famous)).toFixed(1)+'" y="46" class="ni2-sel-label">'+item.surah.name_ar+" "+item.famous+'</text>';
+    svg+='<text x="'+clampX(X(ranks[i])).toFixed(1)+'" y="282" class="ni2-sel-label">'+item.surah.name_ar+" "+ranks[i]+'</text>';
    }
    svg+='</g>';
   });
@@ -1038,7 +1039,7 @@ function renderNumbersOrder(vs){
  o.append(hypWrap);
  // داخل السورة
  o.append(el("h4","research-subtitle","داخل السورة: شريط أطوال الآيات"));
- o.append(el("p","research-note","كل عمود آية، وارتفاعه عدد كلماتها. العمود الأحمر أطول آية في السورة، آية البيان المخترقة للإيقاع. اختر سورة من القائمة أو انقرها في الرسم."));
+ o.append(el("p","research-note","كل عمود آية، وارتفاعه عدد كلماتها. العمود الأحمر أطول آية في السورة، آية البيان المخترقة للإيقاع، ونصها مكتوب فوق الشريط. انقر أي عمود لترى نص آيته فوق الشريط، أو اختر سورة من القائمة."));
  const selWrap=el("div","ni2-stages");
  const sel=document.createElement("select");sel.className="ni2-select";
  d.surahs.forEach(s=>{const op=document.createElement("option");op.value=String(s.number);
@@ -1046,21 +1047,32 @@ function renderNumbersOrder(vs){
  sel.value=String(selected);
  sel.onchange=()=>{selected=Number(sel.value);draw();drawStrip()};
  selWrap.append(sel);o.append(selWrap);
+ const stripVerse=el("div","ni2-verse-top");o.append(stripVerse);
  const strip=el("div","ni2-wrap");o.append(strip);
  const stripInfo=el("div","ni2-explain");o.append(stripInfo);
+ let stripAyah=null,stripSurah=null;
  function drawStrip(){
   sel.value=String(selected);
   const item=items[selected-1],lens=item.lengthsRaw;
   const max=Math.max(...lens,1),maxIdx=lens.indexOf(max);
-  const W=1000,H=240,bw=W/Math.max(lens.length,1);
+  if(stripSurah!==selected||stripAyah===null||stripAyah>=lens.length){stripAyah=maxIdx;stripSurah=selected}
+  const verse=item.ayahs[stripAyah];
+  const isLongest=stripAyah===maxIdx;
+  stripVerse.replaceChildren(
+   el("p","ni2-verse-head",(isLongest?"أطول آية في سورة ":"آية من سورة ")+item.surah.name_ar+"، الآية "+(stripAyah+1)+"، عدد كلماتها "+lens[stripAyah]+" كلمة:"),
+   el("p","ni2-verse-text","﴿"+(verse?verse.text:"")+"﴾"));
+  const W=1000,H=240,plotW=840,bw=plotW/Math.max(lens.length,1);
   let svg='<svg class="ni2-svg" viewBox="0 0 '+W+" "+H+'" role="img">';
   lens.forEach((len,i)=>{
    const h=Math.max(3,len/max*(H-50));
-   svg+='<rect x="'+(W-(i+1)*bw).toFixed(1)+'" y="'+(H-30-h).toFixed(1)+'" width="'+Math.max(1,bw-1).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+(i===maxIdx?"#e74c3c":"#2ecc71")+'" opacity="0.85"/>';
+   const fill=i===maxIdx?"#e74c3c":i===stripAyah?"#f1c40f":"#2ecc71";
+   svg+='<rect class="ni2-bar" data-ayah="'+i+'" x="'+(920-(i+1)*bw).toFixed(1)+'" y="'+(H-30-h).toFixed(1)+'" width="'+Math.max(1,bw-1).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+fill+'" opacity="0.9"/>';
   });
   const stripLabel="سورة "+item.surah.name_ar+": "+lens.length+" آية، تبدأ يمينًا";
-  svg+='<text x="990" y="'+(H-8)+'" class="ni2-axis-label" text-anchor="end">'+stripLabel+"</text>";
+  svg+='<text x="500" y="'+(H-8)+'" class="ni2-axis-label" text-anchor="middle">'+stripLabel+"</text>";
   svg+='</svg>';strip.innerHTML=svg;
+  const bars=strip.querySelectorAll?strip.querySelectorAll(".ni2-bar"):[];
+  bars.forEach(b=>{b.addEventListener("click",()=>{stripAyah=Number(b.dataset.ayah);drawStrip()})});
   const sorted=[...lens].sort((a,b)=>a-b);
   const median=sorted.length?sorted[Math.floor(sorted.length/2)]:0;
   stripInfo.replaceChildren(el("p","ni2-sentence","سورة "+item.surah.name_ar+": آيتها المعتادة نحو "+median+" كلمات، وأطول آياتها الآية "+(maxIdx+1)+" بعدد "+max+" كلمة"+(median?"، أي "+(max/median).toFixed(1)+" مرة قدر المعتادة":"")+"."));
