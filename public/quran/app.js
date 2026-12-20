@@ -5,7 +5,7 @@ const EDITIONS={
   bazzi:{name:"البزي عن ابن كثير",key:"bazzi"}
 };
 const DATA_ROOT="https://raw.githubusercontent.com/quran-ws/quran-text/b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/mushaf/";
-const MORPH_URL="./data/morph-index-hafs.json?v=20261219-1040";
+const MORPH_URL="./data/morph-index-hafs.json?v=20261220-1020";
 const $=id=>document.getElementById(id);
 let mushaf=null,morphData=null,currentKey="hafs",cache={},lastMatches=[],lastQuery="",lastSource="",relatedIndex=null;
 const markPattern=/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g;
@@ -243,7 +243,7 @@ async function renderSearch(query,mode){
   if(!query.trim()){root.textContent="اكتب كلمة للبحث.";return;}
   if(mode==="query"){
     try{
-      const core=await import("./research-core.js?v=20261219-1040");
+      const core=await import("./research-core.js?v=20261220-1020");
       const morph=currentKey==="hafs"?await loadMorphology().catch(()=>null):null;
       const verses=[];for(let i=0;i<mushaf.ayah_starts.length;i++){const a=ayahRecord(mushaf,i);verses.push({ref:a.surah.number+":"+a.number,surah:a.surah,number:a.number,start:a.start,words:a.words,text:a.words.join(" ")})}
       const result=core.searchVerses(verses,morph,query);

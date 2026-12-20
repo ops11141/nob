@@ -337,3 +337,28 @@ footer{color:#8f897b;border-top-color:#39382f}
 .ni-slider{flex:1;min-width:160px}
 .ni-legend-row{display:flex;gap:8px;align-items:flex-start;line-height:1.9}
 .ni-legend-dot{width:14px;height:14px;border-radius:50%;flex:none;margin-top:6px;border:1px solid #fff}
+
+/* نسخة تفاعلية مطورة: عرض مبسط للمبتدئ */
+.ni2-intro{font-size:16px;line-height:2;color:#eee5d4}
+.ni2-big{margin:14px 0;padding:18px;border:2px solid #d6bd83;border-radius:14px;background:#252820;color:#f3e9d2;font-size:clamp(22px,5vw,34px);font-weight:800;text-align:center;line-height:1.7}
+.ni2-steps{counter-reset:ni2step;list-style:none;padding:0;margin:14px 0;display:grid;gap:10px}
+.ni2-step{padding:14px 16px;border:1px solid #484435;border-radius:12px;background:#20231e}
+.ni2-step b{color:#d6bd83;font-size:18px}
+.ni2-step p{margin:6px 0 0;font-size:16px;line-height:2;color:#eee5d4}
+.ni2-stages,.ni2-examples{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.ni2-stage-btn,.ni2-example-btn{font-size:16px;padding:10px 18px;border-width:2px}
+.ni2-legend{margin:10px 0;font-size:15px;color:#eee5d4}
+.ni2-wrap{border:1px solid #484435;border-radius:12px;background:#171a15;overflow:hidden}
+.ni2-svg{width:100%;height:auto;display:block}
+.ni2-axis{stroke:#8a8271;stroke-width:2}
+.ni2-axis-label{fill:#d8cfbd;font:600 19px "IBM Plex Sans Arabic",sans-serif}
+.ni2-sel-label{fill:#fff;font:800 21px "IBM Plex Sans Arabic",sans-serif;text-anchor:middle;paint-order:stroke;stroke:#171a15;stroke-width:5px}
+.ni2-node{cursor:pointer}
+.ni2-node circle{stroke:#fff;stroke-width:1.5}
+.ni2-explain{margin-top:12px;padding:16px;border:2px solid #7b8a68;border-radius:12px;background:#1d241f}
+.ni2-sentence{margin:0;font-size:19px;line-height:2.1;color:#f3e9d2}
+.ni2-note{font-size:16px;line-height:2;color:#e7dcc2;border-right:4px solid #d6bd83;padding:10px 14px;background:#252820;border-radius:8px}
+.ni2-details{margin-top:14px;border:1px solid #484435;border-radius:12px;padding:12px 16px}
+.ni2-details summary{cursor:pointer;font-size:16px;color:#d6bd83;font-weight:700}
+.ni2-details p{font-size:15px;line-height:2;color:#ddd3c0}
+@media(max-width:640px){.ni2-axis-label{font-size:24px}.ni2-sel-label{font-size:27px}.ni2-sentence{font-size:18px}}

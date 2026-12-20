@@ -177,6 +177,7 @@ const cases = [
   ["discover", { "ds-limit": "15" }],
   ["editions", { "ed-base": "hafs", "ed-other": "warsh", "ed-scope": "surah", "ed-surah": "2" }],
   ["interactive", { "ni-surah": "74" }],
+  ["interactive2", { "ni2-surah": "74" }],
   ["saved", {}],
 ];
 for (const [tool, fields] of cases) {
@@ -185,6 +186,14 @@ for (const [tool, fields] of cases) {
   assert.doesNotMatch(text, /\[object Object\]|undefined|NaN/, tool + ": قيمة خام ظاهرة");
   assert.doesNotMatch(text, /\b(?:slx|root|lemma|G²|PMI|Jaccard|CSV|JSON|Markdown)\b/, tool + ": عنوان/رمز إنجليزي ظاهر");
   assert.doesNotMatch(text, /[$*{}<>|&~`#][A-Za-z]|[A-Za-z][$*{}<>|&~`#]/, tool + ": رمز Buckwalter ظاهر: " + text.slice(0, 200));
+  if (tool === "interactive2") {
+    assert.match(text, /نسخة تفاعلية مطورة/, "interactive2: العنوان مفقود");
+    assert.match(text, /الأرقام ترى المراحل، ولا ترى السنوات/, "interactive2: الخلاصة مفقودة");
+    assert.match(text, /ما السؤال؟/, "interactive2: الخطوة الأولى مفقودة");
+    assert.match(text, /المشهور يضعها رابعة، والأرقام تضعها عند 90/, "interactive2: شرح المدثر مفقود");
+    assert.match(text, /لمن يريد التفاصيل/, "interactive2: قسم التفاصيل مفقود");
+    assert.doesNotMatch(text, /سبيرمان|الربيع الثالث|تضمين طيفي/, "interactive2: مصطلح إحصائي في الواجهة");
+  }
   if (tool === "interactive") {
     assert.match(text, /آية البيان المخترقة للإيقاع/, "interactive: عنوان آية البيان مفقود");
     assert.match(text, /الآية \d+ من سورة/, "interactive: رقم آية البيان مفقود");
