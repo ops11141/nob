@@ -202,6 +202,14 @@ for (const [tool, fields] of cases) {
     assert.match(toolsJs, /const X=r=>920-\(r-1\)\/113\*840/, "interactive2: هامش رسم الخطين مفقود");
     assert.match(toolsJs, /clampX/, "interactive2: حصر تسميات الطرفين مفقود");
     assert.doesNotMatch(toolsJs, /x="990"[^>]*ni2-axis-label/, "interactive2: تسمية محور عند الحافة تقص");
+    assert.match(text, /السابق/, "interactive2: زر السابق في شريط التنقل مفقود");
+    assert.match(text, /التالي/, "interactive2: زر التالي في شريط التنقل مفقود");
+    assert.match(text, /: المشهور \d+، الأرقام \d+/, "interactive2: اسم السورة وموضعاها في شريط التنقل مفقود");
+    assert.match(toolsJs, /ni2-nav-btn/, "interactive2: أزرار شريط التنقل مفقودة");
+    assert.match(toolsJs, /stepNav\(-1\)/, "interactive2: تنقل السابق مفقود");
+    assert.match(toolsJs, /stepNav\(1\)/, "interactive2: تنقل التالي مفقود");
+    assert.match(toolsJs, /ArrowLeft/, "interactive2: سهم لوحة المفاتيح للتالي مفقود");
+    assert.match(toolsJs, /ArrowRight/, "interactive2: سهم لوحة المفاتيح للسابق مفقود");
   }
   if (tool === "interactive") {
     assert.match(text, /آية البيان المخترقة للإيقاع/, "interactive: عنوان آية البيان مفقود");
