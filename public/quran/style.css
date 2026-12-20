@@ -362,3 +362,10 @@ footer{color:#8f897b;border-top-color:#39382f}
 .ni2-details summary{cursor:pointer;font-size:16px;color:#d6bd83;font-weight:700}
 .ni2-details p{font-size:15px;line-height:2;color:#ddd3c0}
 @media(max-width:640px){.ni2-axis-label{font-size:24px}.ni2-sel-label{font-size:27px}.ni2-sentence{font-size:18px}}
+.ni2-tour-count{font-size:16px;color:#eee5d4;align-self:center}
+.ni2-phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
+.ni2-phase{padding:14px;border:2px solid #484435;border-radius:12px;background:#20231e}
+.ni2-phase b{color:#f3e9d2;font-size:18px}
+.ni2-phase p{margin:6px 0 0;font-size:15px;line-height:1.9;color:#eee5d4}
+.ni2-hyp{font-size:16px;padding:10px 16px}
+.ni2-select{font-size:17px;padding:10px 14px;border-radius:10px;background:#20231e;color:#f3e9d2;border:2px solid #d6bd83;max-width:100%}

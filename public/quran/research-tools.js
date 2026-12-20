@@ -1,6 +1,6 @@
-import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261220-1020";
-import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261220-1020";
-import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261220-1020";
+import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261220-1200";
+import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261220-1200";
+import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261220-1200";
 const groups=[
 {title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
@@ -884,118 +884,201 @@ async function run(k){
 }
 
 // نسخة تفاعلية مطورة: هل تستعيد الأرقام ترتيب النزول؟ عرض مبسط للمبتدئ.
-// ترتيب الأرقام محسوب مسبقًا من نص حفص بقاعدة عدد الكلمات والحروف فقط
-// (بصمة شكلية من 37 قياسًا، دون إخبار الحساب بالترتيب المشهور)، وموثق في
-// تقرير «هل تستعيد الأرقام ترتيب النزول». الفهرس هنا برقم السورة في المصحف.
-const NUMBERS_ORDER=[46,113,111,114,109,106,99,102,108,92,79,77,93,84,50,86,63,65,64,68,61,107,59,112,62,55,67,75,71,88,78,60,110,76,81,56,54,66,89,83,72,87,51,49,69,85,97,101,98,52,44,41,73,58,47,43,103,104,94,105,96,82,70,80,91,100,53,42,34,39,45,57,95,90,25,40,36,37,24,23,10,17,38,16,32,14,18,21,19,30,28,33,12,9,27,20,7,74,13,31,29,48,22,11,6,15,35,4,2,26,8,3,1,5];
+// ترتيب البصمة الكاملة محسوب مسبقًا من نص حفص بقاعدة عدد الكلمات والحروف فقط
+// (طول الآيات وبداياتها وآية البيان والسجع، تعلّم من الترتيب المشهور بتحقق
+// متقاطع فليس برهانًا مستقلًا عليه)، وموثق في تقارير الاستكشاف. الفهرس
+// هنا ترتيب السور من الأبكر عند الأرقام.
+const NUMBERS_BEST_ORDER=[107,113,108,104,96,74,112,1,87,95,93,105,73,78,90,92,109,15,53,52,75,81,50,80,88,91,94,85,86,77,71,114,17,56,44,54,102,100,84,7,89,38,106,20,68,34,21,11,111,43,72,82,32,101,36,29,26,10,67,30,79,27,14,18,28,97,70,103,98,13,46,42,41,48,40,45,51,12,19,83,69,76,23,99,31,110,39,37,25,6,16,4,3,49,8,61,66,57,35,5,24,64,33,22,2,55,59,9,47,58,65,62,63,60];
+const RHYTHM_STAGES=[
+ {from:1,to:37,label:"الإيقاع القصير",color:"#2ecc71",desc:"آيات قصيرة جدًا، نحو 4 كلمات في الآية المعتادة"},
+ {from:38,to:75,label:"الإيقاع الطويل المكي",color:"#f1c40f",desc:"قفزة واضحة: آيات طويلة وسور كبيرة، نحو 13 كلمة"},
+ {from:76,to:83,label:"جيب القصار",color:"#38bdf8",desc:"عودة مفاجئة لآيات قصيرة نحو 4.5 كلمات أواخر المكية"},
+ {from:84,to:114,label:"الأطول",color:"#e74c3c",desc:"أطول الآيات، نحو 17 كلمة، وفيه المدنيات"}];
+const HYPOTHESES=[
+ [110,"النصر",114,48,"ثلاث آيات فقط، فلا يظهر فيها إيقاع المدنيات الطويل. قصرها وحده تفسير كافٍ."],
+ [55,"الرحمن",97,32,"لازمة قصيرة مكررة، فتشبه قصار المكية لا موضعها المشهور، والأرقام توافق خلافًا قائمًا في مكيّتها ومدنيّتها."],
+ [73,"المزمل",3,55,"جسمها أطول من جيران البداية وآيتها الأخيرة 78 كلمة، فبصمتها ليست بصمة لحظة بدايتها، يوافق تنجيمها."],
+ [78,"النبأ",80,32,"جسم قصير ثم قفزة في آخرها: إما جزء أخير مختلف الإيقاع وإما موضع أبكر."],
+ [82,"الانفطار",82,27,"إيقاع بداية خالص في أواخر المكية بحسب المشهور، من كتلة جيب القصار."],
+ [79,"النازعات",81,27,"إيقاع قصير من كتلة جيب القصار أواخر مكة."],
+ [84,"الانشقاق",83,28,"إيقاعها إيقاع بداية رغم موضعها المتأخر في المشهور."],
+ [35,"فاطر",43,96,"سورة طويلة منتظمة الإيقاع تقرأها الأرقام متأخرة جدًا، بصمتها كاملة لا جزء ملحق."],
+ [7,"الأعراف",39,90,"من الطويلات المكية التي تقرأها الأرقام مدنية الإيقاع."]];
 function renderNumbersOrder(vs){
  const d=mushaf();
- const stages=[
-  {key:"early",label:"المبكرة",from:1,to:30,color:"#2ecc71",desc:"أول 30 سورة في الترتيب المشهور"},
-  {key:"mid",label:"الوسطى",from:31,to:60,color:"#f1c40f",desc:"من 31 إلى 60"},
-  {key:"late",label:"المتأخرة",from:61,to:86,color:"#e67e22",desc:"من 61 إلى 86، آخر العهد المكي"},
-  {key:"madani",label:"المدنية",from:87,to:114,color:"#e74c3c",desc:"من 87 إلى 114"}];
- const stageOf=r=>stages.find(x=>r>=x.from&&r<=x.to)||stages[3];
+ const bestRank={};NUMBERS_BEST_ORDER.forEach((n,i)=>bestRank[n]=i+1);
+ const stageOf=r=>RHYTHM_STAGES.find(x=>r>=x.from&&r<=x.to)||RHYTHM_STAGES[3];
  const items=d.surahs.map(surah=>{
   const ayahs=vs.filter(v=>v.surah.number===surah.number);
-  const words=ayahs.reduce((a,v)=>a+v.words.length,0);
-  return {surah,famous:revelationRank(surah.number),numbers:NUMBERS_ORDER[surah.number-1],
-   avg:ayahs.length?words/ayahs.length:0};
+  const lengths=ayahs.map(v=>v.words.length).sort((a,b)=>a-b);
+  const words=lengths.reduce((a,b)=>a+b,0);
+  const letters=ayahs.reduce((a,v)=>a+v.words.reduce((x,w)=>x+countLetters(w),0),0);
+  const q3=lengths.length?lengths[Math.min(lengths.length-1,Math.floor(lengths.length*0.75))]:0;
+  const shortRatio=lengths.length?lengths.filter(x=>x<=5).length/lengths.length:0;
+  const endings=ayahs.map(v=>{const w=v.words[v.words.length-1]||"";const c=normalizeArabic(w);return c.slice(-1)});
+  const fawasil=lengths.length?new Set(endings).size/lengths.length:0;
+  const vocab=words?new Set(ayahs.flatMap(v=>v.words.map(w=>normalizeArabic(w)))).size/words:0;
+  return {surah,famous:revelationRank(surah.number),numbers:bestRank[surah.number],
+   ayahs,lengthsRaw:ayahs.map(v=>v.words.length),avg:lengths.length?words/lengths.length:0,
+   q3,shortRatio,wordLen:words?letters/words:0,fawasil,vocab,words,ayahCount:lengths.length};
  });
- let selected=Math.min(114,Math.max(1,num("ni2-surah")||74));
- let stageFilter="all";
- const o=out("نسخة تفاعلية مطورة","هل تستعيد الأرقام ترتيب النزول؟ قصة قصيرة بأربع خطوات، ورسم واحد بسيط.");
- const big=el("div","ni2-big","الأرقام ترى المراحل، ولا ترى السنوات");
- o.append(big);
- const steps=el("ol","ni2-steps");
- [["ما السؤال؟","نعرف ترتيبًا مشهورًا لنزول السور، لكنه غير مثبت يقينًا. سألنا: هل في أرقام السور نفسها ذاكرة لهذا الترتيب؟"],
-  ["ماذا فعلنا؟","أخفينا الترتيب المشهور عن الحساب تمامًا. أعطينا الأرقام قياسات بسيطة من كل سورة: عدد كلماتها وحروفها وأطوال آياتها، وطلبنا منها ترتيب السور من الأقصر إيقاعًا إلى الأطول."],
-  ["ماذا وجدنا؟","الترتيب الذي صنعته الأرقام وافق الترتيب المشهور في نصفه تقريبًا من جهة المراحل، وهو ضعف ما يصنعه التخمين العشوائي. السور المبكرة والمدنية وجدت أماكنها غالبًا، واختلط الوسط."],
-  ["ما الذي لا تستطيع الأرقام فعله؟","لا تستطيع وضع كل سورة في موضعها الدقيق؛ متوسط بعدها عن الموضع المشهور 22 خطوة. فهي ترى المراحل الكبيرة، ولا ترى السنة بعينها."]]
- .forEach(([t,body])=>{const li=el("li","ni2-step");li.append(el("b","",t),el("p","",body));steps.append(li)});
- o.append(steps);
- const stageBar=el("div","ni2-stages");
- const stageBtns={};
- [["all","كل المراحل","#d6bd83"],...stages.map(x=>[x.key,x.label,x.color])].forEach(([k,label,color])=>{
-  const b=el("button","tool-button ni2-stage-btn",label);b.type="button";b.style.borderColor=color;
-  b.onclick=()=>{stageFilter=k;draw()};stageBtns[k]=b;stageBar.append(b)});
- o.append(el("h4","research-subtitle","جرّب بنفسك: أبرز مرحلة واحدة"),stageBar);
- const legend=el("div","ni2-legend");
- stages.forEach(x=>{const row=el("div","ni-legend-row");const dot=el("span","ni-legend-dot");dot.style.background=x.color;
-  row.append(dot,el("span","",x.label+": "+x.desc));legend.append(row)});
- o.append(legend);
+ let selected=74,feature="best",tourStep=0;
+ const o=out("نسخة تفاعلية مطورة","هل تستعيد الأرقام ترتيب النزول؟ الفكرة ببساطة: نرتب السور بحسب طول آياتها وإيقاعها، ونرى هل يشبه الترتيبُ ترتيبَ النزول المشهور.");
+ o.append(el("div","ni2-big","الأرقام ترى المراحل، ولا ترى السنوات"));
+ // جولة موجهة
+ o.append(el("h4","research-subtitle","جولة قصيرة: افهم الفكرة في أربع خطوات"));
+ const tour=el("div","ni2-tour");o.append(tour);
+ const tourSteps=[
+  ["١. ما السؤال؟","نعرف ترتيبًا مشهورًا لنزول السور، لكنه غير مثبت يقينًا. سألنا: هل في أرقام السور نفسها ذاكرة لهذا الترتيب؟"],
+  ["٢. ماذا فعلنا؟","رتبنا السور بحسب طول آياتها وإيقاعها فقط: السور قصيرة الآيات أولًا، وطويلة الآيات آخرًا، دون النظر إلى موضوعها أو اسمها."],
+  ["٣. ماذا وجدنا؟","الترتيب الذي صنعته الأرقام وافق الترتيب المشهور موافقة قوية: أكثر من نصف السور وقعت في مرحلتها الصحيحة، وضعف ما يصنعه التخمين."],
+  ["٤. ما الحد؟","الأرقام لا تضع كل سورة في موضعها الدقيق، بل ترى المراحل الكبيرة. وإذا خالفت المشهور فهذا سؤال جديد، لا خطأ محسوم."]];
+ function drawTour(){
+  tour.replaceChildren();
+  const [t,body]=tourSteps[tourStep];
+  const card=el("div","ni2-step");card.append(el("b","",t),el("p","",body));tour.append(card);
+  const bar=el("div","ni2-stages");
+  const prev=el("button","tool-button ni2-stage-btn","السابق");prev.type="button";prev.disabled=tourStep===0;
+  prev.onclick=()=>{tourStep--;drawTour()};
+  const next=el("button","tool-button ni2-stage-btn",tourStep===3?"أعد الجولة":"التالي");next.type="button";
+  next.onclick=()=>{tourStep=tourStep===3?0:tourStep+1;drawTour()};
+  bar.append(prev,el("span","ni2-tour-count","خطوة "+(tourStep+1)+" من 4"),next);tour.append(bar);
+ }
+ drawTour();
+ // مختبر الخصائص
+ o.append(el("h4","research-subtitle","المختبر: اختر قياسًا واحدًا وراقب الترتيب يتغير"));
+ o.append(el("p","research-note","كل زر يرتب السور بقياس واحد بسيط. لاحظ أي قياس يقترب من الترتيب المشهور أكثر، وأيها يبتعد."));
+ const features=[
+  ["best","البصمة الكاملة","طول الآيات وبداياتها وآية البيان معًا"],
+  ["shortRatio","كثرة الآيات القصيرة","كلما كثرت الآيات القصيرة كانت السورة أبكر عند الأرقام"],
+  ["q3","طول الآيات الطويلة","طول الآيات الطويلة في السورة"],
+  ["avg","متوسط طول الآية","متوسط كلمات الآية الواحدة"],
+  ["wordLen","طول الكلمة","متوسط حروف الكلمة الواحدة"],
+  ["fawasil","تنوع نهايات الآيات","تنوع الحرف الأخير من كل آية"],
+  ["vocab","تنوع الكلمات","نسبة الكلمات المختلفة"],
+  ["words","حجم السورة","عدد كلمات السورة كلها"]];
+ const featBar=el("div","ni2-stages");const featBtns={};
+ features.forEach(([k,label])=>{const b=el("button","tool-button ni2-stage-btn",label);b.type="button";
+  b.onclick=()=>{feature=k;draw()};featBtns[k]=b;featBar.append(b)});
+ o.append(featBar);
+ const featInfo=el("div","ni2-explain");o.append(featInfo);
  const wrap=el("div","ni2-wrap");o.append(wrap);
  const explain=el("div","ni2-explain");o.append(explain);
- o.append(el("h4","research-subtitle","أمثلة جاهزة، انقر واحدًا"));
- const examples=el("div","ni2-examples");
- const exampleText={
-  74:"المدثر: المشهور يضعها رابعة، والأرقام تضعها عند 90، لأن فيها آية طويلة جدًا وسط آيات قصيرة، فبصمتها لا تشبه بداية النزول. هذا يوافق أنها نزلت على دفعات واكتملت عبر زمن.",
-  110:"النصر: المشهور يضعها آخر سورة، والأرقام تضعها عند 26، لأنها قصيرة وآياتها قصيرة، فإيقاعها يشبه قصار السور المبكرة ولا ترى الأرقام فيها أثرًا مدنيًا.",
-  2:"البقرة: المشهور يضعها عند 87 أول المدنيات، والأرقام تضعها عند 113 قرب النهاية، لأنها أطول سور المصحف وآياتها طويلة، فالأرقام تقرأ حجمها قبل زمنها.",
-  96:"العلق: المشهور يضعها أول ما نزل، والأرقام تضعها عند 20، قريبة من البداية كما ينبغي، لكن ليست الأولى؛ فالأرقام ترى مرحلتها ولا ترى لحظتها."};
- [74,110,2,96].forEach(n=>{const b=el("button","tool-button ni2-example-btn",d.surahs[n-1].name_ar);b.type="button";
-  b.onclick=()=>{selected=n;const selEl=R("ni2-surah");if(selEl)selEl.value=String(n);draw()};examples.append(b)});
- o.append(examples);
- const note=el("p","ni2-note","تنبيه مهم: الترتيب المشهور غير مثبت يقينًا، فإذا خالفته الأرقام في سورة فهذا ليس خطأ بالضرورة، بل سؤال جديد يستحق الفحص: هل تشبه بصمة السورة لحظة بدايتها، أم تاريخ اكتمالها؟");
- o.append(note);
- const details=el("details","ni2-details");
- details.append(el("summary","","لمن يريد التفاصيل والأرقام الدقيقة"));
- const detBody=el("div","");
- detBody.append(el("p","","درجة توافق ترتيب الأرقام مع الترتيب المشهور 0.60 من 1، ومتوسط البعد عن الموضع المشهور 22.1 خطوة، ووضع الأرقام نصف السور في مرحلتها الصحيحة مقابل ربعها بالتخمين العشوائي."));
- detBody.append(el("p","","أقوى قياس وحده هو طول الآيات الطويلة في السورة، ودرجة توافقه 0.69، أقوى من البصمة كلها؛ فالسر الأكبر بسيط: الآيات تطول والسور تكبر عبر الزمن عمومًا."));
- detBody.append(el("p","","وداخل السور المكية وحدها تبقى درجة التوافق 0.51، فالأمر ليس مجرد فرق بين مكي ومدني. أما داخل المدنية وحدها فلا ترتيب زمنيًا في الأرقام."));
- detBody.append(el("p","","ترتيب الأرقام محسوب من نص حفص بقاعدة عدد الكلمات والحروف فقط، بلا حساب جُمّل، ودون إخبار الحساب بالترتيب المشهور؛ استُخدم المشهور للمقارنة بعد الحساب فقط."));
- details.append(detBody);o.append(details);
- function sentence(item){
-  if(exampleText[item.surah.number])return exampleText[item.surah.number];
-  const diff=item.numbers-item.famous;
+ function ranksFor(k){
+  if(k==="best")return items.map(x=>x.numbers);
+  const dir=k==="shortRatio"||k==="vocab"?-1:1;
+  const sorted=[...items].sort((a,b)=>dir*(a[k]-b[k])||a.surah.number-b.surah.number);
+  const r={};sorted.forEach((x,i)=>r[x.surah.number]=i+1);
+  return items.map(x=>r[x.surah.number]);
+ }
+ function sentence(item,rank){
+  const diff=rank-item.famous;
   const why=item.avg>=14?"لأن آياتها طويلة، فتقرأها الأرقام متأخرة الإيقاع":
    item.avg<=6?"لأن آياتها قصيرة، فتقرأها الأرقام مبكرة الإيقاع":
    "لأن إيقاع آياتها متوسط، فتضعها الأرقام في الوسط غالبًا";
-  if(Math.abs(diff)<=10)return "سورة "+item.surah.name_ar+": المشهور يضعها عند "+item.famous+"، والأرقام تضعها عند "+item.numbers+"، قريبة من موضعها المشهور، "+why+".";
-  return "سورة "+item.surah.name_ar+": المشهور يضعها عند "+item.famous+"، والأرقام تضعها عند "+item.numbers+"، بعيدة عنه بمقدار "+Math.abs(diff)+" خطوة، "+why+". والاختلاف فرضية فحص لا خطأ محسوم.";
+  if(Math.abs(diff)<=10)return "سورة "+item.surah.name_ar+": المشهور يضعها عند "+item.famous+"، والأرقام تضعها عند "+rank+"، قريبة من موضعها المشهور، "+why+".";
+  return "سورة "+item.surah.name_ar+": المشهور يضعها عند "+item.famous+"، والأرقام تضعها عند "+rank+"، بعيدة عنه بمقدار "+Math.abs(diff)+" خطوة، "+why+". والاختلاف فرضية فحص لا خطأ محسوم.";
  }
  function draw(){
-  Object.entries(stageBtns).forEach(([k,b])=>b.classList.toggle("ni-layer-active",k===stageFilter));
+  Object.entries(featBtns).forEach(([k,b])=>b.classList.toggle("ni-layer-active",k===feature));
+  const ranks=ranksFor(feature);
+  const label=features.find(x=>x[0]===feature);
+  const meanDiff=items.reduce((a,x,i)=>a+Math.abs(ranks[i]-x.famous),0)/114;
+  const within=items.filter((x,i)=>Math.abs(ranks[i]-x.famous)<=20).length;
+  const stageOk=items.filter((x,i)=>stageOf(ranks[i])===stageOf(x.famous)).length;
+  featInfo.replaceChildren(el("p","ni2-sentence","القياس: "+label[1]+"، "+label[2]+". بهذا القياس وقعت "+stageOk+" سورة من 114 في مرحلتها الصحيحة، و"+within+" سورة قرب موضعها المشهور، ومتوسط بعدها عنه "+meanDiff.toFixed(0)+" خطوة. التخمين العشوائي يضع نحو 28 سورة فقط في مرحلتها."));
   const X=r=>980-(r-1)/113*960;
   let svg='<svg class="ni2-svg" viewBox="0 0 1000 320" role="img">';
   svg+='<text x="990" y="34" class="ni2-axis-label" text-anchor="end">الترتيب المشهور: البداية يمينًا</text>';
   svg+='<line x1="20" y1="70" x2="980" y2="70" class="ni2-axis"/>';
   svg+='<line x1="20" y1="250" x2="980" y2="250" class="ni2-axis"/>';
   svg+='<text x="990" y="292" class="ni2-axis-label" text-anchor="end">ترتيب الأرقام: البداية يمينًا</text>';
-  stages.forEach(x=>{svg+='<rect x="'+X(x.to).toFixed(1)+'" y="52" width="'+(X(x.from)-X(x.to)).toFixed(1)+'" height="36" fill="'+x.color+'" opacity="0.16"/>';
+  RHYTHM_STAGES.forEach(x=>{svg+='<rect x="'+X(x.to).toFixed(1)+'" y="52" width="'+(X(x.from)-X(x.to)).toFixed(1)+'" height="36" fill="'+x.color+'" opacity="0.16"/>';
    svg+='<rect x="'+X(x.to).toFixed(1)+'" y="232" width="'+(X(x.from)-X(x.to)).toFixed(1)+'" height="36" fill="'+x.color+'" opacity="0.16"/>'});
-  items.forEach(item=>{
-   const st=stageOf(item.famous);
-   const active=stageFilter==="all"||stageFilter===st.key;
-   const isSel=item.surah.number===selected;
-   const op=isSel?1:active?0.55:0.07;
-   svg+='<line x1="'+X(item.famous).toFixed(1)+'" y1="70" x2="'+X(item.numbers).toFixed(1)+'" y2="250" stroke="'+st.color+'" stroke-width="'+(isSel?4:1.4)+'" opacity="'+op+'"/>';
+  items.forEach((item,i)=>{
+   const st=stageOf(item.famous),isSel=item.surah.number===selected;
+   svg+='<line x1="'+X(item.famous).toFixed(1)+'" y1="70" x2="'+X(ranks[i]).toFixed(1)+'" y2="250" stroke="'+st.color+'" stroke-width="'+(isSel?4:1.4)+'" opacity="'+(isSel?1:0.5)+'"/>';
   });
-  items.forEach(item=>{
-   const st=stageOf(item.famous);
-   const active=stageFilter==="all"||stageFilter===st.key;
-   const isSel=item.surah.number===selected;
-   const op=isSel?1:active?0.9:0.15;
-   const r=isSel?13:7;
-   svg+='<g class="ni2-node" data-surah="'+item.surah.number+'" opacity="'+op+'">';
+  items.forEach((item,i)=>{
+   const st=stageOf(item.famous),isSel=item.surah.number===selected,r=isSel?13:7;
+   svg+='<g class="ni2-node" data-surah="'+item.surah.number+'">';
    svg+='<circle cx="'+X(item.famous).toFixed(1)+'" cy="70" r="'+r+'" fill="'+st.color+'"/>';
-   svg+='<circle cx="'+X(item.numbers).toFixed(1)+'" cy="250" r="'+r+'" fill="'+st.color+'"/>';
+   svg+='<circle cx="'+X(ranks[i]).toFixed(1)+'" cy="250" r="'+r+'" fill="'+st.color+'"/>';
    if(isSel){
     svg+='<text x="'+X(item.famous).toFixed(1)+'" y="46" class="ni2-sel-label">'+item.surah.name_ar+" "+item.famous+'</text>';
-    svg+='<text x="'+X(item.numbers).toFixed(1)+'" y="282" class="ni2-sel-label">'+item.surah.name_ar+" "+item.numbers+'</text>';
+    svg+='<text x="'+X(ranks[i]).toFixed(1)+'" y="282" class="ni2-sel-label">'+item.surah.name_ar+" "+ranks[i]+'</text>';
    }
    svg+='</g>';
   });
-  svg+='</svg>';
-  wrap.innerHTML=svg;
+  svg+='</svg>';wrap.innerHTML=svg;
   const nodes=wrap.querySelectorAll?wrap.querySelectorAll(".ni2-node"):[];
-  nodes.forEach(g=>{g.addEventListener("click",()=>{selected=Number(g.dataset.surah);
-   const selEl=R("ni2-surah");if(selEl)selEl.value=String(selected);draw()})});
-  const item=items[selected-1];
-  explain.replaceChildren(el("p","ni2-sentence",sentence(item)));
+  nodes.forEach(g=>{g.addEventListener("click",()=>{selected=Number(g.dataset.surah);draw();drawStrip()})});
+  explain.replaceChildren(el("p","ni2-sentence",sentence(items[selected-1],ranks[selected-1])));
  }
  draw();
+ // مراحل الإيقاع
+ o.append(el("h4","research-subtitle","مراحل الإيقاع: الموجة لا الخط المستقيم"));
+ o.append(el("p","research-note","آيات قصيرة في البداية، ثم قفزة لطويلة، ثم جيب قصير مفاجئ أواخر المكية، ثم الأطول. الأرقام ترى أربع مراحل أساسية."));
+ const phaseWrap=el("div","ni2-phases");
+ RHYTHM_STAGES.forEach(x=>{
+  const card=el("div","ni2-phase");card.style.borderColor=x.color;
+  card.append(el("b","",x.label),el("p","","من "+x.from+" إلى "+x.to+" في الترتيب المشهور"),el("p","",x.desc));
+  phaseWrap.append(card)});
+ o.append(phaseWrap);
+ // بطاقات الفرضيات
+ o.append(el("h4","research-subtitle","سور الخلاف: أين تخالف الأرقام المشهور؟"));
+ o.append(el("p","research-note","كل بطاقة فرضية فحص لا حكم. انقر بطاقة لترى السورة في الرسم وفي شريط آياتها."));
+ const hypWrap=el("div","ni2-examples");
+ HYPOTHESES.forEach(([n,name,famous,numbers,why])=>{
+  const b=el("button","tool-button ni2-hyp",name+": المشهور "+famous+" ← الأرقام "+numbers);
+  b.type="button";b.title=why;
+  b.onclick=()=>{selected=n;feature="best";draw();drawStrip();
+   explain.replaceChildren(el("p","ni2-sentence","سورة "+name+": المشهور يضعها عند "+famous+"، والأرقام عند "+numbers+". "+why))};
+  hypWrap.append(b)});
+ o.append(hypWrap);
+ // داخل السورة
+ o.append(el("h4","research-subtitle","داخل السورة: شريط أطوال الآيات"));
+ o.append(el("p","research-note","كل عمود آية، وارتفاعه عدد كلماتها. العمود الأحمر أطول آية في السورة، آية البيان المخترقة للإيقاع. اختر سورة من القائمة أو انقرها في الرسم."));
+ const selWrap=el("div","ni2-stages");
+ const sel=document.createElement("select");sel.className="ni2-select";
+ d.surahs.forEach(s=>{const op=document.createElement("option");op.value=String(s.number);
+  op.textContent=s.number+". "+s.name_ar;sel.append(op)});
+ sel.value=String(selected);
+ sel.onchange=()=>{selected=Number(sel.value);draw();drawStrip()};
+ selWrap.append(sel);o.append(selWrap);
+ const strip=el("div","ni2-wrap");o.append(strip);
+ const stripInfo=el("div","ni2-explain");o.append(stripInfo);
+ function drawStrip(){
+  sel.value=String(selected);
+  const item=items[selected-1],lens=item.lengthsRaw;
+  const max=Math.max(...lens,1),maxIdx=lens.indexOf(max);
+  const W=1000,H=240,bw=W/Math.max(lens.length,1);
+  let svg='<svg class="ni2-svg" viewBox="0 0 '+W+" "+H+'" role="img">';
+  lens.forEach((len,i)=>{
+   const h=Math.max(3,len/max*(H-50));
+   svg+='<rect x="'+(W-(i+1)*bw).toFixed(1)+'" y="'+(H-30-h).toFixed(1)+'" width="'+Math.max(1,bw-1).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+(i===maxIdx?"#e74c3c":"#2ecc71")+'" opacity="0.85"/>';
+  });
+  const stripLabel="سورة "+item.surah.name_ar+": "+lens.length+" آية، تبدأ يمينًا";
+  svg+='<text x="990" y="'+(H-8)+'" class="ni2-axis-label" text-anchor="end">'+stripLabel+"</text>";
+  svg+='</svg>';strip.innerHTML=svg;
+  const sorted=[...lens].sort((a,b)=>a-b);
+  const median=sorted.length?sorted[Math.floor(sorted.length/2)]:0;
+  stripInfo.replaceChildren(el("p","ni2-sentence","سورة "+item.surah.name_ar+": آيتها المعتادة نحو "+median+" كلمات، وأطول آياتها الآية "+(maxIdx+1)+" بعدد "+max+" كلمة"+(median?"، أي "+(max/median).toFixed(1)+" مرة قدر المعتادة":"")+"."));
+ }
+ drawStrip();
+ // الروايات
+ o.append(el("h4","research-subtitle","هل تتغير النتيجة بتغير الرواية؟"));
+ o.append(el("p","research-note","جرّبنا الروايات السبع كلها، حفص وشعبة وورش وقالون والدوري والسوسي والبزي، واختلف عدّ الآيات بينها من 6214 إلى 6236 آية. النتيجة ثابتة: قوة التوافق تتغير بمقدار ضئيل، وموضع السورة المعتاد يتحرك خطوة واحدة فقط بين الروايات. الإشارة في إيقاع النص نفسه، لا في مواضع فواصل الآيات."));
+ o.append(el("p","ni2-note","تنبيه مهم: الترتيب المشهور غير مثبت يقينًا، فإذا خالفته الأرقام في سورة فهذا ليس خطأ بالضرورة، بل سؤال جديد: هل تشبه بصمة السورة لحظة بدايتها، أم تاريخ اكتمالها؟"));
+ const details=el("details","ni2-details");
+ details.append(el("summary","","لمن يريد التفاصيل والأرقام الدقيقة"));
+ const detBody=el("div","");
+ detBody.append(el("p","","البصمة الكاملة، طول الآيات وبداياتها وآية البيان والسجع، درجة توافقها مع المشهور نحو 0.75 بتحقق متقاطع، ومتوسط بعدها 16.7 خطوة، و58% من السور في مرحلتها الصحيحة. لكنها تعلّمت من المشهور نفسه، فليست برهانًا مستقلًا عليه؛ الترتيب غير الموجّه تمامًا درجته 0.60."));
+ detBody.append(el("p","","أقوى قياس وحده هو كثرة الآيات القصيرة، خمس كلمات فأقل، درجته 0.71. وبدايات الآيات وحدها ضعيفة لكنها أقوى إضافة لطول الآية. وداخل المكية وحدها تبقى الدرجة 0.60، وداخل المدنية لا ترتيب زمنيًا في الأرقام."));
+ detBody.append(el("p","","مراحل الإيقاع الأربع حدودها عند 37 و75 و83 في الترتيب المشهور، وحدّ الجيب القصير ينتهي تمامًا عند بداية المدنيات دون إخبار الحساب بها. وداخل السور يتغير الإيقاع في 28 من 66 سورة طويلة، أغلبها افتتاح قصير ثم جسم طويل."));
+ detBody.append(el("p","","عبر الروايات السبع درجة توافق طول الآيات الطويلة بين 0.676 و0.690، و92% من السور يتحرك موضعها خمس خطوات فأقل بين الروايات. وصحّحنا خطأ عدّ في البحث الأول كان يحذف أول كلمات الآية الأولى ظنًا أنها البسملة؛ النتيجة بقيت كما هي تقريبًا."));
+ detBody.append(el("p","","كل الحساب بقاعدة عدد الكلمات والحروف فقط، بلا حساب جُمّل. ترتيب البصمة الكاملة محسوب من نص حفص، وبقية القياسات في المختبر تُحسب لحظيًا من الرواية المحمّلة."));
+ details.append(detBody);o.append(details);
 }
 function countLetters(word){return String(word).replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g,"").replace(/ٱ/g,"ا").length}
 function renderInteractiveNetwork(vs){

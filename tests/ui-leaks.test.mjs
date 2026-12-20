@@ -190,7 +190,11 @@ for (const [tool, fields] of cases) {
     assert.match(text, /نسخة تفاعلية مطورة/, "interactive2: العنوان مفقود");
     assert.match(text, /الأرقام ترى المراحل، ولا ترى السنوات/, "interactive2: الخلاصة مفقودة");
     assert.match(text, /ما السؤال؟/, "interactive2: الخطوة الأولى مفقودة");
-    assert.match(text, /المشهور يضعها رابعة، والأرقام تضعها عند 90/, "interactive2: شرح المدثر مفقود");
+    assert.match(text, /المختبر/, "interactive2: المختبر مفقود");
+    assert.match(text, /مراحل الإيقاع/, "interactive2: مراحل الإيقاع مفقودة");
+    assert.match(text, /سور الخلاف/, "interactive2: سور الخلاف مفقودة");
+    assert.match(text, /داخل السورة/, "interactive2: شريط داخل السورة مفقود");
+    assert.match(text, /الروايات السبع/, "interactive2: الروايات مفقودة");
     assert.match(text, /لمن يريد التفاصيل/, "interactive2: قسم التفاصيل مفقود");
     assert.doesNotMatch(text, /سبيرمان|الربيع الثالث|تضمين طيفي/, "interactive2: مصطلح إحصائي في الواجهة");
   }
