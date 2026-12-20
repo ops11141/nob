@@ -210,6 +210,12 @@ for (const [tool, fields] of cases) {
     assert.match(toolsJs, /stepNav\(1\)/, "interactive2: تنقل التالي مفقود");
     assert.match(toolsJs, /ArrowLeft/, "interactive2: سهم لوحة المفاتيح للتالي مفقود");
     assert.match(toolsJs, /ArrowRight/, "interactive2: سهم لوحة المفاتيح للسابق مفقود");
+    assert.match(text, /أمشي بترتيب:/, "interactive2: مبدّل ترتيب التنقل مفقود");
+    assert.match(text, /التنقل الآن بترتيب الأرقام، الدائرة التي تحت/, "interactive2: توضيح التنقل بترتيب الأرقام افتراضيًا مفقود");
+    assert.match(toolsJs, /navMode="numbers"/, "interactive2: الافتراضي ليس ترتيب الأرقام");
+    assert.match(toolsJs, /ranks\.indexOf\(cur\+dir\)/, "interactive2: خطوة التنقل لا تتبع ترتيب الأرقام بحسب القياس");
+    assert.match(toolsJs, /navPos<=1/, "interactive2: تعطيل السابق عند أول الترتيب المختار مفقود");
+    assert.match(toolsJs, /navPos>=114/, "interactive2: تعطيل التالي عند آخر الترتيب المختار مفقود");
   }
   if (tool === "interactive") {
     assert.match(text, /آية البيان المخترقة للإيقاع/, "interactive: عنوان آية البيان مفقود");

@@ -1,6 +1,6 @@
-import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261220-1230";
-import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261220-1230";
-import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261220-1230";
+import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261220-1245";
+import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261220-1245";
+import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261220-1245";
 const groups=[
 {title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
@@ -922,7 +922,7 @@ function renderNumbersOrder(vs){
    ayahs,lengthsRaw:ayahs.map(v=>v.words.length),avg:lengths.length?words/lengths.length:0,
    q3,shortRatio,wordLen:words?letters/words:0,fawasil,vocab,words,ayahCount:lengths.length};
  });
- let selected=74,feature="best",tourStep=0;
+ let selected=74,feature="best",tourStep=0,navMode="numbers";
  const o=out("نسخة تفاعلية مطورة","هل تستعيد الأرقام ترتيب النزول؟ الفكرة ببساطة: نرتب السور بحسب طول آياتها وإيقاعها، ونرى هل يشبه الترتيبُ ترتيبَ النزول المشهور.");
  o.append(el("div","ni2-big","الأرقام ترى المراحل، ولا ترى السنوات"));
  // جولة موجهة
@@ -963,18 +963,33 @@ function renderNumbersOrder(vs){
  o.append(featBar);
  const featInfo=el("div","ni2-explain");o.append(featInfo);
  const wrap=el("div","ni2-wrap");o.append(wrap);
- // شريط تنقل تحت الرسم: الانتقال خطوة خطوة بترتيب النزول المشهور
+ // شريط تنقل تحت الرسم: الانتقال خطوة خطوة، افتراضيًا بترتيب الأرقام
+ // على الخط السفلي كما طلب محمد، مع مبدّل صغير للترتيب المشهور.
  // أسهل من نقر الدوائر الصغيرة، ومتزامن مع كل اختيار آخر.
  const navBar=el("div","ni2-nav");
  navBar.tabIndex=0;
- navBar.setAttribute("aria-label","التنقل بين السور بترتيب النزول المشهور، السابق والتالي أو أسهم لوحة المفاتيح");
+ const navHint=el("span","ni2-nav-hint","");
+ const navModeWrap=el("span","ni2-nav-mode");
+ navModeWrap.append(el("span","","أمشي بترتيب:"));
+ const navModeBtns={};
+ [["numbers","الأرقام"],["famous","المشهور"]].forEach(([mode,label])=>{
+  const b=el("button","tool-button ni2-nav-mode-btn",label);b.type="button";
+  b.onclick=()=>{navMode=mode;draw()};
+  navModeBtns[mode]=b;navModeWrap.append(b);
+ });
  const prevBtn=el("button","tool-button ni2-nav-btn","السابق ▶");prevBtn.type="button";
  const navLabel=el("span","ni2-nav-label","");
  const nextBtn=el("button","tool-button ni2-nav-btn","◀ التالي");nextBtn.type="button";
- navBar.append(prevBtn,navLabel,nextBtn);o.append(navBar);
+ navBar.append(navHint,navModeWrap,prevBtn,navLabel,nextBtn);o.append(navBar);
  function stepNav(dir){
-  const cur=items[selected-1].famous;
-  const target=items.find(x=>x.famous===cur+dir);
+  let target;
+  if(navMode==="numbers"){
+   const ranks=ranksFor(feature),cur=ranks[selected-1];
+   target=items[ranks.indexOf(cur+dir)];
+  }else{
+   const cur=items[selected-1].famous;
+   target=items.find(x=>x.famous===cur+dir);
+  }
   if(!target)return;
   selected=target.surah.number;draw();drawStrip();
  }
@@ -1038,8 +1053,12 @@ function renderNumbersOrder(vs){
   explain.replaceChildren(el("p","ni2-sentence",sentence(items[selected-1],ranks[selected-1])));
   const curItem=items[selected-1];
   navLabel.textContent=curItem.surah.name_ar+": المشهور "+curItem.famous+"، الأرقام "+ranks[selected-1];
-  prevBtn.disabled=curItem.famous<=1;
-  nextBtn.disabled=curItem.famous>=114;
+  const navPos=navMode==="numbers"?ranks[selected-1]:curItem.famous;
+  navHint.textContent=navMode==="numbers"?"التنقل الآن بترتيب الأرقام، الدائرة التي تحت":"التنقل الآن بالترتيب المشهور، الدائرة التي فوق";
+  navBar.setAttribute("aria-label","التنقل بين السور "+(navMode==="numbers"?"بترتيب الأرقام على الخط السفلي":"بالترتيب المشهور على الخط العلوي")+"، السابق والتالي أو أسهم لوحة المفاتيح");
+  Object.entries(navModeBtns).forEach(([mode,b])=>{b.classList.toggle("ni-layer-active",mode===navMode);b.setAttribute("aria-pressed",mode===navMode?"true":"false")});
+  prevBtn.disabled=navPos<=1;
+  nextBtn.disabled=navPos>=114;
  }
  draw();
  // مراحل الإيقاع
