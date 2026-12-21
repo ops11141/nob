@@ -1,6 +1,6 @@
-import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261222-0255";
-import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261222-0255";
-import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261222-0255";
+import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261222-0300";
+import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261222-0300";
+import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261222-0300";
 const groups=[
 {title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
@@ -107,9 +107,9 @@ function markup(k){
  if(k==="saved")return '<p class="research-note">دفتر بحث محلي: فرضيات وشواهد وملاحظات ونتائج، مع تصدير واستيراد ومشاركة. تُحفظ البيانات في هذا المتصفح فقط.</p>'+field("عنوان القيد الجديد","nb-title","فرضية أو سؤال بحثي")+'<label class="research-field">الفرضية<textarea id="nb-hypothesis" rows="2"></textarea></label><label class="research-field">الشواهد (اسم السورة ورقم الآية في كل سطر)<textarea id="nb-evidence" rows="3" placeholder="الأعراف 175"></textarea></label><label class="research-field">الملاحظات<textarea id="nb-notes" rows="2"></textarea></label><label class="research-field">النتيجة<textarea id="nb-result" rows="2"></textarea></label><button class="tool-button" id="nb-add" type="button">إضافة إلى دفتر البحث</button><button class="tool-button" id="nb-export-json" type="button">تصدير ملف البيانات</button><button class="tool-button" id="nb-export-md" type="button">تصدير ملف نصي منسق</button><label class="research-field">استيراد ملف البيانات<input type="file" id="nb-import" accept="application/json"></label><button class="tool-button" id="clear-saved" type="button">مسح السجل المحلي</button>';
  return "";
 }
-function openTool(k){
+function openTool(k,auto=false){
  chosen=k;const item=groups.flatMap(g=>g.items).find(x=>x[0]===k);if(!item)return;
- R("research-workspace").hidden=false;R("research-title").textContent=item[1];R("research-description").textContent=k==="smart"?"استكشاف آلي شامل للأنماط اللفظية والإحصائية في نص المصحف المحمّل.": "أداة تحليل مستقلة على نص الرواية المحمّلة.";
+ R("research-workspace").hidden=auto;R("research-title").textContent=item[1];R("research-description").textContent=k==="smart"?"استكشاف آلي شامل للأنماط اللفظية والإحصائية في نص المصحف المحمّل.": "أداة تحليل مستقلة على نص الرواية المحمّلة.";
  document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===k));
  closeDrawer();R("research-body").innerHTML='<div class="research-form">'+markup(k)+'</div><div id="research-output" class="research-output"><p class="research-note">حمّل الرواية أولاً ثم نفّذ التحليل.</p></div>';
  fillSurahs();if(R("wm-ai-url"))R("wm-ai-url").value=localStorage.getItem("mishkat-word-ai-url")||DEFAULT_WORD_AI_URL;if(mushaf())msg("جاهز للتحليل على النص المحمّل.");
@@ -118,7 +118,7 @@ function openTool(k){
  R("research-run")?.addEventListener("click",()=>run(k));
  R("go-edition")?.addEventListener("click",()=>document.querySelector(".edition-panel").scrollIntoView({behavior:"smooth"}));
  R("clear-saved")?.addEventListener("click",()=>{localStorage.removeItem("mishkat-saved");renderSaved()});
- R("research-workspace").scrollIntoView({behavior:"smooth",block:"start"});
+ if(!auto)R("research-workspace").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function renderEditions(){
  const box=R("research-editions");if(!box)return;box.replaceChildren();const names=api()?.getEditions?.()||{};
@@ -1419,5 +1419,5 @@ function buildNav(){
 }
 function closeDrawer(){R("research-drawer").classList.remove("open");R("research-overlay").hidden=true}
 function ready(){if(chosen){fillSurahs();if(chosen==="story")run("story");else msg("تم تحميل الرواية. يمكنك تنفيذ التحليل.")}}
-buildNav();openTool("story");
+buildNav();openTool("story",true);
 try{const shared=location.hash.match(/notebook=([A-Za-z0-9_-]+)/);if(shared){const entry=decodeShareState(shared[1]);const entries=notebookEntries();if(entry&&!entries.some(x=>x.id===entry.id)){entries.push(entry);saveNotebookEntries(entries)}openTool("saved")}}catch{}window.addEventListener("mishkat:data-ready",ready);if(mushaf())ready();
