@@ -9,7 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=20261222-0235">
+  <link rel="stylesheet" href="./style.css?v=20261222-0250">
+  <link rel="preload" as="fetch" href="./data/hafs-start.json?v=20261222-0250" crossorigin>
 </head>
 <body>
   <header class="topbar">
@@ -42,7 +43,7 @@
           <label><input id="show-sajdah" type="checkbox" checked> إظهار علامات السجود</label>
           <label><input id="show-divisions" type="checkbox" checked> إظهار الجزء والحزب</label>
           <label><input id="show-rubu" type="checkbox"> إظهار أرباع الحزب</label>
-          <label><input id="highlight-allah" type="checkbox"> تمييز لفظ الجلالة «الله»</label>
+          <label><input id="highlight-allah" type="checkbox" checked> تمييز لفظ الجلالة «الله»</label>
           <label class="custom-highlight-label">تمييز كلمة تختارها
             <input id="custom-highlight-word" type="text" placeholder="مثال: ربك" maxlength="30">
           </label>
@@ -109,7 +110,22 @@
     </section>
   </main>
   <footer>مِشكاة — مشروع مكتبة قرآنية رقمية · لا صوت ولا إعلانات</footer>
-  <script type="module" src="./app.js?v=20261222-0235"></script>
-  <script type="module" src="./research-tools.js?v=20261222-0235"></script>
+  <script type="module" src="./app.js?v=20261222-0250"></script>
+  <script>
+    let toolsLoading=null;
+    function loadTools(){
+      if(!toolsLoading)toolsLoading=import("./research-tools.js?v=20261222-0250");
+      return toolsLoading;
+    }
+    for(const id of ["tools-toggle","story-home-shortcut"]){
+      const el=document.getElementById(id);
+      if(el)el.addEventListener("click",function handler(event){
+        if(el.dataset.toolsReady)return;
+        event.preventDefault();event.stopImmediatePropagation();
+        loadTools().then(()=>{el.dataset.toolsReady="1";el.click();});
+      },true);
+    }
+    window.addEventListener("mishkat:data-ready",()=>{setTimeout(loadTools,800);},{once:true});
+  </script>
 </body>
 </html>

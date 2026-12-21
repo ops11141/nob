@@ -4,10 +4,11 @@ const EDITIONS={
   duri:{name:"الدوري عن أبي عمرو",key:"duri"},susi:{name:"السوسي عن أبي عمرو",key:"susi"},
   bazzi:{name:"البزي عن ابن كثير",key:"bazzi"}
 };
-const DATA_ROOT="https://raw.githubusercontent.com/quran-ws/quran-text/b2531d1d4066e48b77e5d5e1bdd773ba3e7ed800/data/mushaf/";
-const MORPH_URL="./data/morph-index-hafs.json?v=20261222-0235";
+const DATA_ROOT="./data/editions/";
+const START_URL="./data/hafs-start.json?v=20261222-0250";
+const MORPH_URL="./data/morph-index-hafs.json?v=20261222-0250";
 const $=id=>document.getElementById(id);
-let mushaf=null,morphData=null,currentKey="hafs",cache={},lastMatches=[],lastQuery="",lastSource="",relatedIndex=null;
+let mushaf=null,partialData=null,pendingFull=null,morphData=null,currentKey="hafs",cache={},lastMatches=[],lastQuery="",lastSource="",relatedIndex=null;
 const markPattern=/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g;
 function searchKey(value){
   return value.normalize("NFC").replace(/([ٱا])ل[ً-ٕ]*ّي/g,"$1للي").replace(markPattern,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ـ/g,"").trim();
@@ -43,20 +44,38 @@ function ayahIndexForWord(data,wordIndex){
   while(lo<=hi){const mid=(lo+hi)>>1;if(data.ayah_starts[mid]<=wordIndex)lo=mid+1;else hi=mid-1;}
   return Math.max(0,hi);
 }
+const CACHE_NAME="mishkat-texts-20261222-0250";
+async function fetchJsonRetry(url){
+  try{
+    const store=await caches.open(CACHE_NAME),hit=await store.match(url);
+    if(hit)return await hit.json();
+  }catch{}
+  let lastError=null;
+  for(let attempt=0;attempt<4;attempt++){
+    try{
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
+      const response=await fetch(url,{signal:controller.signal});
+      clearTimeout(timer);
+      if(!response.ok)throw new Error("تعذر الوصول إلى ملف الرواية");
+      try{const store=await caches.open(CACHE_NAME);await store.put(url,response.clone());}catch{}
+      return await response.json();
+    }catch(error){
+      lastError=error;
+      if(attempt<3)await new Promise(resolve=>setTimeout(resolve,1200*(attempt+1)));
+    }
+  }
+  throw lastError||new Error("تعذر تحميل الرواية");
+}
 async function loadEdition(key){
   if(cache[key])return cache[key];
-  const response=await fetch(DATA_ROOT+key+".json");
-  if(!response.ok)throw new Error("تعذر الوصول إلى ملف الرواية ("+response.status+")");
-  const data=await response.json();
+  const data=await fetchJsonRetry(DATA_ROOT+key+".json?v=20261222-0250");
   if(data.format!=="quran-mushaf"||!Array.isArray(data.words)||!Array.isArray(data.ayah_starts)||!Array.isArray(data.surahs))throw new Error("بنية ملف النص لا تطابق المخطط المتوقع.");
   if(!data.provenance?.text?.sha256)throw new Error("ملف الرواية لا يحتوي على بصمة مصدر؛ أوقفنا التحميل احتياطياً.");
   cache[key]=data;return data;
 }
 async function loadMorphology(){
   if(morphData)return morphData;
-  const response=await fetch(MORPH_URL);
-  if(!response.ok)throw new Error("تعذر تحميل فهرس التحليل الصرفي.");
-  const data=await response.json();
+  const data=await fetchJsonRetry(MORPH_URL);
   if(data.format!=="quran-morph-index"||data.version!=="0.4"||data.baseEdition!=="hafs"||!data.lemmaIndex||!data.rootIndex)throw new Error("تعذر التحقق من فهرس التحليل الصرفي.");
   morphData=data;return data;
 }
@@ -66,21 +85,55 @@ function setMorphOptions(){
   for(const value of ["lemma","root"]){const option=$("match-mode").querySelector('option[value="'+value+'"]');option.disabled=!supported;}
   if(!supported && ["lemma","root"].includes($("match-mode").value))$("match-mode").value="exact";
 }
+function fillSurahLists(data){
+  $("surah-select").disabled=false;
+  const current=$("surah-select").value;
+  $("surah-select").replaceChildren(...data.surahs.map(s=>{const o=document.createElement("option");o.value=s.number;o.textContent=s.number+" — "+s.name_ar;return o;}));
+  if(current)$("surah-select").value=current;
+  const filter=$("surah-filter");filter.replaceChildren(new Option("كل السور","0"),...data.surahs.map(s=>new Option(s.number+" — "+s.name_ar,String(s.number))));
+}
+function showLoadError(){
+  setStatus("لم يكتمل التحميل لضعف الاتصال");
+  const root=$("reader-content");root.replaceChildren();
+  const box=document.createElement("div");box.className="empty-state";
+  const text=document.createElement("p");text.textContent="تعذر تحميل الرواية بسبب ضعف الاتصال. أعد المحاولة وسنكمل من جديد.";
+  const retry=document.createElement("button");retry.type="button";retry.className="button gold";retry.textContent="إعادة المحاولة";
+  retry.addEventListener("click",()=>activateEdition());
+  box.append(text,retry);root.append(box);
+}
 async function activateEdition(){
   const key=$("edition").value,button=$("load-edition");
-  button.disabled=true;button.textContent="جارٍ التحميل…";setStatus("جارٍ التحقق من المصدر");
+  button.disabled=true;button.textContent="جارٍ التحميل…";
+  const highlight=$("highlight-allah");if(highlight)highlight.checked=true;
   try{
-    const data=await loadEdition(key);mushaf=data;currentKey=key;relatedIndex=null;
+    if(key==="hafs"&&!mushaf&&!partialData){
+      setStatus("جارٍ تحميل رواية حفص تلقائياً…");
+      try{
+        const startData=await fetchJsonRetry(START_URL);
+        if(Array.isArray(startData.words)&&Array.isArray(startData.surahs)){
+          partialData=startData;currentKey="hafs";
+          $("reader-edition").textContent=EDITIONS.hafs.name;
+          fillSurahLists(startData);setMorphOptions();renderSurah();
+          setStatus("الفاتحة جاهزة، ويُحمَّل بقية المصحف في الخلفية…");
+        }
+      }catch{}
+    }else setStatus("جارٍ التحقق من المصدر");
+    pendingFull=loadEdition(key);
+    const data=await pendingFull;
+    mushaf=data;partialData=null;currentKey=key;relatedIndex=null;
     $("reader-edition").textContent=EDITIONS[key].name;
-    $("surah-select").disabled=false;
-    $("surah-select").replaceChildren(...data.surahs.map(s=>{const o=document.createElement("option");o.value=s.number;o.textContent=s.number+" — "+s.name_ar;return o;}));
-    const filter=$("surah-filter");filter.replaceChildren(new Option("كل السور","0"),...data.surahs.map(s=>new Option(s.number+" — "+s.name_ar,String(s.number))));
-    setMorphOptions();
+    fillSurahLists(data);setMorphOptions();
     setStatus("تم تحميل النص والتحقق من بيانات المصدر",true);
     renderSurah();$("search-results").replaceChildren();
     window.dispatchEvent(new Event("mishkat:data-ready"));
-  }catch(error){setStatus("لم يكتمل التحميل");$("reader-content").textContent=userError(error);}
+  }catch(error){showLoadError();}
   finally{button.disabled=false;button.textContent="تحميل الرواية";}
+}
+async function ensureFullEdition(){
+  if(mushaf)return mushaf;
+  if(pendingFull){try{await pendingFull;}catch{}}
+  if(!mushaf)await activateEdition();
+  return mushaf;
 }
 function readerSettings(){
   return {
@@ -88,7 +141,7 @@ function readerSettings(){
     sajdah:$("show-sajdah")?.checked??true,
     divisions:$("show-divisions")?.checked??true,
     rubu:$("show-rubu")?.checked??false,
-    highlightAllah:$("highlight-allah")?.checked??false,
+    highlightAllah:$("highlight-allah")?.checked??true,
     customWord:searchKey($("custom-highlight-word")?.value||""),
     customColor:$("custom-highlight-color")?.value||"#d8b66b"
   };
@@ -102,18 +155,25 @@ function bindReaderOptions(){
   }
 }
 function renderSurah(){
-  if(!mushaf)return;
-  const s=mushaf.surahs.find(x=>x.number===Number($("surah-select").value))||mushaf.surahs[0];
-  const first=s.first_ayah,last=(mushaf.surahs[s.number]?.first_ayah??mushaf.ayah_starts.length)-1;
+  const data=mushaf||partialData;
+  if(!data)return;
+  const s=data.surahs.find(x=>x.number===Number($("surah-select").value))||data.surahs[0];
+  if(!mushaf&&s.number!==1){
+    const root=$("reader-content");root.replaceChildren();
+    const box=document.createElement("div");box.className="empty-state";box.textContent="يُحمَّل بقية المصحف الآن، وستظهر السورة فور اكتماله…";root.append(box);
+    ensureFullEdition().then(()=>{if(mushaf)renderSurah();});
+    return;
+  }
+  const first=s.first_ayah,last=(data.surahs[s.number]?.first_ayah??data.ayah_starts.length)-1;
   const root=$("reader-content");root.replaceChildren();
   const heading=document.createElement("div");heading.className="surah-title";
   const h=document.createElement("h3");h.textContent=s.name_ar;const sub=document.createElement("span");sub.textContent=s.ayah_count+" آية · "+(s.revelation==="makki"?"مكية":"مدنية");
   heading.append(h,sub);root.append(heading);
   const settings=readerSettings(),markMap=new Map();
-  if(Array.isArray(mushaf.marks)&&Array.isArray(mushaf.mark_types)){
-    for(const entry of mushaf.marks){
+  if(Array.isArray(data.marks)&&Array.isArray(data.mark_types)){
+    for(const entry of data.marks){
       if(!Array.isArray(entry)||entry.length<2)continue;
-      const [wordIndex,typeIndex]=entry,type=mushaf.mark_types[typeIndex];
+      const [wordIndex,typeIndex]=entry,type=data.mark_types[typeIndex];
       if(!type||!Number.isInteger(wordIndex))continue;
       if(!markMap.has(wordIndex))markMap.set(wordIndex,[]);
       markMap.get(wordIndex).push(type);
@@ -122,12 +182,12 @@ function renderSurah(){
   const divisionMap=new Map();
   const addDivision=(indexes,label)=>{if(!Array.isArray(indexes))return;indexes.forEach((wi,i)=>{if(!Number.isInteger(wi))return;if(!divisionMap.has(wi))divisionMap.set(wi,[]);divisionMap.get(wi).push(label+" "+(i+1));});};
   if(settings.divisions){
-    addDivision(mushaf.juz_starts,"الجزء");
-    addDivision(mushaf.hizb_starts,"الحزب");
+    addDivision(data.juz_starts,"الجزء");
+    addDivision(data.hizb_starts,"الحزب");
   }
   if(settings.rubu){
-    addDivision(mushaf.rubu_al_hizb_starts,"ربع الحزب");
-    addDivision(mushaf.thumn_starts,"ثمن الحزب");
+    addDivision(data.rubu_al_hizb_starts,"ربع الحزب");
+    addDivision(data.thumn_starts,"ثمن الحزب");
   }
   const appendMark=(parent,mark)=>{
     const isDivision=mark.kind==="division";
@@ -161,7 +221,7 @@ function renderSurah(){
     const badge=document.createElement("span");badge.className="ayah-number";badge.textContent=a.number;p.append(badge);root.append(p);
   }
   root.style.setProperty("--reader-size",$("font-size").value+"px");
-  root.style.setProperty("--quran-font",JSON.stringify(mushaf.font?.family||"Amiri"));
+  root.style.setProperty("--quran-font",JSON.stringify(data.font?.family||"Amiri"));
 }
 function showResults(matches,query,mode,sourceLabel){
   const root=$("search-results");root.replaceChildren();lastMatches=matches;lastQuery=query;lastSource=sourceLabel;
@@ -238,12 +298,13 @@ function groupGlobalWordIndexes(indexes,surahFilter=0){
 }
 async function renderSearch(query,mode){
   const root=$("search-results");root.replaceChildren();
-  if(!mushaf){root.textContent="حمّل الرواية أولاً حتى يكون العدّ من نصها المعتمد.";return;}
+  if(!mushaf){root.textContent="يُحمَّل المصحف كاملاً الآن…";await ensureFullEdition();}
+  if(!mushaf){root.textContent="تعذر تحميل الرواية لضعف الاتصال؛ أعد المحاولة.";return;}
   const needle=searchKey(query),surahFilter=Number($("surah-filter").value)||0;
   if(!query.trim()){root.textContent="اكتب كلمة للبحث.";return;}
   if(mode==="query"){
     try{
-      const core=await import("./research-core.js?v=20261222-0235");
+      const core=await import("./research-core.js?v=20261222-0250");
       const morph=currentKey==="hafs"?await loadMorphology().catch(()=>null):null;
       const verses=[];for(let i=0;i<mushaf.ayah_starts.length;i++){const a=ayahRecord(mushaf,i);verses.push({ref:a.surah.number+":"+a.number,surah:a.surah,number:a.number,start:a.start,words:a.words,text:a.words.join(" ")})}
       const result=core.searchVerses(verses,morph,query);
@@ -337,8 +398,9 @@ function isProphetNameToken(word,aliases){
  }
  return false;
 }
-function searchProphet(name){
- if(!mushaf){$("search-results").textContent="حمّل الرواية أولاً.";return;}
+async function searchProphet(name){
+ if(!mushaf){$("search-results").textContent="يُحمَّل المصحف كاملاً الآن…";await ensureFullEdition();}
+ if(!mushaf){$("search-results").textContent="تعذر تحميل الرواية لضعف الاتصال؛ أعد المحاولة.";return;}
  const surahFilter=Number($("surah-filter").value)||0;
  const aliases=(PROPHET_NAMES[name]||[name]).map(searchKey),matches=[];
  for(let i=0;i<mushaf.ayah_starts.length;i++){
@@ -361,6 +423,6 @@ let searchTimer=null;
 $("search-input").addEventListener("input",()=>{try{localStorage.setItem("mishkat-last-query",$("search-input").value)}catch{}clearTimeout(searchTimer);if($("search-input").value.trim().length>=2)searchTimer=setTimeout(()=>renderSearch($("search-input").value,$("match-mode").value),600);});
 $("match-mode").addEventListener("change",()=>{try{localStorage.setItem("mishkat-last-mode",$("match-mode").value)}catch{}});
 $("edition").addEventListener("change",()=>{const e=EDITIONS[$("edition").value];if(e)$("reader-edition").textContent=e.name;});
-$("edition").value="hafs";activateEdition();
+$("edition").value="hafs";{const h=$("highlight-allah");if(h)h.checked=true;}activateEdition();
 
 window.MishkatData={getMushaf:()=>mushaf,getMorphology:()=>morphData,loadMorphology,loadEdition,getEditions:()=>EDITIONS,getCurrentKey:()=>currentKey,search:(query,mode)=>renderSearch(query,mode)};
