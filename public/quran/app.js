@@ -5,8 +5,8 @@ const EDITIONS={
   bazzi:{name:"البزي عن ابن كثير",key:"bazzi"}
 };
 const DATA_ROOT="./data/editions/";
-const START_URL="./data/hafs-start.json?v=20261222-0250";
-const MORPH_URL="./data/morph-index-hafs.json?v=20261222-0250";
+const START_URL="./data/hafs-start.json?v=20261222-0255";
+const MORPH_URL="./data/morph-index-hafs.json?v=20261222-0255";
 const $=id=>document.getElementById(id);
 let mushaf=null,partialData=null,pendingFull=null,morphData=null,currentKey="hafs",cache={},lastMatches=[],lastQuery="",lastSource="",relatedIndex=null;
 const markPattern=/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\u0640]/g;
@@ -47,7 +47,7 @@ function ayahIndexForWord(data,wordIndex){
 const CACHE_NAME="mishkat-texts-20261222-0250";
 async function fetchJsonRetry(url){
   try{
-    const store=await caches.open(CACHE_NAME),hit=await store.match(url);
+    const store=await caches.open(CACHE_NAME),hit=await store.match(url,{ignoreSearch:true});
     if(hit)return await hit.json();
   }catch{}
   let lastError=null;
@@ -68,7 +68,7 @@ async function fetchJsonRetry(url){
 }
 async function loadEdition(key){
   if(cache[key])return cache[key];
-  const data=await fetchJsonRetry(DATA_ROOT+key+".json?v=20261222-0250");
+  const data=await fetchJsonRetry(DATA_ROOT+key+".json?v=20261222-0255");
   if(data.format!=="quran-mushaf"||!Array.isArray(data.words)||!Array.isArray(data.ayah_starts)||!Array.isArray(data.surahs))throw new Error("بنية ملف النص لا تطابق المخطط المتوقع.");
   if(!data.provenance?.text?.sha256)throw new Error("ملف الرواية لا يحتوي على بصمة مصدر؛ أوقفنا التحميل احتياطياً.");
   cache[key]=data;return data;
@@ -304,7 +304,7 @@ async function renderSearch(query,mode){
   if(!query.trim()){root.textContent="اكتب كلمة للبحث.";return;}
   if(mode==="query"){
     try{
-      const core=await import("./research-core.js?v=20261222-0250");
+      const core=await import("./research-core.js?v=20261222-0255");
       const morph=currentKey==="hafs"?await loadMorphology().catch(()=>null):null;
       const verses=[];for(let i=0;i<mushaf.ayah_starts.length;i++){const a=ayahRecord(mushaf,i);verses.push({ref:a.surah.number+":"+a.number,surah:a.surah,number:a.number,start:a.start,words:a.words,text:a.words.join(" ")})}
       const result=core.searchVerses(verses,morph,query);

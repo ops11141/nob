@@ -6,11 +6,23 @@
   <meta name="theme-color" content="#171a15">
   <meta name="description" content="مِشكاة — مكتبة قرآنية للقراءة والبحث في نصوص الروايات الموثقة.">
   <title>مِشكاة | المكتبة القرآنية</title>
+  <script>
+    // يفتح الموقع دائماً من أعلى الصفحة: لا استعادة لموضع تمرير سابق،
+    // إلا إذا جاء الرابط بمرساة صريحة لقسم محدد.
+    if(!location.hash){
+      if("scrollRestoration" in history)history.scrollRestoration="manual";
+      addEventListener("DOMContentLoaded",()=>scrollTo(0,0));
+      addEventListener("load",()=>{if(!window.__mishkatUserScrolled)scrollTo(0,0);});
+      addEventListener("wheel",()=>{window.__mishkatUserScrolled=true;},{passive:true,once:true});
+      addEventListener("touchmove",()=>{window.__mishkatUserScrolled=true;},{passive:true,once:true});
+      addEventListener("keydown",()=>{window.__mishkatUserScrolled=true;},{once:true});
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=20261222-0250">
-  <link rel="preload" as="fetch" href="./data/hafs-start.json?v=20261222-0250" crossorigin>
+  <link rel="stylesheet" href="./style.css?v=20261222-0255">
+  <link rel="preload" as="fetch" href="./data/hafs-start.json?v=20261222-0255" crossorigin>
 </head>
 <body>
   <header class="topbar">
@@ -110,11 +122,11 @@
     </section>
   </main>
   <footer>مِشكاة — مشروع مكتبة قرآنية رقمية · لا صوت ولا إعلانات</footer>
-  <script type="module" src="./app.js?v=20261222-0250"></script>
+  <script type="module" src="./app.js?v=20261222-0255"></script>
   <script>
     let toolsLoading=null;
     function loadTools(){
-      if(!toolsLoading)toolsLoading=import("./research-tools.js?v=20261222-0250");
+      if(!toolsLoading)toolsLoading=import("./research-tools.js?v=20261222-0255");
       return toolsLoading;
     }
     for(const id of ["tools-toggle","story-home-shortcut"]){
