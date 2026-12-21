@@ -1,6 +1,6 @@
-import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261220-1245";
-import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261220-1245";
-import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261220-1245";
+import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261222-0235";
+import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261222-0235";
+import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261222-0235";
 const groups=[
 {title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},

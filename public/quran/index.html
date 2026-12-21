@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=20261220-1245">
+  <link rel="stylesheet" href="./style.css?v=20261222-0235">
 </head>
 <body>
   <header class="topbar">
@@ -31,6 +31,27 @@
       <div class="hero-stats"><div><b>10</b><span>قراءات مستهدفة</span></div><div><b>20</b><span>رواية مستهدفة</span></div><div><b>7</b><span>روايات لها نصوص موثقة متاحة حالياً</span></div></div>
     </section>
 
+
+    <section class="panel reader-panel">
+      <div class="section-heading"><div><span class="kicker">القراءة</span><h2>تصفّح سور القرآن</h2></div><span id="reader-edition" class="reader-label">حفص عن عاصم</span></div>
+      <div class="reader-controls"><label for="surah-select">السورة</label><select id="surah-select" disabled><option>جارٍ تحميل رواية حفص…</option></select><label for="font-size">حجم الخط</label><input id="font-size" type="range" min="25" max="42" value="32"></div>
+      <details class="reader-display-options" open>
+        <summary>إعدادات علامات المصحف والتلوين</summary>
+        <div class="reader-options-grid">
+          <label><input id="show-waqf" type="checkbox" checked> إظهار علامات الوقف</label>
+          <label><input id="show-sajdah" type="checkbox" checked> إظهار علامات السجود</label>
+          <label><input id="show-divisions" type="checkbox" checked> إظهار الجزء والحزب</label>
+          <label><input id="show-rubu" type="checkbox"> إظهار أرباع الحزب</label>
+          <label><input id="highlight-allah" type="checkbox"> تمييز لفظ الجلالة «الله»</label>
+          <label class="custom-highlight-label">تمييز كلمة تختارها
+            <input id="custom-highlight-word" type="text" placeholder="مثال: ربك" maxlength="30">
+          </label>
+          <label class="custom-color-label">لون التمييز <input id="custom-highlight-color" type="color" value="#d8b66b"></label>
+        </div>
+        <p class="small-note">تُعرض علامات الوقف والسجود وتقسيمات الجزء والحزب من ملف الرواية المختارة. خيار أرباع الحزب يعرض الأرباع في حفص وشعبة، والأثمان في الروايات التي يوفر مصدرها ذلك. تمييز الألفاظ ليس تلويناً لأحكام التجويد.</p>
+      </details>
+      <div id="reader-content" class="reader-content"><div class="empty-state">جارٍ تحميل رواية حفص تلقائياً…</div></div>
+    </section>
 
     <section class="panel story-feature" aria-labelledby="story-feature-title">
       <div class="section-heading"><div><span class="kicker">استكشاف القرآن</span><h2 id="story-feature-title">مسار القصة القرآنية</h2><p class="muted">اجمع أحداث القصص والشخصيات من مواضعها المتفرقة في القرآن، وتتبّع الشواهد والروابط بين الآيات.</p></div><span class="search-symbol" aria-hidden="true">۞</span></div>
@@ -81,26 +102,6 @@
       <div id="search-results" aria-live="polite"></div>
     </section>
 
-    <section class="panel reader-panel">
-      <div class="section-heading"><div><span class="kicker">03 / القراءة</span><h2>تصفّح المصحف</h2></div><span id="reader-edition" class="reader-label">حفص عن عاصم</span></div>
-      <div class="reader-controls"><label for="surah-select">السورة</label><select id="surah-select" disabled><option>حمّل الرواية أولاً</option></select><label for="font-size">حجم الخط</label><input id="font-size" type="range" min="25" max="42" value="32"></div>
-      <details class="reader-display-options" open>
-        <summary>إعدادات علامات المصحف والتلوين</summary>
-        <div class="reader-options-grid">
-          <label><input id="show-waqf" type="checkbox" checked> إظهار علامات الوقف</label>
-          <label><input id="show-sajdah" type="checkbox" checked> إظهار علامات السجود</label>
-          <label><input id="show-divisions" type="checkbox" checked> إظهار الجزء والحزب</label>
-          <label><input id="show-rubu" type="checkbox"> إظهار أرباع الحزب</label>
-          <label><input id="highlight-allah" type="checkbox"> تمييز لفظ الجلالة «الله»</label>
-          <label class="custom-highlight-label">تمييز كلمة تختارها
-            <input id="custom-highlight-word" type="text" placeholder="مثال: ربك" maxlength="30">
-          </label>
-          <label class="custom-color-label">لون التمييز <input id="custom-highlight-color" type="color" value="#d8b66b"></label>
-        </div>
-        <p class="small-note">تُعرض علامات الوقف والسجود وتقسيمات الجزء والحزب من ملف الرواية المختارة. خيار أرباع الحزب يعرض الأرباع في حفص وشعبة، والأثمان في الروايات التي يوفر مصدرها ذلك. تمييز الألفاظ ليس تلويناً لأحكام التجويد.</p>
-      </details>
-      <div id="reader-content" class="reader-content"><div class="empty-state">اختر رواية واضغط «تحميل الرواية» لبدء القراءة.</div></div>
-    </section>
 
     <section class="source-note">
       <span class="source-icon">۞</span>
@@ -108,7 +109,7 @@
     </section>
   </main>
   <footer>مِشكاة — مشروع مكتبة قرآنية رقمية · لا صوت ولا إعلانات</footer>
-  <script type="module" src="./app.js?v=20261220-1245"></script>
-  <script type="module" src="./research-tools.js?v=20261220-1245"></script>
+  <script type="module" src="./app.js?v=20261222-0235"></script>
+  <script type="module" src="./research-tools.js?v=20261222-0235"></script>
 </body>
 </html>
