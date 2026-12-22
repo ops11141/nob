@@ -199,8 +199,10 @@ for (const [tool, fields] of cases) {
     assert.doesNotMatch(text, /سبيرمان|الربيع الثالث|تضمين طيفي/, "interactive2: مصطلح إحصائي في الواجهة");
     assert.match(text, /أطول آية في سورة/, "interactive2: عنوان نص أطول آية فوق الشريط مفقود");
     assert.match(text, /﴿[^﴾]+﴾/, "interactive2: نص الآية فوق الشريط مفقود");
-    assert.match(toolsJs, /const X=r=>920-\(r-1\)\/113\*840/, "interactive2: هامش رسم الخطين مفقود");
+    assert.match(toolsJs, /const X=r=>1840-\(r-1\)\/113\*1680/, "interactive2: هامش رسم الخطين مفقود");
     assert.match(toolsJs, /clampX/, "interactive2: حصر تسميات الطرفين مفقود");
+    assert.match(toolsJs, /ni2-surah-name/, "interactive2: أسماء السور بالطول تحت الخط السفلي مفقودة");
+    assert.match(toolsJs, /rotate\(90 /, "interactive2: تدوير أسماء السور عموديًا مفقود");
     assert.doesNotMatch(toolsJs, /x="990"[^>]*ni2-axis-label/, "interactive2: تسمية محور عند الحافة تقص");
     assert.match(text, /السابق/, "interactive2: زر السابق في شريط التنقل مفقود");
     assert.match(text, /التالي/, "interactive2: زر التالي في شريط التنقل مفقود");

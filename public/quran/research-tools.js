@@ -1,6 +1,6 @@
-import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261222-0300";
-import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261222-0300";
-import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261222-0300";
+import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261222-1840";
+import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261222-1840";
+import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261222-1840";
 const groups=[
 {title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
@@ -962,7 +962,7 @@ function renderNumbersOrder(vs){
   b.onclick=()=>{feature=k;draw()};featBtns[k]=b;featBar.append(b)});
  o.append(featBar);
  const featInfo=el("div","ni2-explain");o.append(featInfo);
- const wrap=el("div","ni2-wrap");o.append(wrap);
+ const wrap=el("div","ni2-wrap ni2-chart-wrap");o.append(wrap);
  // شريط تنقل تحت الرسم: الانتقال خطوة خطوة، افتراضيًا بترتيب الأرقام
  // على الخط السفلي كما طلب محمد، مع مبدّل صغير للترتيب المشهور.
  // أسهل من نقر الدوائر الصغيرة، ومتزامن مع كل اختيار آخر.
@@ -991,7 +991,7 @@ function renderNumbersOrder(vs){
    target=items.find(x=>x.famous===cur+dir);
   }
   if(!target)return;
-  selected=target.surah.number;draw();drawStrip();
+  selected=target.surah.number;draw();drawStrip();scrollChartToSelected();
  }
  prevBtn.onclick=()=>stepNav(-1);
  nextBtn.onclick=()=>stepNav(1);
@@ -1023,12 +1023,12 @@ function renderNumbersOrder(vs){
   const within=items.filter((x,i)=>Math.abs(ranks[i]-x.famous)<=20).length;
   const stageOk=items.filter((x,i)=>stageOf(ranks[i])===stageOf(x.famous)).length;
   featInfo.replaceChildren(el("p","ni2-sentence","القياس: "+label[1]+"، "+label[2]+". بهذا القياس وقعت "+stageOk+" سورة من 114 في مرحلتها الصحيحة، و"+within+" سورة قرب موضعها المشهور، ومتوسط بعدها عنه "+meanDiff.toFixed(0)+" خطوة. التخمين العشوائي يضع نحو 28 سورة فقط في مرحلتها."));
-  const X=r=>920-(r-1)/113*840;
-  let svg='<svg class="ni2-svg" viewBox="0 0 1000 320" role="img">';
-  svg+='<text x="500" y="34" class="ni2-axis-label" text-anchor="middle">الترتيب المشهور: البداية يمينًا</text>';
-  svg+='<line x1="80" y1="70" x2="920" y2="70" class="ni2-axis"/>';
-  svg+='<line x1="80" y1="250" x2="920" y2="250" class="ni2-axis"/>';
-  svg+='<text x="500" y="292" class="ni2-axis-label" text-anchor="middle">ترتيب الأرقام: البداية يمينًا</text>';
+  const X=r=>1840-(r-1)/113*1680;
+  let svg='<svg class="ni2-svg" viewBox="0 0 2000 420" role="img">';
+  svg+='<text x="1000" y="34" class="ni2-axis-label" text-anchor="middle">الترتيب المشهور: البداية يمينًا</text>';
+  svg+='<line x1="160" y1="70" x2="1840" y2="70" class="ni2-axis"/>';
+  svg+='<line x1="160" y1="250" x2="1840" y2="250" class="ni2-axis"/>';
+  svg+='<text x="1000" y="402" class="ni2-axis-label" text-anchor="middle">ترتيب الأرقام: البداية يمينًا، وأسماء السور مكتوبة بالطول تحت الخط</text>';
   RHYTHM_STAGES.forEach(x=>{svg+='<rect x="'+X(x.to).toFixed(1)+'" y="52" width="'+(X(x.from)-X(x.to)).toFixed(1)+'" height="36" fill="'+x.color+'" opacity="0.16"/>';
    svg+='<rect x="'+X(x.to).toFixed(1)+'" y="232" width="'+(X(x.from)-X(x.to)).toFixed(1)+'" height="36" fill="'+x.color+'" opacity="0.16"/>'});
   items.forEach((item,i)=>{
@@ -1040,16 +1040,20 @@ function renderNumbersOrder(vs){
    svg+='<g class="ni2-node" data-surah="'+item.surah.number+'">';
    svg+='<circle cx="'+X(item.famous).toFixed(1)+'" cy="70" r="'+r+'" fill="'+st.color+'"/>';
    svg+='<circle cx="'+X(ranks[i]).toFixed(1)+'" cy="250" r="'+r+'" fill="'+st.color+'"/>';
+   // اسم السورة بالطول تحت الخط السفلي عند موضعها بترتيب الأرقام،
+   // كما طلب محمد حتى لا تتزاحم الأسماء. المختارة مميزة بالذهبي.
+   const nx=X(ranks[i]).toFixed(1);
+   svg+='<text x="'+nx+'" y="270" transform="rotate(90 '+nx+' 270)" class="ni2-surah-name'+(isSel?" ni2-surah-name-sel":"")+'">'+item.surah.name_ar+'</text>';
    if(isSel){
-    const clampX=v=>Math.max(120,Math.min(880,v));
+    const clampX=v=>Math.max(240,Math.min(1760,v));
     svg+='<text x="'+clampX(X(item.famous)).toFixed(1)+'" y="46" class="ni2-sel-label">'+item.surah.name_ar+" "+item.famous+'</text>';
-    svg+='<text x="'+clampX(X(ranks[i])).toFixed(1)+'" y="282" class="ni2-sel-label">'+item.surah.name_ar+" "+ranks[i]+'</text>';
    }
    svg+='</g>';
   });
   svg+='</svg>';wrap.innerHTML=svg;
   const nodes=wrap.querySelectorAll?wrap.querySelectorAll(".ni2-node"):[];
   nodes.forEach(g=>{g.addEventListener("click",()=>{selected=Number(g.dataset.surah);draw();drawStrip()})});
+  wrap.dataset.selectedX=String(X(ranks[selected-1]));
   explain.replaceChildren(el("p","ni2-sentence",sentence(items[selected-1],ranks[selected-1])));
   const curItem=items[selected-1];
   navLabel.textContent=curItem.surah.name_ar+": المشهور "+curItem.famous+"، الأرقام "+ranks[selected-1];
@@ -1061,6 +1065,12 @@ function renderNumbersOrder(vs){
   nextBtn.disabled=navPos>=114;
  }
  draw();
+ requestAnimationFrame(()=>{wrap.scrollLeft=wrap.scrollWidth});
+ function scrollChartToSelected(){
+  const sx=Number(wrap.dataset.selectedX||1000);
+  const target=sx/2000*wrap.scrollWidth-wrap.clientWidth/2;
+  wrap.scrollTo({left:Math.max(0,target),behavior:"smooth"});
+ }
  // مراحل الإيقاع
  o.append(el("h4","research-subtitle","مراحل الإيقاع: الموجة لا الخط المستقيم"));
  o.append(el("p","research-note","آيات قصيرة في البداية، ثم قفزة لطويلة، ثم جيب قصير مفاجئ أواخر المكية، ثم الأطول. الأرقام ترى أربع مراحل أساسية."));

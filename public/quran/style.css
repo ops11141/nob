@@ -357,6 +357,10 @@ footer{color:#8f897b;border-top-color:#39382f}
 .ni2-axis{stroke:#8a8271;stroke-width:2}
 .ni2-axis-label{fill:#d8cfbd;font:600 19px "IBM Plex Sans Arabic",sans-serif}
 .ni2-sel-label{fill:#fff;font:800 21px "IBM Plex Sans Arabic",sans-serif;text-anchor:middle;paint-order:stroke;stroke:#171a15;stroke-width:5px}
+.ni2-chart-wrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;direction:ltr}
+.ni2-chart-wrap .ni2-svg{min-width:1600px}
+.ni2-surah-name{fill:#cfc6ae;font:600 13px "IBM Plex Sans Arabic",sans-serif;text-anchor:start;dominant-baseline:central}
+.ni2-surah-name-sel{fill:#f1c40f;font:800 14px "IBM Plex Sans Arabic",sans-serif}
 .ni2-node{cursor:pointer}
 .ni2-node circle{stroke:#fff;stroke-width:1.5}
 .ni2-explain{margin-top:12px;padding:16px;border:2px solid #7b8a68;border-radius:12px;background:#1d241f}
@@ -365,7 +369,7 @@ footer{color:#8f897b;border-top-color:#39382f}
 .ni2-details{margin-top:14px;border:1px solid #484435;border-radius:12px;padding:12px 16px}
 .ni2-details summary{cursor:pointer;font-size:16px;color:#d6bd83;font-weight:700}
 .ni2-details p{font-size:15px;line-height:2;color:#ddd3c0}
-@media(max-width:640px){.ni2-axis-label{font-size:24px}.ni2-sel-label{font-size:27px}.ni2-sentence{font-size:18px}}
+@media(max-width:640px){.ni2-sentence{font-size:18px}}
 .ni2-tour-count{font-size:16px;color:#eee5d4;align-self:center}
 .ni2-phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
 .ni2-phase{padding:14px;border:2px solid #484435;border-radius:12px;background:#20231e}
