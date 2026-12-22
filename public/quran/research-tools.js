@@ -1,6 +1,6 @@
-import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261222-1840";
-import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261222-1840";
-import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261222-1840";
+import {REVELATION_ORDER,REVELATION_ORDER_NOTE,revelationRank,normalizeArabic,parseQuery,searchVerses} from "./research-core.js?v=20261222-1850";
+import {cooccurrenceStats,collocations,ngrams,surahFingerprint,relatedVerses,letterDistribution,abjadValue,hypothesisTest,adjustPValues,discoveryScan} from "./research-stats.js?v=20261222-1850";
+import {alignEditions,summarizeAlignment,wordDiff,createNotebookEntry,exportNotebookJSON,importNotebookJSON,exportNotebookMarkdown,encodeShareState,decodeShareState} from "./research-notebook.js?v=20261222-1850";
 const groups=[
 {title:"اللغة والجذور",items:[["meaning","تفسير الكلمات"],["root","خريطة الجذور"],["lemma","اللِّمّة والصيغ"],["trace","مسار الكلمة"],["frequency","إحصاء الكلمات"],["cooccur","اقتران الكلمات"]]},
 {title:"العلاقات اللفظية",items:[["phrase","البحث عن العبارات"],["related","الآيات المتقاربة لفظياً"],["compare","مقارنة السور"]]},
@@ -1047,6 +1047,9 @@ function renderNumbersOrder(vs){
    if(isSel){
     const clampX=v=>Math.max(240,Math.min(1760,v));
     svg+='<text x="'+clampX(X(item.famous)).toFixed(1)+'" y="46" class="ni2-sel-label">'+item.surah.name_ar+" "+item.famous+'</text>';
+    // رقم ترتيب المختارة على الشريط الأسفل كما كان، فوق دائرتها
+    // حتى لا يزاحم الأسماء العمودية تحت الخط.
+    svg+='<text x="'+clampX(X(ranks[i])).toFixed(1)+'" y="222" class="ni2-sel-label ni2-sel-label-bottom">'+item.surah.name_ar+" "+ranks[i]+'</text>';
    }
    svg+='</g>';
   });
