@@ -1,0 +1,449 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ops11141.github.io/nob/data/hadith/knowledge/narrators.schema.json",
+  "title": "Mishkat narrator knowledge records",
+  "description": "Separate, source-grounded narrator identities, biographical attestations, critical statements, and chain occurrences. This schema does not itself assert any scholarly judgement.",
+  "type": "object",
+  "required": [
+    "version",
+    "policy",
+    "narrators",
+    "name_attestations",
+    "biographical_attestations",
+    "critic_statements",
+    "chain_records",
+    "chain_links",
+    "sources"
+  ],
+  "properties": {
+    "version": {
+      "const": "1.0.0"
+    },
+    "policy": {
+      "type": "object",
+      "required": [
+        "preserveSourceText",
+        "noNameOnlyIdentityMerge",
+        "noAutomaticGrading",
+        "verifiedLinksRequireLocator",
+        "keepSourceLicensesSeparate"
+      ],
+      "properties": {
+        "preserveSourceText": {
+          "const": true
+        },
+        "noNameOnlyIdentityMerge": {
+          "const": true
+        },
+        "noAutomaticGrading": {
+          "const": true
+        },
+        "verifiedLinksRequireLocator": {
+          "const": true
+        },
+        "keepSourceLicensesSeparate": {
+          "const": true
+        }
+      }
+    },
+    "narrators": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/narrator"
+      }
+    },
+    "name_attestations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nameAttestation"
+      }
+    },
+    "biographical_attestations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/bioAttestation"
+      }
+    },
+    "critic_statements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/criticStatement"
+      }
+    },
+    "chain_records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/chain"
+      }
+    },
+    "chain_links": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/chainLink"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9._:-]{2,127}$"
+    },
+    "sourceRef": {
+      "type": "string",
+      "minLength": 3
+    },
+    "status": {
+      "enum": [
+        "verified",
+        "candidate",
+        "rejected",
+        "needs_review"
+      ]
+    },
+    "locator": {
+      "type": "object",
+      "required": [
+        "kind",
+        "value"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "hadith_number",
+            "volume_page",
+            "page",
+            "entry_number",
+            "chapter",
+            "line",
+            "url_fragment",
+            "other"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "edition": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "narrator": {
+      "type": "object",
+      "required": [
+        "id",
+        "display_name",
+        "identity_status",
+        "source_refs"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "identity_status": {
+          "$ref": "#/$defs/status"
+        },
+        "birth_year_hijri": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "death_year_hijri": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "notes": {
+          "type": "string"
+        },
+        "source_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sourceRef"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "nameAttestation": {
+      "type": "object",
+      "required": [
+        "id",
+        "narrator_id",
+        "name_as_written",
+        "source_ref",
+        "locator",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "narrator_id": {
+          "$ref": "#/$defs/id"
+        },
+        "name_as_written": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name_type": {
+          "enum": [
+            "ism",
+            "kunya",
+            "nasab",
+            "laqab",
+            "nisba",
+            "other"
+          ]
+        },
+        "source_ref": {
+          "$ref": "#/$defs/sourceRef"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        }
+      }
+    },
+    "bioAttestation": {
+      "type": "object",
+      "required": [
+        "id",
+        "narrator_id",
+        "text_verbatim",
+        "source_ref",
+        "locator",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "narrator_id": {
+          "$ref": "#/$defs/id"
+        },
+        "text_verbatim": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_ref": {
+          "$ref": "#/$defs/sourceRef"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        }
+      }
+    },
+    "criticStatement": {
+      "type": "object",
+      "required": [
+        "id",
+        "narrator_id",
+        "critic_name_as_written",
+        "statement_verbatim",
+        "source_ref",
+        "locator",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "narrator_id": {
+          "$ref": "#/$defs/id"
+        },
+        "critic_name_as_written": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statement_verbatim": {
+          "type": "string",
+          "minLength": 1
+        },
+        "normalized_grade": {
+          "enum": [
+            "thiqa",
+            "saduq",
+            "layyin",
+            "daif",
+            "matruk",
+            "majhul",
+            "other",
+            "not_normalized"
+          ]
+        },
+        "source_ref": {
+          "$ref": "#/$defs/sourceRef"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        }
+      }
+    },
+    "chain": {
+      "type": "object",
+      "required": [
+        "id",
+        "hadith_record_id",
+        "source_ref",
+        "locator",
+        "source_text_preserved",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "hadith_record_id": {
+          "$ref": "#/$defs/id"
+        },
+        "source_ref": {
+          "$ref": "#/$defs/sourceRef"
+        },
+        "locator": {
+          "$ref": "#/$defs/locator"
+        },
+        "source_text_preserved": {
+          "const": true
+        },
+        "isnad_verbatim": {
+          "type": "string"
+        },
+        "matn_verbatim": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/status"
+        }
+      }
+    },
+    "chainLink": {
+      "type": "object",
+      "required": [
+        "id",
+        "chain_id",
+        "position",
+        "name_as_written",
+        "resolution_status"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "chain_id": {
+          "$ref": "#/$defs/id"
+        },
+        "position": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name_as_written": {
+          "type": "string",
+          "minLength": 1
+        },
+        "narrator_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resolution_status": {
+          "$ref": "#/$defs/status"
+        },
+        "resolution_evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sourceRef"
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "source_type",
+        "rights_status",
+        "url"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "creator": {
+          "type": "string"
+        },
+        "source_type": {
+          "enum": [
+            "classical_book",
+            "structured_dataset",
+            "digital_library",
+            "edition",
+            "research_project",
+            "other"
+          ]
+        },
+        "version_or_commit": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "license": {
+          "type": "string"
+        },
+        "rights_status": {
+          "enum": [
+            "approved",
+            "conditional",
+            "unknown",
+            "excluded"
+          ]
+        },
+        "attribution_text": {
+          "type": "string"
+        },
+        "scope_notes": {
+          "type": "string"
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    }
+  }
+}
