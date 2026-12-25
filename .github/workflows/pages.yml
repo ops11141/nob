@@ -18,6 +18,67 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Build local Arabic hadith database
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request, zipfile, io
+          url = "https://github.com/Jaguar16/open-hadith-data/releases/download/v1.1.0/collections-json.zip"
+          request = urllib.request.Request(url, headers={"User-Agent": "Mishkat-Hadith-Data-Builder"})
+          with urllib.request.urlopen(request, timeout=120) as response:
+              archive_bytes = response.read()
+          expected = {
+              "bukhari": 7252, "muslim": 3087, "abudawud": 5274,
+              "tirmidhi": 3954, "nasai": 5754, "ibnmajah": 4339,
+              "malik": 1846, "darimi": 3406
+          }
+          archive = zipfile.ZipFile(io.BytesIO(archive_bytes))
+          members = {}
+          for name in archive.namelist():
+              base = name.replace("\\\\", "/").rsplit("/", 1)[-1].lower()
+              if base.endswith(".json") and base[:-5] in expected:
+                  members[base[:-5]] = name
+          missing = sorted(set(expected) - set(members))
+          if missing:
+              raise SystemExit("Missing collection files in source archive: " + ", ".join(missing))
+          os.makedirs("data/hadith", exist_ok=True)
+          for key, minimum in expected.items():
+              raw = json.loads(archive.read(members[key]).decode("utf-8-sig"))
+              rows = []
+              if isinstance(raw, dict) and isinstance(raw.get("books"), list):
+                  for book in raw["books"]:
+                      for hadith in book.get("hadiths") or []:
+                          arabic = hadith.get("text_ar") or hadith.get("matn_ar") or ""
+                          if not arabic.strip():
+                              continue
+                          rows.append({
+                              "id": hadith.get("hadith_number") or hadith.get("id"),
+                              "chapterId": hadith.get("chapter_number"),
+                              "bookNumber": book.get("book_number"),
+                              "bookNameAr": book.get("name_ar"),
+                              "arabic": arabic,
+                              "narrator": hadith.get("narrator"),
+                              "grade_ar": hadith.get("grade_ar"),
+                              "reference": hadith.get("reference")
+                          })
+              elif isinstance(raw, dict) and isinstance(raw.get("hadiths"), list):
+                  for hadith in raw["hadiths"]:
+                      arabic = hadith.get("text_ar") or hadith.get("matn_ar") or ""
+                      if arabic.strip():
+                          rows.append({"id": hadith.get("hadith_number") or hadith.get("id"),
+                                       "chapterId": hadith.get("chapter_number"),
+                                       "arabic": arabic, "narrator": hadith.get("narrator"),
+                                       "grade_ar": hadith.get("grade_ar"),
+                                       "reference": hadith.get("reference")})
+              if len(rows) < int(minimum * 0.70):
+                  raise SystemExit(f"{key}: only {len(rows)} Arabic hadiths found; source validation failed")
+              with open(f"data/hadith/{key}.json", "w", encoding="utf-8") as output:
+                  json.dump(rows, output, ensure_ascii=False, separators=(",", ":"))
+              print(f"{key}: packaged {len(rows)} Arabic hadiths")
+          with open("data/hadith/SOURCE.txt", "w", encoding="utf-8") as output:
+              output.write("Arabic hadith text source: Jaguar16/open-hadith-data v1.1.0.\\n")
+              output.write("Arabic texts are identified by the source as public domain; structured data is CC0 1.0.\\n")
+              output.write("English translations are intentionally excluded. Source data may contain extraction errors; compare with verified printed editions.\\n")
+          PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
