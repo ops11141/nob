@@ -20,7 +20,7 @@ header{text-align:center;margin:22px auto 28px}header .orn{color:var(--gold2);fo
 <section class="filters"><label for="book">الكتاب</label><select id="book"><option value="all">جميع الكتب الثمانية</option>
 <option value="bukhari">صحيح البخاري</option><option value="muslim">صحيح مسلم</option><option value="abudawud">سنن أبي داود</option><option value="tirmidhi">جامع الترمذي</option><option value="nasai">سنن النسائي</option><option value="ibnmajah">سنن ابن ماجه</option><option value="malik">موطأ مالك</option><option value="darimi">سنن الدارمي</option></select><span class="small" id="loaded"></span></section>
 <div id="status" class="status">اختر كتاباً واكتب كلمة البحث، ثم اضغط «بحث في الأحاديث».</div><section id="results" class="results"></section>
-<p class="source">مصدر النصوص: <a href="https://github.com/Jaguar16/open-hadith-data/releases/tag/v1.1.0" target="_blank" rel="noopener">Open Hadith Data · الإصدار v1.1.0</a>. ملفات الأحاديث العربية محفوظة ضمن ملفات موقع مشكاة، ويعمل البحث محلياً دون طلب قاعدة البيانات من API خارجي. البيانات العربية مذكورة في المصدر على أنها ملك عام، والبيانات المهيكلة CC0 1.0.</p>
+<p class="source">مصدر البيانات: <a href="https://github.com/mhashim6/Open-Hadith-Data" target="_blank" rel="noopener">Open-Hadith-Data</a>. البيانات محفوظة داخل ملفات مشروع مشكاة ويعمل البحث محلياً دون API خارجي. الترخيص والإسناد موضحان في <a href="./data/hadith/README.md">بيان قاعدة البيانات</a>.</p>
 </main>
 <script>
 const ROOT='./data/hadith/';
@@ -28,9 +28,47 @@ const books={bukhari:'صحيح البخاري',muslim:'صحيح مسلم',abudaw
 const cache={};let busy=false;
 const $=id=>document.getElementById(id);
 function norm(s){return String(s||'').normalize('NFKD').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ـ/g,'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim()}
-async function loadBook(key){if(cache[key])return cache[key];const response=await fetch(ROOT+key+'.json');if(!response.ok)throw new Error('ملف '+books[key]+' غير موجود داخل بيانات الموقع');const raw=await response.json();const arr=Array.isArray(raw)?raw:(raw.hadiths||raw.data||raw.results||[]);if(!arr.length)throw new Error('ملف '+books[key]+' فارغ أو بصيغة غير متوقعة');cache[key]=arr;return arr}
+const dataFiles={
+bukhari:['bukhari-01.csv','bukhari-02.csv','bukhari-03.csv','bukhari-04.csv','bukhari-05.csv','bukhari-06.csv'],
+muslim:['muslim-01.csv','muslim-02.csv','muslim-03.csv','muslim-04.csv','muslim-05.csv','muslim-06.csv'],
+abudawud:['abudawud-01.csv','abudawud-02.csv','abudawud-03.csv','abudawud-04.csv'],
+darimi:['darimi.csv'],
+nasai:['nasai-01.csv','nasai-02.csv','nasai-03.csv','nasai-04.csv'],
+tirmidhi:['tirmidhi-01.csv','tirmidhi-02.csv','tirmidhi-03.csv','tirmidhi-04.csv','tirmidhi-05.csv'],
+ibnmajah:['ibnmajah-01.csv','ibnmajah-02.csv','ibnmajah-03.csv'],
+malik:['malik.csv']
+};
+function parseCSV(csv){
+ const rows=[];let row=[],field='',quoted=false;
+ for(let i=0;i<csv.length;i++){
+  const ch=csv[i];
+  if(ch==='"'){if(quoted&&csv[i+1]==='"'){field+='"';i++;}else quoted=!quoted;}
+  else if(ch===','&&!quoted){row.push(field);field='';}
+  else if((ch==='\\n'||ch==='\\r')&&!quoted){
+   if(ch==='\\r'&&csv[i+1]==='\\n')i++;
+   row.push(field);field='';
+   if(row.length>=2&&row.some(v=>v.length))rows.push(row);
+   row=[];
+  }else field+=ch;
+ }
+ if(field.length||row.length){row.push(field);if(row.length>=2)rows.push(row);}
+ return rows.filter(r=>r.length>=2).map(r=>({id:Number(r[0])||r[0],arabic:r[1],chapterId:'—'}));
+}
+async function loadBook(key){
+ if(cache[key])return cache[key];
+ const files=dataFiles[key];
+ if(!files)throw new Error('الكتاب غير متاح');
+ const parts=await Promise.all(files.map(async name=>{
+  const response=await fetch('./data/hadith/books/'+name);
+  if(!response.ok)throw new Error('تعذر تحميل ملف '+name);
+  return response.text();
+ }));
+ const rows=parseCSV(parts.join(''));
+ if(!rows.length)throw new Error('لم تُقرأ بيانات '+books[key]);
+ cache[key]=rows;return rows;
+}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function render(items,total){$('results').innerHTML='';if(!items.length){$('results').innerHTML='<div class="empty">لا توجد نتائج مطابقة للكلمة في البيانات المحمّلة.</div>';return}const frag=document.createDocumentFragment();items.forEach(h=>{const card=document.createElement('article');card.className='result';const name=books[h._book]||'الكتب التسعة';const narrator=h.narrator||'';const grade=h.grade_ar||'';card.innerHTML='<div class="meta"><span>'+esc(name)+'</span><span>رقم الحديث: '+esc(h.id??'—')+'</span><span>رقم الباب: '+esc(h.chapterId??'—')+'</span>'+(h.reference?'<span>'+esc(h.reference)+'</span>':'')+'</div><div class="arabic">'+esc(h.arabic||'')+'</div>'+(narrator?'<div class="narrator">الراوي: '+esc(narrator)+'</div>':'')+(grade?'<div class="narrator">الدرجة كما وردت في المصدر: '+esc(grade)+'</div>':'');frag.appendChild(card)});$('results').appendChild(frag);$('status').textContent='عُثر على '+total.toLocaleString('ar-SA')+' حديث مطابق. يتم عرض '+items.length.toLocaleString('ar-SA')+' نتيجة في هذه الصفحة.'}
+function render(items,total){$('results').innerHTML='';if(!items.length){$('results').innerHTML='<div class="empty">لا توجد نتائج مطابقة للكلمة في البيانات المحمّلة.</div>';return}const frag=document.createDocumentFragment();items.forEach(h=>{const card=document.createElement('article');card.className='result';const name=books[h._book]||'الكتب الثمانية';const narrator=h.narrator||'';const grade=h.grade_ar||'';card.innerHTML='<div class="meta"><span>'+esc(name)+'</span><span>رقم الحديث: '+esc(h.id??'—')+'</span><span>رقم الباب: '+esc(h.chapterId??'—')+'</span>'+(h.reference?'<span>'+esc(h.reference)+'</span>':'')+'</div><div class="arabic">'+esc(h.arabic||'')+'</div>'+(narrator?'<div class="narrator">الراوي: '+esc(narrator)+'</div>':'')+(grade?'<div class="narrator">الدرجة كما وردت في المصدر: '+esc(grade)+'</div>':'');frag.appendChild(card)});$('results').appendChild(frag);$('status').textContent='عُثر على '+total.toLocaleString('ar-SA')+' حديث مطابق. يتم عرض '+items.length.toLocaleString('ar-SA')+' نتيجة في هذه الصفحة.'}
 async function search(){if(busy)return;const query=norm($('q').value);if(!query){$('status').textContent='اكتب كلمة أو عبارة أولاً.';$('results').innerHTML='';return}busy=true;$('searchBtn').disabled=true;$('status').textContent='جارٍ تحميل نصوص الأحاديث والبحث…';$('results').innerHTML='';try{const selected=$('book').value;const keys=selected==='all'?Object.keys(books):[selected];let found=[];for(let i=0;i<keys.length;i++){const key=keys[i];$('status').textContent='تحميل '+books[key]+' ('+(i+1)+'/'+keys.length+')…';const rows=await loadBook(key);for(const h of rows){const text=norm(h.arabic||'');if(text.includes(query))found.push({...h,_book:key})}}$('loaded').textContent='تم تحميل '+Object.keys(cache).length+' من 8 كتب';found.sort((a,b)=>Object.keys(books).indexOf(a._book)-Object.keys(books).indexOf(b._book)||(Number(a.id)||0)-(Number(b.id)||0));const count=found.length;render(found.slice(0,150),count);if(count>150)$('status').textContent+=' (لأداء الهاتف، عُرضت أول 150 نتيجة فقط؛ غيّر كلمة البحث للتضييق).'}catch(e){$('status').textContent='تعذر إكمال البحث: '+e.message+' — تحقق من اتصال الإنترنت ثم أعد المحاولة.'}finally{busy=false;$('searchBtn').disabled=false}}
 $('searchBtn').addEventListener('click',search);$('q').addEventListener('keydown',e=>{if(e.key==='Enter')search()});$('book').addEventListener('change',()=>{$('results').innerHTML='';$('status').textContent='اكتب كلمة البحث ثم اضغط بحث.'});
 </script></body></html>
