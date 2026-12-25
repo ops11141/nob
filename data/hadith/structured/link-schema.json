@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ops11141.github.io/nob/data/hadith/structured/link-schema.json",
+  "title": "Mishkat Hadith Source Link",
+  "description": "Additive link between an existing local Mishkat CSV row and a separately sourced structured hadith record. This schema does not redefine or renumber local hadiths.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "local_record",
+    "source_record",
+    "match_status"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "local_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["collection_id", "file", "local_number"],
+      "properties": {
+        "collection_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^books/[A-Za-z0-9_-]+\\.csv$"
+        },
+        "local_number": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "source_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataset", "dataset_version", "collection_id", "hadith_number"],
+      "properties": {
+        "dataset": {
+          "type": "string",
+          "const": "Jaguar16/open-hadith-data"
+        },
+        "dataset_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "collection_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "book_number": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "chapter_number": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "hadith_number": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": ["string", "null"],
+          "format": "uri"
+        }
+      }
+    },
+    "match_status": {
+      "type": "string",
+      "enum": ["verified", "candidate", "unmatched"]
+    },
+    "match_method": {
+      "type": "string",
+      "enum": [
+        "verified_reference",
+        "verified_number_and_text",
+        "text_similarity_candidate",
+        "manual_review",
+        "not_matched"
+      ]
+    },
+    "review": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "reviewed_by": {
+          "type": "string"
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "match_status": {
+            "const": "verified"
+          }
+        },
+        "required": ["match_status"]
+      },
+      "then": {
+        "required": ["match_method", "review"],
+        "properties": {
+          "review": {
+            "type": "object",
+            "required": ["reviewed_at", "notes"]
+          },
+          "match_method": {
+            "not": {
+              "const": "text_similarity_candidate"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
