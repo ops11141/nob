@@ -1,0 +1,46 @@
+{
+  "version": "1.0.0",
+  "status": "foundation-only",
+  "policy": {
+    "preserveOriginalHadithText": true,
+    "neverInferIdentityFromNameSimilarity": true,
+    "neverInferNarratorRelationshipFromTextSimilarity": true,
+    "everyRelationshipRequiresSource": true,
+    "everyGradeRequiresNamedAuthorityAndReference": true,
+    "searchNormalizationIsTemporaryOnly": true
+  },
+  "entityTypes": [
+    "person",
+    "hadith_record",
+    "hadith_variant_group",
+    "book",
+    "chapter",
+    "topic",
+    "event",
+    "place",
+    "source",
+    "term"
+  ],
+  "relationTypes": [
+    "narrated_by",
+    "narrated_from",
+    "teacher_of",
+    "student_of",
+    "mentions",
+    "related_to_topic",
+    "occurred_at",
+    "located_at",
+    "appears_in",
+    "variant_of",
+    "explained_by"
+  ],
+  "relationStatus": [
+    "verified",
+    "candidate",
+    "rejected",
+    "needs_review"
+  ],
+  "entities": [],
+  "relationships": [],
+  "sources": []
+}
