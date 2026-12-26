@@ -223,8 +223,8 @@ function renderSurah(){
   root.style.setProperty("--reader-size",$("font-size").value+"px");
   root.style.setProperty("--quran-font",JSON.stringify(data.font?.family||"Amiri"));
 }
-function showResults(matches,query,mode,sourceLabel){
-  const root=$("search-results");root.replaceChildren();lastMatches=matches;lastQuery=query;lastSource=sourceLabel;
+function showResults(matches,query,mode,sourceLabel,rootEl){
+  const root=rootEl||$("search-results");root.replaceChildren();lastMatches=matches;lastQuery=query;lastSource=sourceLabel;
   const occurrences=matches.reduce((n,x)=>n+x.wordIndexes.length,0);const surahCount=new Set(matches.map(x=>x.ayah.surah.number)).size;
   const summary=document.createElement("div");summary.className="result-summary";
   const c1=document.createElement("div");c1.className="count-chip";c1.innerHTML="<b>"+occurrences+"</b> كلمة مطابقة";
@@ -245,7 +245,7 @@ function showResults(matches,query,mode,sourceLabel){
     const stats=document.createElement("details");stats.className="surah-distribution";const st=document.createElement("summary");st.textContent="التوزيع حسب السور ("+distribution.size+" سورة)";stats.append(st);
     const table=document.createElement("div");table.className="distribution-list";[...distribution.entries()].sort((a,b)=>a[0]-b[0]).forEach(([number,v])=>{const line=document.createElement("div");line.className="distribution-row";const name=document.createElement("span");name.textContent=v.name;const amount=document.createElement("b");amount.textContent=v.count+" آية · "+v.occ+" ورود";line.append(name,amount);table.append(line);});stats.append(table);root.append(stats);
   }
-  if(!matches.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="لم نعثر على تطابق في النص أو الفهرس المحدد.";root.append(empty);return;}
+  if(!matches.length){const empty=document.createElement("div");empty.className="empty-state";empty.textContent="لم نعثر على تطابق في النص أو الفهرس المحدد.";root.append(empty);return matches;}
   const list=document.createElement("div");list.className="result-list";
   for(const item of matches){
     const card=document.createElement("article");card.className="result-ayah";
@@ -285,6 +285,7 @@ function showResults(matches,query,mode,sourceLabel){
     card.append(related);list.append(card);
   }
   root.append(list);
+  return matches;
 }
 function groupGlobalWordIndexes(indexes,surahFilter=0){
   const grouped=new Map();
@@ -296,12 +297,12 @@ function groupGlobalWordIndexes(indexes,surahFilter=0){
   }
   return [...grouped.entries()].sort((a,b)=>a[0]-b[0]).map(([index,set])=>({ayah:ayahRecord(mushaf,index),wordIndexes:[...set].sort((a,b)=>a-b)}));
 }
-async function renderSearch(query,mode){
-  const root=$("search-results");root.replaceChildren();
+async function renderQuranSearch(query,mode,rootEl){
+  const root=rootEl||$("search-results");root.replaceChildren();
   if(!mushaf){root.textContent="يُحمَّل المصحف كاملاً الآن…";await ensureFullEdition();}
-  if(!mushaf){root.textContent="تعذر تحميل الرواية لضعف الاتصال؛ أعد المحاولة.";return;}
+  if(!mushaf){root.textContent="تعذر تحميل الرواية لضعف الاتصال؛ أعد المحاولة.";return [];}
   const needle=searchKey(query),surahFilter=Number($("surah-filter").value)||0;
-  if(!query.trim()){root.textContent="اكتب كلمة للبحث.";return;}
+  if(!query.trim()){root.textContent="اكتب كلمة للبحث.";return [];}
   if(mode==="query"){
     try{
       const core=await import("./research-core.js?v=20261222-1850");
@@ -309,12 +310,11 @@ async function renderSearch(query,mode){
       const verses=[];for(let i=0;i<mushaf.ayah_starts.length;i++){const a=ayahRecord(mushaf,i);verses.push({ref:a.surah.number+":"+a.number,surah:a.surah,number:a.number,start:a.start,words:a.words,text:a.words.join(" ")})}
       const result=core.searchVerses(verses,morph,query);
       const matches=result.hits.filter(h=>!surahFilter||h.verse.surah.number===surahFilter).map(h=>{const a=ayahRecord(mushaf,verses.findIndex(v=>v.ref===h.verse.ref));return{ayah:a,wordIndexes:h.indexes.map(i=>a.start+i)}});
-      showResults(matches,query,mode,"استعلام موحد · "+result.counts.occurrences+" ورود في "+result.counts.verses+" آية"+(result.warnings.length?" · "+result.warnings.join(" "):""));
-    }catch(error){root.textContent=userError(error);}
-    return;
+      return showResults(matches,query,mode,"استعلام موحد · "+result.counts.occurrences+" ورود في "+result.counts.verses+" آية"+(result.warnings.length?" · "+result.warnings.join(" "):""),root);
+    }catch(error){root.textContent=userError(error);return [];}
   }
   if(["lemma","root"].includes(mode)){
-    if(currentKey!=="hafs"){root.textContent="البحث الصرفي غير متاح لهذه الرواية حالياً؛ اختر البحث الحرفي أو حمّل حفص.";return;}
+    if(currentKey!=="hafs"){root.textContent="البحث الصرفي غير متاح لهذه الرواية حالياً؛ اختر البحث الحرفي أو حمّل حفص.";return [];}
     root.textContent="جارٍ تحميل فهرس التحليل الصرفي…";
     try{
       const morph=await loadMorphology(),bw=arabicToBwConsonants(query);
@@ -361,9 +361,8 @@ async function renderSearch(query,mode){
         indexes=fallback;
         sourceLabel="مطابقة نصية احتياطية · بعد إزالة التشكيل";
       }
-      showResults(groupGlobalWordIndexes(indexes,surahFilter),query,mode,sourceLabel);
-    }catch(error){root.textContent=userError(error);}
-    return;
+      return showResults(groupGlobalWordIndexes(indexes,surahFilter),query,mode,sourceLabel,root);
+    }catch(error){root.textContent=userError(error);return [];}
   }
   const matches=[];
   const terms=needle.split(/\s+/).filter(Boolean);
@@ -382,7 +381,237 @@ async function renderSearch(query,mode){
     }
     if(wordIndexes.length)matches.push({ayah:a,wordIndexes:[...new Set(wordIndexes)].sort((x,y)=>x-y)});
   }
-  showResults(matches,query,mode,EDITIONS[currentKey].name);
+  return showResults(matches,query,mode,EDITIONS[currentKey].name,root);
+}
+/* البحث في السنة من صفحة القرآن، والصيغ والكلمات المشتركة بحسب النطاق المحدد */
+const SUNNAH_STOP=new Set("في من إلى على عن أن إن ما لا لم لن هو هي كان كانت يكون التي الذي هذا هذه ذلك تلك مع عند بعد قبل بين غير كل أي يا لقد قد ثم أو أم بل لكن إذا إذ لما لو كي حتى عليه عليها إليه إليها منه منها فيه فيها به بها له لها وهو وهي فهو فهي وما ولا فلا إنما الله رسول النبي صلى وسلم حدثنا حدثني أخبرنا أخبرني أنبأنا سمعت قال يقول فقال قالت عنه عنها".split(" ").map(w=>sunnahKey(w)));
+let sunnahGateLoading=null;const sunnahBookCache={};let searchSeq=0;
+function sunnahKey(value){
+  return String(value||"").normalize("NFKD").replace(/[ً-ٰٟۖ-ۭ]/g,"").replace(/[‎‏‪-‮⁦-⁩]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/ـ/g,"").trim();
+}
+function queryTermsOf(query,mode){
+  let terms=sunnahKey(query).split(/\s+/).filter(Boolean);
+  if(mode==="query"){
+    terms=(sunnahKey(query).match(/[\u0621-\u064A]+/g)||[]).filter(w=>w.length>=2&&!["جذر","صيغة","سورة","اية","نطاق","مكي","مدني"].includes(w));
+  }
+  return terms;
+}
+function tokenMatchesQuery(token,terms,mode){
+  const clean=String(token||"").replace(/[^\u0621-\u064Aً-ٰٟ]/g,"");
+  if(!clean)return false;
+  const key=sunnahKey(clean);
+  if(["exact","phrase","all"].includes(mode))return terms.includes(key);
+  const core=terms.join("");
+  return core.length>0&&key.includes(core);
+}
+function textMatchesQuery(normText,terms,mode){
+  if(!terms.length)return false;
+  if(mode==="phrase")return normText.includes(terms.join(" "));
+  if(mode==="exact")return normText.split(/\s+/).some(w=>w.replace(/[^\u0621-\u064A]/g,"")===terms.join(" "));
+  if(mode==="all"||mode==="query")return terms.every(term=>normText.includes(term));
+  return normText.includes(terms.join(""));
+}
+function loadSunnahGate(){
+  if(window.SunanIntegrity)return Promise.resolve(window.SunanIntegrity);
+  if(!sunnahGateLoading){
+    sunnahGateLoading=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="../../sunan-integrity.js?v=20261226-1";
+      script.onload=()=>window.SunanIntegrity?resolve(window.SunanIntegrity):reject(new Error("تعذر تحميل بوابة سلامة بيانات السنن."));
+      script.onerror=()=>reject(new Error("تعذر تحميل بوابة سلامة بيانات السنن."));
+      document.head.append(script);
+    });
+  }
+  return sunnahGateLoading;
+}
+async function loadSunnahBook(gate,book){
+  if(sunnahBookCache[book.id])return sunnahBookCache[book.id];
+  const texts=await Promise.all(book.files.map(async file=>{
+    const response=await fetch("../../data/hadith/books/"+file);
+    if(!response.ok)throw new Error("تعذر تحميل ملف "+file);
+    return response.text();
+  }));
+  const rows=gate.parseBookChunks(book,texts);
+  gate.assertBook(book,rows);
+  const prepared=rows.map(row=>({id:row.id,text:row.text,norm:sunnahKey(row.text)}));
+  sunnahBookCache[book.id]=prepared;
+  return prepared;
+}
+function appendPainted(parent,text,terms,mode){
+  String(text).split(/(\s+)/).forEach(part=>{
+    if(!part)return;
+    if(part.trim()&&tokenMatchesQuery(part,terms,mode)){
+      const mark=document.createElement("mark");mark.textContent=part;parent.append(mark);
+    }else parent.append(document.createTextNode(part));
+  });
+}
+function hadithSnippet(text,terms,mode){
+  const words=String(text).split(/\s+/).filter(Boolean);
+  const at=words.findIndex(w=>tokenMatchesQuery(w,terms,mode));
+  if(at<0)return words.slice(0,18).join(" ")+"…";
+  const a=Math.max(0,at-9),z=Math.min(words.length,at+10);
+  return (a>0?"… ":"")+words.slice(a,z).join(" ")+(z<words.length?" …":"");
+}
+async function renderSunnahSearch(query,mode,rootEl,seq){
+  const terms=queryTermsOf(query,mode);
+  rootEl.replaceChildren();
+  const status=document.createElement("p");status.className="muted";status.textContent="جارٍ تحميل بوابة سلامة بيانات السنن…";rootEl.append(status);
+  const gate=await loadSunnahGate();
+  const perBook=[];
+  for(const book of gate.BOOKS){
+    if(seq!==searchSeq)return perBook;
+    status.textContent="أمرّر "+book.name+" على بوابة سلامة البيانات وأبحث فيه…";
+    const rows=await loadSunnahBook(gate,book);
+    const hits=rows.filter(row=>textMatchesQuery(row.norm,terms,mode));
+    perBook.push({book,hits});
+  }
+  if(seq!==searchSeq)return perBook;
+  rootEl.replaceChildren();
+  const total=perBook.reduce((n,x)=>n+x.hits.length,0);
+  const booksWith=perBook.filter(x=>x.hits.length).length;
+  const summary=document.createElement("div");summary.className="result-summary";
+  const c1=document.createElement("div");c1.className="count-chip";c1.innerHTML="<b>"+total+"</b> حديثًا وردت فيه";
+  const c2=document.createElement("div");c2.className="count-chip";c2.innerHTML="<b>"+booksWith+" / 9</b> دواوين ظهرت فيها";
+  summary.append(c1,c2);rootEl.append(summary);
+  if(!total){
+    const empty=document.createElement("div");empty.className="empty-state";empty.textContent="لم نعثر على تطابق في الدواوين التسعة.";rootEl.append(empty);
+    return perBook;
+  }
+  for(const {book,hits} of perBook){
+    if(!hits.length)continue;
+    const heading=document.createElement("h3");heading.className="book-results-heading";
+    heading.textContent=book.name+" · "+hits.length+" حديثًا"+(hits.length>100?" · تُعرض أول 100":"");
+    rootEl.append(heading);
+    for(const hit of hits.slice(0,100)){
+      const card=document.createElement("details");card.className="result-hadith";
+      const summaryEl=document.createElement("summary");
+      const meta=document.createElement("div");meta.className="result-meta";
+      const where=document.createElement("span");where.textContent=book.name+" · حديث "+hit.id;
+      const kind=document.createElement("span");kind.textContent="حديث";meta.append(where,kind);
+      const snippet=document.createElement("div");snippet.className="hadith-snippet";
+      appendPainted(snippet,hadithSnippet(hit.text,terms,mode),terms,mode);
+      const hint=document.createElement("div");hint.className="open-hint";hint.textContent="اضغط لفتح الحديث كاملًا";
+      summaryEl.append(meta,snippet,hint);
+      const full=document.createElement("div");full.className="hadith-full";
+      appendPainted(full,hit.text,terms,mode);
+      card.append(summaryEl,full);rootEl.append(card);
+    }
+  }
+  return perBook;
+}
+function formsOfResults(quranMatches,perBook,terms,mode){
+  const counts=new Map();
+  const add=word=>{
+    const clean=String(word||"").replace(/[^\u0621-\u064Aً-ٰٟ]/g,"");
+    if(clean)counts.set(clean,(counts.get(clean)||0)+1);
+  };
+  for(const match of quranMatches)for(const wi of match.wordIndexes)add(mushaf.words[wi]);
+  for(const {hits} of perBook)for(const hit of hits){
+    for(const token of hit.text.split(/\s+/))if(tokenMatchesQuery(token,terms,mode))add(token);
+  }
+  return [...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"ar"));
+}
+function sharedTokensOf(texts,terms,mode){
+  const counts=new Map();
+  for(const text of texts){
+    const seen=new Set();
+    for(const raw of sunnahKey(text).replace(/[^\u0621-\u064A\s]/g," ").split(/\s+/)){
+      if(raw.length<3||SUNNAH_STOP.has(raw)||tokenMatchesQuery(raw,terms,mode))continue;
+      seen.add(raw);
+    }
+    for(const word of seen)counts.set(word,(counts.get(word)||0)+1);
+  }
+  return counts;
+}
+function renderFormsAndShared(topEl,{inQuran,inSunnah,quranMatches,perBook,terms,mode}){
+  topEl.replaceChildren();
+  const hadithTotal=perBook.reduce((n,x)=>n+x.hits.length,0);
+  const booksWith=perBook.filter(x=>x.hits.length).length;
+  const forms=formsOfResults(inQuran?quranMatches:[],inSunnah?perBook:[],terms,mode);
+  const summary=document.createElement("div");summary.className="result-summary scope-summary";
+  if(inQuran){const c=document.createElement("div");c.className="count-chip";c.innerHTML="<b>"+quranMatches.length+"</b> آية في القرآن";summary.append(c);}
+  if(inSunnah){
+    const c=document.createElement("div");c.className="count-chip";c.innerHTML="<b>"+hadithTotal+"</b> حديثًا في السنة";summary.append(c);
+    const c2=document.createElement("div");c2.className="count-chip";c2.innerHTML="<b>"+booksWith+" / 9</b> دواوين ظهرت فيها";summary.append(c2);
+  }
+  const cf=document.createElement("div");cf.className="count-chip";cf.innerHTML="<b>"+forms.length+"</b> صيغة وردت بها";summary.append(cf);
+  topEl.append(summary);
+  if(forms.length){
+    const h=document.createElement("h3");h.className="forms-heading";h.textContent="الصيغ التي وردت بها";topEl.append(h);
+    const sub=document.createElement("p");sub.className="forms-sub";
+    sub.textContent="كما ظهرت في النصوص المحددة نفسها"+(forms.length>24?" · تُعرض أكثر 24 صيغة ورودًا":"")+"، والرقم عدد مرات ورود الصيغة.";
+    topEl.append(sub);
+    const chips=document.createElement("div");chips.className="forms-chips";
+    for(const [form,count] of forms.slice(0,24)){
+      const chip=document.createElement("span");chip.className="form-chip";chip.textContent=form+" ";
+      const small=document.createElement("small");small.textContent=count;chip.append(small);chips.append(chip);
+    }
+    topEl.append(chips);
+  }
+  let shared=[],sharedTitle="",sharedSub="";
+  if(inQuran&&inSunnah){
+    const inVerses=new Set(sharedTokensOf(quranMatches.map(m=>m.ayah.words.join(" ")),terms,mode).keys());
+    const hadithCounts=sharedTokensOf(perBook.flatMap(x=>x.hits.map(h=>h.text)),terms,mode);
+    shared=[...hadithCounts.entries()].filter(([w])=>inVerses.has(w)).sort((a,b)=>b[1]-a[1]).slice(0,14);
+    sharedTitle="ألفاظ مشتركة بين الآيات والأحاديث";
+    sharedSub="كلمات ظهرت في آيات النتائج وتكررت في أحاديثها؛ الرقم عدد الأحاديث التي ظهرت فيها. هي جسر لفظي للنظر، لا حكم باتحاد المعنى.";
+  }else if(inQuran){
+    shared=[...sharedTokensOf(quranMatches.map(m=>m.ayah.words.join(" ")),terms,mode).entries()]
+      .filter(([,n])=>quranMatches.length<2||n>=2).sort((a,b)=>b[1]-a[1]).slice(0,14);
+    sharedTitle="ألفاظ متكررة في الآيات";
+    sharedSub="كلمات تكررت في آيات النتائج؛ الرقم عدد الآيات التي ظهرت فيها.";
+  }else if(inSunnah){
+    shared=[...sharedTokensOf(perBook.flatMap(x=>x.hits.map(h=>h.text)),terms,mode).entries()]
+      .filter(([,n])=>hadithTotal<2||n>=2).sort((a,b)=>b[1]-a[1]).slice(0,14);
+    sharedTitle="ألفاظ متكررة في الأحاديث";
+    sharedSub="كلمات تكررت في أحاديث النتائج؛ الرقم عدد الأحاديث التي ظهرت فيها.";
+  }
+  if(shared.length){
+    const h=document.createElement("h3");h.className="forms-heading";h.textContent=sharedTitle;topEl.append(h);
+    const sub=document.createElement("p");sub.className="forms-sub";sub.textContent=sharedSub;topEl.append(sub);
+    const chips=document.createElement("div");chips.className="forms-chips";
+    for(const [word,count] of shared){
+      const chip=document.createElement("span");chip.className="form-chip";chip.textContent=word+" ";
+      const small=document.createElement("small");small.textContent=count;chip.append(small);chips.append(chip);
+    }
+    topEl.append(chips);
+  }
+}
+async function renderSearch(query,mode){
+  const root=$("search-results"),seq=++searchSeq;
+  const inQuran=$("search-in-quran")?.checked??true;
+  const inSunnah=$("search-in-sunnah")?.checked??true;
+  root.replaceChildren();
+  if(!query.trim()){root.textContent="اكتب كلمة للبحث.";return;}
+  if(!inQuran&&!inSunnah){root.textContent="اختر البحث في القرآن أو السنة أو كليهما، ثم اضغط «ابحث».";return;}
+  const topEl=document.createElement("div");
+  const status=document.createElement("p");status.className="muted";
+  status.textContent=inQuran&&inSunnah?"جارٍ البحث في القرآن والسنة…":inQuran?"جارٍ البحث في القرآن…":"جارٍ البحث في السنة…";
+  topEl.append(status);root.append(topEl);
+  let quranSection=null,sunnahSection=null;
+  if(inQuran){
+    const h=document.createElement("h3");h.className="scope-heading";h.textContent="نتائج القرآن";root.append(h);
+    quranSection=document.createElement("div");root.append(quranSection);
+  }
+  if(inSunnah){
+    const h=document.createElement("h3");h.className="scope-heading";h.textContent="نتائج السنة";root.append(h);
+    const sub=document.createElement("p");sub.className="scope-sub";sub.textContent="مرتبة بالدواوين التسعة ثم برقم الحديث، وكل حديث موثق باسم الكتاب ورقمه. اضغط أي حديث لفتحه كاملًا بسنده كما في المصدر.";root.append(sub);
+    sunnahSection=document.createElement("div");root.append(sunnahSection);
+  }
+  let quranMatches=[],perBook=[];
+  if(inQuran)quranMatches=await renderQuranSearch(query,mode,quranSection)||[];
+  if(seq!==searchSeq)return;
+  if(inSunnah){
+    try{perBook=await renderSunnahSearch(query,mode,sunnahSection,seq);}
+    catch(error){
+      if(seq!==searchSeq)return;
+      sunnahSection.replaceChildren();
+      const empty=document.createElement("div");empty.className="empty-state";
+      empty.textContent="تعذر إكمال البحث في السنة: "+userError(error);sunnahSection.append(empty);
+    }
+  }
+  if(seq!==searchSeq)return;
+  renderFormsAndShared(topEl,{inQuran,inSunnah,quranMatches,perBook,terms:queryTermsOf(query,mode),mode});
 }
 const PROPHET_NAMES={"آدم":["ادم"],"إدريس":["ادريس"],"نوح":["نوح"],"هود":["هود"],"صالح":["صالح"],"إبراهيم":["ابراهيم"],"لوط":["لوط"],"إسماعيل":["اسماعيل"],"إسحاق":["اسحاق"],"يعقوب":["يعقوب"],"يوسف":["يوسف"],"أيوب":["ايوب"],"شعيب":["شعيب"],"موسى":["موسي"],"هارون":["هارون"],"داود":["داود"],"سليمان":["سليمان"],"إلياس":["الياس"],"اليسع":["اليسع"],"يونس":["يونس"],"زكريا":["زكريا"],"يحيى":["يحيي"],"عيسى":["عيسي"],"محمد":["محمد","احمد"]};
 function isProphetNameToken(word,aliases){
@@ -418,6 +647,7 @@ $("surah-select").addEventListener("change",renderSurah);
 bindReaderOptions();
 $("font-size").addEventListener("input",()=>{if(mushaf)$("reader-content").style.setProperty("--reader-size",$("font-size").value+"px");});
 $("search-form").addEventListener("submit",event=>{event.preventDefault();renderSearch($("search-input").value,$("match-mode").value);});
+for(const id of ["search-in-quran","search-in-sunnah"]){const el=$(id);if(el)el.addEventListener("change",()=>{if($("search-input").value.trim())renderSearch($("search-input").value,$("match-mode").value);});}
 try{const savedQuery=localStorage.getItem("mishkat-last-query");if(savedQuery)$("search-input").value=savedQuery;const savedMode=localStorage.getItem("mishkat-last-mode");if(savedMode)$("match-mode").value=savedMode;}catch{}
 let searchTimer=null;
 $("search-input").addEventListener("input",()=>{try{localStorage.setItem("mishkat-last-query",$("search-input").value)}catch{}clearTimeout(searchTimer);if($("search-input").value.trim().length>=2)searchTimer=setTimeout(()=>renderSearch($("search-input").value,$("match-mode").value),600);});
