@@ -130,6 +130,17 @@ class AudioFx{
    this.routed.set(el,g);
   }catch(e){/* عنصر مربوط من قبل */}
  }
+ // منفذ تسجيل لأداة تحويل الآيات لفيديو: الصوت بعد كل التعديلات المفعلة
+ get context(){return this.ctx;}
+ connectSource(node){
+  if(!this.ensure()||!node)return false;
+  try{node.connect(this.input);return true;}catch(e){return false;}
+ }
+ recordStream(){
+  if(!this.ensure())return null;
+  if(!this.recDest){this.recDest=this.ctx.createMediaStreamDestination();this.analyser.connect(this.recDest);}
+  return this.recDest.stream;
+ }
  setElementVolume(el,v){
   const g=el&&this.routed.get(el);
   if(g&&this.ctx)g.gain.setTargetAtTime(v,this.ctx.currentTime,0.03);
