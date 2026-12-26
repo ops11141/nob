@@ -15,15 +15,18 @@ assert.ok(html.includes('fast-search.js'), 'fast search must remain');
 assert.ok(html.includes('استمع من هنا'));
 assert.ok(html.includes('ttsStart(false,Number(x.dataset.index))'), 'start from any hadith');
 
-// صوت رجالي عربي طبيعي واحد مضمون فقط: حامد، بلا بقية الأصوات وبلا اختيار
-assert.ok(html.includes('الصوت الرجالي المضمون · حامد'));
+// صوتان رجاليان للاختيار: الأول حامد عبر عامل مِشكاة، والثاني كريم كما كان
+assert.ok(html.includes('id="ttsVoice"'), 'voice picker present');
+assert.ok(html.includes('الصوت الأول · حامد'));
+assert.ok(html.includes('الصوت الثاني · كريم'));
 assert.ok(html.includes('ar-SA-HamedNeural'));
-assert.ok(html.includes('HamedNeural'));
-assert.ok(!html.includes('id="ttsVoice"'), 'voice picker must be removed');
-for (const gone of ['byte-ai-sa', 'kareem', 'كريم', 'نبرة', 'nipponjo', 'speechSynthesis', 'onnxruntime']) {
-  assert.ok(!html.toLowerCase().includes(gone.toLowerCase()), `removed voice/engine must stay removed: ${gone}`);
+assert.ok(html.includes('https://mishkat-tts.ops11141.workers.dev/'), 'Hamed via worker, direct browser websocket is rejected by the service');
+assert.ok(!html.includes('speech.platform.bing.com'), 'no direct websocket to speech service from browser');
+assert.ok(html.includes("createVoice('kareem'"), 'Kareem restored as second voice');
+for (const gone of ['byte-ai-sa', 'نبرة', 'nipponjo', 'speechSynthesis']) {
+  assert.ok(!html.toLowerCase().includes(gone.toLowerCase()), `removed voice must stay removed: ${gone}`);
 }
-console.log('sunan single guaranteed male voice (Hamed) ok');
+console.log('sunan two male voices (Hamed via worker + Kareem) ok');
 
 // تقسيم النص وتوسيع رمز الصلاة على النبي ﷺ قبل القراءة، والنص المعروض لا يتغير
 const splitSrc = html.slice(html.indexOf('function ttsPrepare'), html.indexOf('function ttsStopAudio'));
