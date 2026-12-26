@@ -44,7 +44,15 @@ assert.ok(fx.includes('anchor.insertAdjacentElement("afterend",panel)'),"panel u
 assert.ok(fx.includes("reader-controls")&&fx.includes("ضبط الصوت")&&fx.includes("صدى مسجد")&&fx.includes("إعادة الضبط"));
 assert.ok(fx.includes("createConvolver")&&fx.includes("AudioWorkletNode")&&fx.includes("mishkat-audio-fx-v1"),"reverb, pitch, persistence");
 assert.ok(rec.includes('a.crossOrigin="anonymous"')&&rec.includes("audioFx.route"),"CORS routing for WebAudio");
-assert.ok(html.includes("recitation.js?v=20261227-pitch005"),"cache-busting version");
-assert.ok(fx.includes('["pitch","طبقة الصوت",-5,5,0.05,'),"pitch step 0.05");
+assert.ok(html.includes("recitation.js?v=20261227-voicechanger1"),"cache-busting version");
+assert.ok(fx.includes('["pitch","مغيّر الصوت",-5,5,0.05,'),"voice changer step 0.05");
 assert.ok(html.includes('id="recitation-speed" type="range"')&&html.includes('step="0.05"'),"recitation speed step 0.05");
 console.log("audio fx ok");
+
+assert.ok(!PITCH_WORKLET_SOURCE.includes("dry*(1-mix)"),"no dry/wet mix that sounds like two people");
+assert.ok(PITCH_WORKLET_SOURCE.includes("tap<4")&&PITCH_WORKLET_SOURCE.includes("wetTarget"),"four-tap wet-only voice changer");
+const sunan=readFileSync(new URL("../sunan.html",import.meta.url),"utf8");
+assert.ok(sunan.includes('id="ttsPitch" type="range" min="-5" max="5" step="0.05"'),"sunnah voice changer step 0.05");
+assert.ok(sunan.includes("ttsDestination(ctx)")&&sunan.includes("مغيّر الصوت"),"sunnah reading routed through voice changer");
+assert.ok(!sunan.includes("طبقة الصوت (السرعة)"),"speed no longer mislabeled as pitch");
+console.log("voice changer ok");

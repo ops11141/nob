@@ -12,33 +12,39 @@ export const FX_PRESETS={
 };
 const STORE_KEY="mishkat-audio-fx-v1";
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(v)?v:a));
-// معالج طبقة الصوت: خطا تأخير متعاكسان بتداخل ناعم (pitch shifting حقيقي مستقل عن السرعة)
+// مغيّر الصوت: أربعة خطوط تأخير متداخلة بتداخل ناعم (تغيير طبقة حقيقي مستقل عن السرعة).
+// لا يُخلط الصوت الأصلي بالمعدّل أبدًا أثناء التطبيق؛ الخلط كان يجعل الصوت كأنه شخصان
+// بطبقتين معًا، خصوصًا عند القيم الصغيرة وخطوة 0.05. العبور من الطبيعي وإليه تدريجي قصير فقط.
 export const PITCH_WORKLET_SOURCE=`
 class MishkatPitch extends AudioWorkletProcessor{
- constructor(){super();this.factor=1;this.target=1;this.phase=0;this.win=4096;this.size=1<<15;this.mask=this.size-1;
+ constructor(){super();this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.phase=0;
+  this.win=6144;this.size=1<<16;this.mask=this.size-1;
   this.buf=[new Float32Array(this.size),new Float32Array(this.size)];this.w=0;
-  this.port.onmessage=e=>{if(e.data&&e.data.factor)this.target=Math.min(1.6,Math.max(0.6,e.data.factor));};}
+  this.port.onmessage=e=>{if(e.data&&e.data.factor){this.target=Math.min(1.6,Math.max(0.6,e.data.factor));
+   this.wetTarget=Math.abs(this.target-1)<0.0001?0:1;}};}
  process(inputs,outputs){
   const inp=inputs[0],out=outputs[0];if(!inp.length)return true;
   const frames=out[0].length;
   for(let i=0;i<frames;i++){
    this.factor+=(this.target-this.factor)*0.002;
-   const f=this.factor;
+   this.wet+=(this.wetTarget-this.wet)*0.0015;
+   const f=this.factor,wetAmt=this.wet;
    for(let ch=0;ch<2;ch++){const src=inp[Math.min(ch,inp.length-1)];this.buf[ch][this.w]=src?src[i]:0;}
    this.phase+=((1-f)/this.win);
    this.phase-=Math.floor(this.phase);
-   const mix=Math.min(1,Math.abs(Math.log2(f))*6); // قرب الطبقة الطبيعية يمرّ الصوت كما هو
    for(let ch=0;ch<out.length;ch++){
     const b=this.buf[Math.min(ch,1)];let wet=0;
-    for(let tap=0;tap<2;tap++){
-     const p=(this.phase+tap*0.5)%1;
-     const delay=160+p*this.win;
+    for(let tap=0;tap<4;tap++){
+     const p=(this.phase+tap*0.25)%1;
+     const delay=256+p*this.win;
      const pos=this.w-delay;const i0=Math.floor(pos);const frac=pos-i0;
-     const s0=b[i0&this.mask],s1=b[(i0+1)&this.mask];
-     const g=Math.sin(Math.PI*p);wet+=(s0+(s1-s0)*frac)*g*g;
+     const xm=b[(i0-1)&this.mask],x0=b[i0&this.mask],x1=b[(i0+1)&this.mask],x2=b[(i0+2)&this.mask];
+     const smp=x0+0.5*frac*(x1-xm+frac*(2*xm-5*x0+4*x1-x2+frac*(3*(x0-x1)+x2-xm)));
+     const g=Math.sin(Math.PI*p);wet+=smp*g*g;
     }
+    wet*=0.725; // تعويض مستوى الخطوط الأربعة (0.5 تطبيع × 1.45 تعويض)
     const dry=inp[Math.min(ch,inp.length-1)]?inp[Math.min(ch,inp.length-1)][i]:0;
-    out[ch][i]=dry*(1-mix)+wet*mix;
+    out[ch][i]=wetAmt<0.001&&this.wetTarget===0?dry:dry*(1-wetAmt)+wet*wetAmt;
    }
    this.w=(this.w+1)&this.mask;
   }
@@ -101,7 +107,7 @@ class AudioFx{
    return true;
   }catch(e){this.ctx=null;return false;}
  }
- markPitchUnavailable(){const el=document.getElementById("fx-pitch");if(el){el.disabled=true;el.title="طبقة الصوت غير متاحة في هذا المتصفح";}const n=document.getElementById("fx-note");if(n)n.textContent="تنبيه: منزلق طبقة الصوت غير متاح في هذا المتصفح، وبقية المؤثرات تعمل.";}
+ markPitchUnavailable(){const el=document.getElementById("fx-pitch");if(el){el.disabled=true;el.title="مغيّر الصوت غير متاح في هذا المتصفح";}const n=document.getElementById("fx-note");if(n)n.textContent="تنبيه: مغيّر الصوت غير متاح في هذا المتصفح، وبقية المؤثرات تعمل.";}
  buildImpulse(){
   if(!this.ctx)return;
   const ctx=this.ctx,seconds=0.4+(this.settings.hall/100)*3.4,len=Math.floor(ctx.sampleRate*seconds);
@@ -186,7 +192,7 @@ class AudioFx{
   const sliders=[
    ["reverb","الصدى",0,100,1,"","قوي"],
    ["hall","اتساع الصدى",0,100,1,"قاعة صغيرة","قاعة واسعة"],
-   ["pitch","طبقة الصوت",-5,5,0.05,"تفخيم","تنحيف"],
+   ["pitch","مغيّر الصوت",-5,5,0.05,"أعمق وأفخم","أرفع وأنحف"],
    ["depth","العمق والدفء",-12,12,1,"أخف","أعمق"],
    ["presence","الحضور والوضوح",-12,12,1,"أنعم","أوضح"],
    ["width","اتساع الستيريو",0,100,1,"","واسع"],
@@ -201,7 +207,7 @@ class AudioFx{
     <label class="fx-item"><span class="fx-row"><span>${label}</span><output id="fx-${key}-val"></output></span>
     <input id="fx-${key}" type="range" min="${min}" max="${max}" step="${step}" aria-label="${label}">
     <span class="fx-ends"><span>${lo}</span><span>${hi}</span></span></label>`).join("")}</div>
-   <p class="fx-note" id="fx-note">التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p>`;
+   <p class="fx-note" id="fx-note">مغيّر الصوت يغيّر طبقة الصوت وحدها دون سرعته ودون ازدواج. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p>`;
   anchor.insertAdjacentElement("afterend",panel);
   for(const [key] of sliders){
    const el=document.getElementById("fx-"+key);
