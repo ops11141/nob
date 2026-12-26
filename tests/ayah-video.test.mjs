@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
-import {BACKGROUNDS,wrapLines,pickMimeType,videoFileName,buildSegments,drawBackground} from "../public/quran/ayah-video.js";
+import {BACKGROUNDS,wrapLines,pickMimeType,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES} from "../public/quran/ayah-video.js";
 
-// مكتبة 100 صورة: 40 طبيعة و30 دينية و30 ألوان
-assert.equal(BACKGROUNDS.length,100);
+// مكتبة 200 صورة محترمة: 40 طبيعة و30 دينية و30 ألوان و20 لكل من الصحراوية والبحرية والسماوية والزخرفية والهادئة
+assert.equal(BACKGROUNDS.length,200);
 assert.equal(BACKGROUNDS.filter(b=>b.cat==="nature").length,40);
 assert.equal(BACKGROUNDS.filter(b=>b.cat==="religious").length,30);
 assert.equal(BACKGROUNDS.filter(b=>b.cat==="colors").length,30);
-assert.equal(new Set(BACKGROUNDS.map(b=>b.id)).size,100);
+for(const cat of ["desert","sea","sky","geometric","minimal"])
+ assert.equal(BACKGROUNDS.filter(b=>b.cat===cat).length,20,cat);
+assert.equal(new Set(BACKGROUNDS.map(b=>b.id)).size,200);
 
 // رسم كل خلفية دون خطأ على سياق وهمي
 function fakeCtx(){
@@ -36,4 +38,12 @@ assert.equal(videoFileName(38,1,10,"video/webm"),"mishkat-surah38-ayah1-10.webm"
 const segs=buildSegments([3,4.5,2],1);
 assert.deepEqual(segs,[{ayah:1,start:0,end:3},{ayah:2,start:3,end:7.5},{ayah:3,start:7.5,end:9.5}]);
 
-console.log("ayah-video ok: 100 backgrounds, wrap, mime, segments");
+// جودات التصدير الأربع بأبعاد عمودية 16:9
+assert.deepEqual(VIDEO_QUALITIES,[320,460,720,1080]);
+assert.deepEqual(videoDimensions(320),{width:320,height:568});
+assert.deepEqual(videoDimensions(460),{width:460,height:818});
+assert.deepEqual(videoDimensions(720),{width:720,height:1280});
+assert.deepEqual(videoDimensions(1080),{width:1080,height:1920});
+assert.deepEqual(videoDimensions(999),{width:720,height:1280});
+
+console.log("ayah-video ok: 200 backgrounds, wrap, mime, segments, qualities 320/460/720/1080");

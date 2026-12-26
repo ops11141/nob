@@ -1,19 +1,30 @@
 // أداة تحويل الآيات لفيديو للمشاركة — مِشكاة
-// مكتبة 100 خلفية مرسومة داخل الموقع (طبيعة ودينية وألوان) بلا صور خارجية ولا حقوق،
+// مكتبة 200 خلفية مرسومة داخل الموقع (طبيعة ودينية وألوان وصحراوية وبحرية وسماوية وزخرفية وهادئة) محترمة لائقة بالقرآن بلا أشخاص ولا طابع سيئ بلا صور خارجية ولا حقوق،
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
-import {audioFx} from "./audio-fx.js?v=20261227-video1";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "./recitation.js?v=20261227-video1";
+import {audioFx} from "./audio-fx.js?v=20261227-video2";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "./recitation.js?v=20261227-video2";
 
 export const VIDEO_W=720,VIDEO_H=1280;
-const CATS=[["nature","طبيعة",40],["religious","دينية",30],["colors","ألوان",30]];
+export const VIDEO_QUALITIES=[320,460,720,1080];
+export function videoDimensions(quality){
+ const w=VIDEO_QUALITIES.includes(Number(quality))?Number(quality):720;
+ return {width:w,height:Math.round(w*16/9/2)*2};
+}
+const CATS=[["nature","طبيعة",40],["religious","دينية",30],["colors","ألوان",30],["desert","صحراوية",20],["sea","بحرية",20],["sky","سماوية",20],["geometric","زخرفية",20],["minimal","هادئة",20]];
 const NATURE_NAMES=["فجر الجبال","غروب البحر","ليل النجوم","وادي أخضر","رمال ذهبية","قمر الواحة","شلال هادئ","سماء صافية","غابة الضباب","بحيرة ساكنة"];
 const RELIGIOUS_NAMES=["مسجد عند الغروب","مآذن الليل","قبة وهلال","زخرفة إسلامية","قوس المحراب","نجمة ثمانية","مسجد الفجر","أقواس الأندلس","هلال رمضان","نور المئذنة"];
 const COLOR_NAMES=["زمردي ذهبي","كحلي عميق","عنابي دافئ","فيروزي هادئ","بنفسجي ليلي","رمال وردية","أخضر الغابة","أزرق السماء","ذهبي برونزي","رمادي فضي"];
+const DESERT_NAMES=["كثبان الفجر","واحة النخيل","رمال الغروب","قمر الصحراء","وادي الرمال","نخيل الواحة","ليل البادية","كثبان ذهبية","سراب هادئ","نجوم الرمال"];
+const SEA_NAMES=["موج الفجر","بحر هادئ","شاطئ الغروب","قمر الموج","أفق البحر","موج فيروزي","ليل الشاطئ","نسيم البحر","موج ذهبي","عمق أزرق"];
+const SKY_NAMES=["سماء الفجر","غيوم وردية","هلال ونجوم","شفق هادئ","سماء صافية","غيوم ذهبية","ليل مقمر","أفق بنفسجي","نور الصباح","سماء رمضانية"];
+const GEOMETRIC_NAMES=["نجمة إسلامية","زخرفة أندلسية","أقواس مزخرفة","هندسة ذهبية","فسيفساء هادئة","دوائر زخرفية","مشربية نور","زخرفة مغربية","أرابيسك داكن","إطار مزخرف"];
+const MINIMAL_NAMES=["بساطة زمردية","هدوء كحلي","ورق عتيق","تدرج ناعم","إطار ذهبي","سكون ليلي","نور خفيف","بساطة رملية","عمق هادئ","صفاء أخضر"];
+const NAMES={nature:NATURE_NAMES,religious:RELIGIOUS_NAMES,colors:COLOR_NAMES,desert:DESERT_NAMES,sea:SEA_NAMES,sky:SKY_NAMES,geometric:GEOMETRIC_NAMES,minimal:MINIMAL_NAMES};
 export const BACKGROUNDS=[];
 for(const [cat,label,count] of CATS){
- const names=cat==="nature"?NATURE_NAMES:cat==="religious"?RELIGIOUS_NAMES:COLOR_NAMES;
+ const names=NAMES[cat];
  for(let i=0;i<count;i++)BACKGROUNDS.push({id:BACKGROUNDS.length,cat,catLabel:label,name:names[i%names.length]+" "+(Math.floor(i/names.length)+1),seed:1000+BACKGROUNDS.length*137});
 }
 const PALETTES=[
@@ -21,6 +32,9 @@ const PALETTES=[
  ["#3d1d12","#c96f2e","#ffe3b3"],["#0d3b4c","#35a7c9","#d8f4ff"],["#2c3e1f","#8fbf5a","#f2ffd9"],
  ["#40122b","#b84a7d","#ffd7e8"],["#102f29","#c5a56a","#f7ead0"],["#26221c","#a98b54","#fff3d6"],
  ["#0a1f44","#4a7dd6","#dceaff"],["#33150f","#e07a3f","#ffe8cc"],["#14342b","#57b08a","#e2fff0"],
+ ["#2a1a08","#d9a441","#fff0c2"],["#062a33","#1f8a9e","#d6fbff"],["#1d2440","#e58e8e","#ffe9d6"],
+ ["#241335","#9a6bc7","#f0e2ff"],["#0f2d1e","#d4af5f","#fff6da"],["#30181f","#c97b84","#ffe4e0"],
+ ["#101820","#5f7f95","#e8f4f8"],["#33240d","#b98a3e","#ffedbe"],["#14261c","#7fae7a","#eef7df"],
 ];
 function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
 function sky(ctx,w,h,pal,r){
@@ -80,6 +94,56 @@ function pattern(ctx,w,h,color,r){
  }
  ctx.globalAlpha=1;
 }
+
+function dunes(ctx,w,h,pal,r){
+ for(let k=0;k<4;k++){const base=h*(.68+k*.09);ctx.fillStyle=k%2?pal[0]:pal[1]+"99";
+  ctx.beginPath();ctx.moveTo(0,h);ctx.quadraticCurveTo(w*(.2+r()*.3),base-h*.14,w*(.55+r()*.2),base);
+  ctx.quadraticCurveTo(w*.85,base+h*.05,w,base-h*.04);ctx.lineTo(w,h);ctx.closePath();ctx.fill();}
+ // نخيل الواحة (ظلال محترمة بلا أشخاص)
+ ctx.strokeStyle=pal[0];ctx.lineCap="round";
+ for(let i=0;i<5;i++){const x=w*(.1+r()*.8),y=h*(.86+r()*.08),th=h*(.14+r()*.1);
+  ctx.lineWidth=Math.max(3,w*.008);ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+w*.02,y-th*.6,x+w*.05,y-th);ctx.stroke();
+  ctx.lineWidth=Math.max(2,w*.005);
+  for(let f=0;f<7;f++){const a=Math.PI*(.08+f*.14);ctx.beginPath();ctx.moveTo(x+w*.05,y-th);
+   ctx.quadraticCurveTo(x+w*.05+Math.cos(a)*w*.09,y-th-Math.sin(a)*h*.045,x+w*.05+Math.cos(a)*w*.15,y-th-Math.sin(a)*h*.02+h*.035);ctx.stroke();}}
+}
+function waves(ctx,w,h,pal,r){
+ ctx.fillStyle=pal[0]+"d9";ctx.fillRect(0,h*.62,w,h*.38);
+ for(let k=0;k<9;k++){const y=h*(.64+k*.04);ctx.strokeStyle=k%2?"rgba(255,255,255,.55)":pal[2]+"88";
+  ctx.lineWidth=Math.max(1.5,w*.004);ctx.beginPath();
+  for(let x=0;x<=w;x+=w/24)ctx.lineTo(x,y+Math.sin(x/w*9+k*1.7+r()*2)*h*.008);ctx.stroke();}
+ // انعكاس نور على الماء
+ ctx.fillStyle=pal[2]+"44";const cx=w*(.35+r()*.3);
+ ctx.beginPath();ctx.moveTo(cx-w*.03,h*.63);ctx.lineTo(cx+w*.03,h*.63);ctx.lineTo(cx+w*.11,h);ctx.lineTo(cx-w*.11,h);ctx.closePath();ctx.fill();
+}
+function clouds(ctx,w,h,pal,r){
+ for(let i=0;i<14;i++){const x=r()*w,y=h*(.06+r()*.62),rad=w*(.09+r()*.16);
+  const g=ctx.createRadialGradient(x,y,0,x,y,rad);g.addColorStop(0,"rgba(255,255,255,.34)");g.addColorStop(1,"transparent");
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,rad,rad*.42,0,0,7);ctx.fill();}
+ hills(ctx,w,h,h*.94,h*.12,pal[0]+"99",r);
+}
+function mandala(ctx,w,h,pal,r){
+ const cx=w/2,cy=h*.3,R=w*.42;
+ ctx.strokeStyle=pal[2];ctx.globalAlpha=.28;
+ for(let ring=0;ring<4;ring++){ctx.lineWidth=Math.max(1.2,w*.003);
+  ctx.beginPath();ctx.arc(cx,cy,R*(.35+ring*.2),0,7);ctx.stroke();
+  const n=8+ring*4;
+  for(let i=0;i<n;i++){const a=i/n*Math.PI*2+ring*.2;
+   ctx.save();ctx.translate(cx+Math.cos(a)*R*(.35+ring*.2),cy+Math.sin(a)*R*(.35+ring*.2));ctx.rotate(a+Math.PI/4);
+   const s2=R*.09;ctx.strokeRect(-s2/2,-s2/2,s2,s2);ctx.restore();}}
+ ctx.globalAlpha=1;pattern(ctx,w,h,pal[2],r);
+ hills(ctx,w,h,h*.95,h*.1,pal[0]+"aa",r);
+}
+function minimal(ctx,w,h,pal,r){
+ // أقواس وإطار ذهبي رقيق على تدرج هادئ
+ ctx.strokeStyle=pal[2];ctx.globalAlpha=.5;ctx.lineWidth=Math.max(2,w*.005);
+ ctx.strokeRect(w*.055,h*.04,w*.89,h*.92);
+ ctx.globalAlpha=.28;ctx.strokeRect(w*.085,h*.055,w*.83,h*.89);ctx.globalAlpha=1;
+ for(let i=0;i<5;i++){ctx.strokeStyle=pal[2]+"55";ctx.lineWidth=Math.max(1.5,w*.004);
+  ctx.beginPath();ctx.arc(w/2,h*1.02,w*(.28+i*.16),Math.PI,0);ctx.stroke();}
+ const g=ctx.createRadialGradient(w/2,h*.3,0,w/2,h*.3,w*.55);
+ g.addColorStop(0,pal[2]+"3d");g.addColorStop(1,"transparent");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+}
 export function drawBackground(ctx,w,h,bg){
  const r=rng(bg.seed),pal=PALETTES[bg.seed%PALETTES.length];
  sky(ctx,w,h,pal,r);
@@ -96,6 +160,11 @@ export function drawBackground(ctx,w,h,bg){
   pattern(ctx,w,h,pal[2],r);
   hills(ctx,w,h,h*.9,h*.1,pal[0]+"aa",r);
   mosque(ctx,w,h,pal[0],r);
+ }else if(bg.cat==="desert"){dunes(ctx,w,h,pal,r);
+ }else if(bg.cat==="sea"){waves(ctx,w,h,pal,r);
+ }else if(bg.cat==="sky"){clouds(ctx,w,h,pal,r);
+ }else if(bg.cat==="geometric"){mandala(ctx,w,h,pal,r);
+ }else if(bg.cat==="minimal"){minimal(ctx,w,h,pal,r);
  }else{
   pattern(ctx,w,h,pal[2],r);
   for(let i=0;i<26;i++){const x=r()*w,y=r()*h,rad=w*(.03+r()*.13);
@@ -158,38 +227,39 @@ function selection(){
  let to=Math.max(from,Math.min(max,Number($("video-to")?.value)||from));
  return {surah,from,to,max};
 }
-function drawFrame(ctx,{bg,surahLabel,ayah,ayahLabel,reciterName,progress}){
- drawBackground(ctx,VIDEO_W,VIDEO_H,bg);
+export function drawFrame(ctx,{bg,surahLabel,ayah,ayahLabel,reciterName,progress,width=W,height=H}){
+ const W=width,H=height,k=W/W;
+ drawBackground(ctx,W,H,bg);
  ctx.textAlign="center";ctx.direction="rtl";
  // اسم السورة أعلى
- ctx.fillStyle="#f3dfae";ctx.font="700 44px 'IBM Plex Sans Arabic',sans-serif";
- ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=14;
- ctx.fillText(surahLabel,VIDEO_W/2,104);
- ctx.strokeStyle="rgba(243,223,174,.75)";ctx.lineWidth=2;
- ctx.beginPath();ctx.moveTo(VIDEO_W/2-130,132);ctx.lineTo(VIDEO_W/2+130,132);ctx.stroke();
+ ctx.fillStyle="#f3dfae";ctx.font="700 "+Math.round(44*k)+"px 'IBM Plex Sans Arabic',sans-serif";
+ ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=14*k;
+ ctx.fillText(surahLabel,W/2,104*k);
+ ctx.strokeStyle="rgba(243,223,174,.75)";ctx.lineWidth=2*k;
+ ctx.beginPath();ctx.moveTo(W/2-130*k,132*k);ctx.lineTo(W/2+130*k,132*k);ctx.stroke();
  // الآية وسطًا بحجم يتكيف مع طولها
- let size=54,lines=[];
- while(size>28){
+ let size=54*k,lines=[];
+ while(size>28*k){
   ctx.font=`400 ${size}px Amiri,"Noto Naskh Arabic",serif`;
   // هامش أمان: قياس العرض قد يقلّ عن العرض المرسوم فعليًا مع علامات المصحف
-  lines=wrapLines(t=>ctx.measureText(t).width*1.22,ayah,VIDEO_W-120);
-  if(lines.length*size*1.95<=640)break;
-  size-=4;
+  lines=wrapLines(t=>ctx.measureText(t).width*1.22,ayah,W-120*k);
+  if(lines.length*size*1.95<=640*k)break;
+  size-=4*k;
  }
- const lh=size*1.95,startY=VIDEO_H/2-((lines.length-1)*lh)/2;
- ctx.fillStyle="#ffffff";ctx.shadowBlur=18;
- lines.forEach((line,i)=>ctx.fillText(line,VIDEO_W/2,startY+i*lh));
+ const lh=size*1.95,startY=H/2-((lines.length-1)*lh)/2;
+ ctx.fillStyle="#ffffff";ctx.shadowBlur=18*k;
+ lines.forEach((line,i)=>ctx.fillText(line,W/2,startY+i*lh));
  // رقم الآية والقارئ أسفل
- ctx.shadowBlur=10;ctx.fillStyle="#f3dfae";ctx.font="700 34px 'IBM Plex Sans Arabic',sans-serif";
- ctx.fillText(ayahLabel,VIDEO_W/2,VIDEO_H-168);
- ctx.fillStyle="#ffffff";ctx.font="600 32px 'IBM Plex Sans Arabic',sans-serif";
- ctx.fillText("بصوت "+reciterName,VIDEO_W/2,VIDEO_H-112);
- ctx.fillStyle="rgba(255,255,255,.82)";ctx.font="600 25px 'IBM Plex Sans Arabic',sans-serif";
- ctx.fillText("مِشكاة · المكتبة القرآنية",VIDEO_W/2,VIDEO_H-58);
+ ctx.shadowBlur=10*k;ctx.fillStyle="#f3dfae";ctx.font="700 "+Math.round(34*k)+"px 'IBM Plex Sans Arabic',sans-serif";
+ ctx.fillText(ayahLabel,W/2,H-168*k);
+ ctx.fillStyle="#ffffff";ctx.font="600 "+Math.round(32*k)+"px 'IBM Plex Sans Arabic',sans-serif";
+ ctx.fillText("بصوت "+reciterName,W/2,H-112*k);
+ ctx.fillStyle="rgba(255,255,255,.82)";ctx.font="600 "+Math.round(25*k)+"px 'IBM Plex Sans Arabic',sans-serif";
+ ctx.fillText("مِشكاة · المكتبة القرآنية",W/2,H-58*k);
  ctx.shadowBlur=0;
  // شريط تقدم
- ctx.fillStyle="rgba(255,255,255,.28)";ctx.fillRect(0,VIDEO_H-10,VIDEO_W,10);
- ctx.fillStyle="#e4c77f";ctx.fillRect(0,VIDEO_H-10,VIDEO_W*Math.min(1,Math.max(0,progress||0)),10);
+ ctx.fillStyle="rgba(255,255,255,.28)";ctx.fillRect(0,H-10*k,W,10*k);
+ ctx.fillStyle="#e4c77f";ctx.fillRect(0,H-10*k,W*Math.min(1,Math.max(0,progress||0)),10*k);
 }
 async function drawPreview(){
  const canvas=$("video-preview");if(!canvas)return;
@@ -259,13 +329,14 @@ async function createVideo(){
   const totalSec=prep.total/speed;
   if(totalSec>600)throw new Error("النطاق طويل جدًا لفيديو قصير (أكثر من 10 دقائق)، قلّص الآيات.");
   try{await document.fonts.load("400 58px Amiri");await document.fonts.load("700 44px 'IBM Plex Sans Arabic'");}catch(e){}
-  const canvas=document.createElement("canvas");canvas.width=VIDEO_W;canvas.height=VIDEO_H;
+  const quality=Number($("video-quality")?.value)||720;const dims=videoDimensions(quality);
+  const canvas=document.createElement("canvas");canvas.width=dims.width;canvas.height=dims.height;
   const ctx2d=canvas.getContext("2d");
   const stream=canvas.captureStream(30);
   const audioStream=audioFx.recordStream();
   if(audioStream)for(const track of audioStream.getAudioTracks())stream.addTrack(track);
   const mime=pickMimeType(c=>MediaRecorder.isTypeSupported(c));
-  const recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:2500000,audioBitsPerSecond:128000});
+  const recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:Math.round(2500000*(dims.width/720)**2),audioBitsPerSecond:128000});
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   const stopped=new Promise(r=>recorder.onstop=r);
   // تشغيل الصوت عبر مضبط الصوت نفسه فيُسجَّل بالتعديلات المفعلة
@@ -292,7 +363,7 @@ async function createVideo(){
     drawFrame(ctx2d,{bg:selectedBg,surahLabel:label,
      ayah:isBasmala?"بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ":ayahText(data,surah,seg.ayah),
      ayahLabel:isBasmala?"البسملة":"الآية "+seg.ayah,
-     reciterName:rec.name,progress:pos/prep.total});
+     reciterName:rec.name,progress:pos/prep.total,width:dims.width,height:dims.height});
     const pct=Math.min(100,Math.round(elapsed/totalSec*100));
     status(`جارٍ إنشاء الفيديو… ${pct}٪ · الآية ${isBasmala?"البسملة":seg.ayah} · أبقِ الصفحة مفتوحة حتى ينتهي.`);
     const bar=$("video-progress");if(bar)bar.value=pct;
@@ -315,7 +386,7 @@ async function createVideo(){
   $("video-result").hidden=false;
   const shareBtn=$("video-share");
   shareBtn.hidden=!(navigator.canShare&&navigator.canShare({files:[lastFile]}));
-  status(`تم إنشاء الفيديو: ${label} من الآية ${from} إلى ${to} بصوت ${rec.name} · الحجم ${(lastBlob.size/1048576).toFixed(1)} ميغا · الصيغة ${type.includes("mp4")?"MP4":"WebM"}. احفظه في هاتفك أو شاركه.`);
+  status(`تم إنشاء الفيديو بجودة ${quality} (${dims.width}×${dims.height}): ${label} من الآية ${from} إلى ${to} بصوت ${rec.name} · الحجم ${(lastBlob.size/1048576).toFixed(1)} ميغا · الصيغة ${type.includes("mp4")?"MP4":"WebM"}. احفظه في هاتفك أو شاركه.`);
  }catch(e){
   if(e.message==="cancelled")status("أُلغي إنشاء الفيديو.");
   else status(/[\u0600-\u06FF]/.test(e.message)?e.message:"تعذر إنشاء الفيديو، تحقق من الاتصال وجرّب نطاق آيات أقصر أو قارئًا آخر. ("+(e.name||"")+": "+e.message+")");
@@ -361,24 +432,35 @@ function mount(){
  document.head.appendChild(style);
  const tool=document.createElement("details");
  tool.id="ayah-video-tool";tool.className="ayah-video";
- tool.innerHTML=`<summary><b>أداة تحويل الآيات لفيديو</b><small>مكتبة 100 صورة · فيديو قصير بصوت القارئ المختار وتعديلاتك الصوتية، تحفظه في هاتفك وتشاركه</small><span class="fx-chevron" aria-hidden="true">▾</span></summary>
+ tool.innerHTML=`<summary><b>أداة تحويل الآيات لفيديو</b><small>مكتبة 200 صورة · فيديو قصير بصوت القارئ المختار وتعديلاتك الصوتية، تحفظه في هاتفك وتشاركه</small><span class="fx-chevron" aria-hidden="true">▾</span></summary>
  <div class="video-grid">
   <label>السورة <select id="video-surah"></select></label>
   <label>من آية <input id="video-from" type="number" min="1" value="1"></label>
   <label>إلى آية <input id="video-to" type="number" min="1" value="10"></label>
+  <label>جودة التصدير <select id="video-quality">
+   <option value="320">320 · خفيفة</option>
+   <option value="460">460 · متوسطة</option>
+   <option value="720" selected>720 · عالية</option>
+   <option value="1080">1080 · فائقة</option>
+  </select></label>
  </div>
  <p class="small-note" id="video-reciter-info" style="color:#aaa28f"></p>
  <div class="video-cats" role="group" aria-label="تصنيف الصور">
-  <button type="button" class="video-cat active" data-cat="all">كل الصور (100)</button>
+  <button type="button" class="video-cat active" data-cat="all">كل الصور (200)</button>
   <button type="button" class="video-cat" data-cat="nature">طبيعة (40)</button>
   <button type="button" class="video-cat" data-cat="religious">دينية (30)</button>
   <button type="button" class="video-cat" data-cat="colors">ألوان (30)</button>
+  <button type="button" class="video-cat" data-cat="desert">صحراوية (20)</button>
+  <button type="button" class="video-cat" data-cat="sea">بحرية (20)</button>
+  <button type="button" class="video-cat" data-cat="sky">سماوية (20)</button>
+  <button type="button" class="video-cat" data-cat="geometric">زخرفية (20)</button>
+  <button type="button" class="video-cat" data-cat="minimal">هادئة (20)</button>
  </div>
  <div class="video-library" id="video-library" aria-label="مكتبة الصور"></div>
  <div class="video-main">
   <canvas id="video-preview" width="720" height="1280" aria-label="معاينة الفيديو"></canvas>
   <div>
-   <p class="small-note" style="color:#aaa28f;line-height:1.9">اختر الخلفية والسورة والآيات، واضبط صوتك من مضبط الصوت أعلاه، ثم أنشئ الفيديو. يُنشأ في جهازك بزمن التلاوة نفسه، فأبقِ الصفحة مفتوحة حتى ينتهي، ثم احفظه أو شاركه.</p>
+   <p class="small-note" style="color:#aaa28f;line-height:1.9">اختر الخلفية والسورة والآيات وجودة التصدير، واضبط صوتك من مضبط الصوت أعلاه، ثم أنشئ الفيديو. يُنشأ في جهازك بزمن التلاوة نفسه، فأبقِ الصفحة مفتوحة حتى ينتهي، ثم احفظه أو شاركه.</p>
    <div class="video-actions">
     <button id="video-create" class="button gold" type="button">🎬 أنشئ الفيديو</button>
     <button id="video-cancel" class="tool-button" type="button" hidden>إلغاء الإنشاء</button>
@@ -395,7 +477,7 @@ function mount(){
   </div>
  </div>`;
  anchor.insertAdjacentElement("afterend",tool);
- // مكتبة الصور: 100 مصغرة مرسومة
+ // مكتبة الصور: 200 مصغرة مرسومة
  const lib=$("video-library");
  for(const bg of BACKGROUNDS){
   const btn=document.createElement("button");
