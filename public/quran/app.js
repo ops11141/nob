@@ -219,7 +219,7 @@ function renderSurah(){
       p.append(document.createTextNode(" "));
     });
     const badge=document.createElement("span");badge.className="ayah-number";badge.textContent=a.number;p.append(badge);
-    const listen=document.createElement("button");listen.type="button";listen.className="ayah-listen";listen.textContent="🔊 استمع";listen.title="استمع لهذه الآية وحدها";listen.setAttribute("aria-label","استمع لآية "+a.number+" من سورة "+a.surah.name_ar);
+    const listen=document.createElement("button");listen.type="button";listen.className="ayah-listen";listen.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';listen.title="استمع لهذه الآية وحدها";listen.setAttribute("aria-label","استمع لآية "+a.number+" من سورة "+a.surah.name_ar);
     listen.addEventListener("click",()=>document.dispatchEvent(new CustomEvent("mishkat:listen-ayah",{detail:{surah:a.surah.number,ayah:a.number}})));
     p.append(listen);root.append(p);
   }
