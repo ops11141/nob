@@ -152,10 +152,49 @@ async function ttsDiacritize(text){
  }
  return ttsTashkeel.diacritize(text,{lettersOnly:true});
 }
+// ضبط نطق لفظ الجلالة والصلاة على النبي ﷺ قبل القراءة (النص المعروض لا يتغير):
+// المشكّل يخرج «اللَّهِ» صحيحة الرسم، لكن المحوّل الصوتي كان ينطقها بثلاث لامات وألف قصيرة وهمزة قطع
+// وسط الكلام، و«صَلَّى» بسين مرققة، فتُسمع «سلّا ألله». العلاج: مدّ ألف الجلالة (اللَّاه)،
+// وهمزة وصل وسط الكلام (ٱللَّاه)، وعبارات مضبوطة كاملة، وإصلاح تضعيف الحروف وتفخيمها في المحوّل،
+// وتفخيم لام الجلالة بعد فتح أو ضم وترقيقها بعد كسر.
+// prototype of ttsPrepareForSpeech + phoneme fixups
+function ttsPrepareForSpeech(text){
+ let t=String(text||'').normalize('NFC');
+ const M='[\\u064B-\\u0652\\u0670]*';
+ // ﷺ and friends
+ t=t.replace(/ﷺ/g,'صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ').replace(/ﷻ/g,'اللَّهُ').replace(/﷽/g,'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ');
+ // الصلاة على النبي كاملة مضبوطة مهما كان تشكيل المشكّل
+ t=t.replace(new RegExp(`ص${M}ل${M}ى\\s+الل${M}ه${M}\\s+ع${M}ل${M}ي${M}ه${M}\\s+و${M}س${M}ل${M}م${M}`,'g'),'صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ');
+ t=t.replace(new RegExp(`ع${M}ل${M}ي${M}ه${M}\\s+ال${M}ص${M}ل${M}ا${M}ة${M}\\s+و${M}ال${M}س${M}ل${M}ا${M}م${M}`,'g'),'عَلَيْهِ الصَّلَاةُ وَالسَّلَامُ');
+ // اللهم صلِّ على
+ t=t.replace(new RegExp(`الل${M}ه${M}م${M}\\s+ص${M}ل${M}\\s+ع${M}ل${M}ى`,'g'),'اللَّهُمَّ صَلِّ عَلَى');
+ // رضي الله عنه/عنها/عنهما/عنهم
+ t=t.replace(new RegExp(`ر${M}ض${M}ي${M}\\s+الل${M}ه${M}\\s+ع${M}ن${M}ه${M}(م${M}ا|ا|م)?`,'g'),(m,g)=>'رَضِيَ اللَّهُ عَنْهُ'+(g?g.replace(/[ً-ٟ]/g,''):''));
+ // عبارات مضبوطة يخطئ فيها المشكّل
+ t=t.replace(new RegExp(`س${M}ب${M}ح${M}ا${M}ن${M}\\s+الل${M}ه${M}`,'g'),'سُبْحَانَ اللَّهِ');
+ t=t.replace(new RegExp(`و${M}ب${M}ح${M}م${M}د${M}ه${M}`,'g'),'وَبِحَمْدِهِ');
+ t=t.replace(new RegExp(`ل${M}ا\\s+إ${M}ل${M}ه${M}\\s+إ${M}ل${M}ا\\s+الل${M}ه${M}`,'g'),'لَا إِلَٰهَ إِلَّا اللَّهُ');
+ // لفظ الجلالة: مدّ الألف بعد اللام المشددة (اللَّه -> اللَّاه) في كل صوره
+ t=t.replace(/لَّه/g,'لَّاه');
+ // بقايا غير مشكولة
+ t=t.replace(/(?<![\p{L}\p{M}])الله(?![\p{L}\p{M}])/gu,'اللَّاهُ');
+ t=t.replace(/(?<![\p{L}\p{M}])لله(?![\p{L}\p{M}])/gu,'لِلَّاهِ');
+ t=t.replace(/(?<![\p{L}\p{M}])([وفبكت])الله(?![\p{L}\p{M}])/gu,'$1َاللَّاهِ');
+ t=t.replace(/(?<![\p{L}\p{M}])اللهم(?![\p{L}\p{M}])/gu,'اللَّاهُمَّ');
+ // همزة وصل: الله المستقلة وسط الكلام بلا همزة قطع
+ t=t.replace(/([\p{L}\p{M}]\s+)اللَّاه/gu,'$1ٱللَّاه');
+ return t;
+}
+function ttsFixPhonemes(ps){
+ // تفخيم لام الجلالة بعد فتح أو ضم، وترقيقها بعد كسر
+ return ps.replace(/([aɑuɔo]ː?)(\s*[ˈˌ]?)(ll)([ˈˌ]?aːh)/g,'$1$2ɫɫ$4')
+          .replace(/([aɑuɔo]ː?)(\s*[ˈˌ]?)(l)([ˈˌ]?aːh)/g,'$1$2ɫ$4');
+}
+
 async function ttsSynthesize(engine,text,speed){
  const {normalizeText,shaddaFirst,articleSukun}=engine.g2pMod;
  const norm=articleSukun(shaddaFirst(normalizeText(text)));
- let phonemes=engine.g2p.phonemize(norm);
+ let phonemes=ttsFixPhonemes(engine.g2p.phonemize(norm,{geminateFix:true,emphatics:'dark'}));
  phonemes=phonemes.replace(/sˤ/g,'ṣ').replace(/dˤ/g,'ḍ').replace(/tˤ/g,'ṭ').replace(/ðˤ/g,'ẓ').replace(/lˤ/g,'ɫ');
  const ids=[0];
  for(const ch of phonemes){const id=TTS_VOCAB[ch];if(id!==undefined)ids.push(id)}
@@ -189,7 +228,7 @@ async function ttsWaitWhilePaused(token){while(token===ttsToken&&ttsState==='pau
 async function ttsSpeakText(token,text){
  const engine=await ttsLoadEngine();
  if(token!==ttsToken)return false;
- const diacritized=await ttsDiacritize(text);
+ const diacritized=ttsPrepareForSpeech(await ttsDiacritize(text));
  if(token!==ttsToken)return false;
  const speed=Number($('ttsRate').value)||1;
  const chunks=ttsSplit(diacritized);
@@ -233,7 +272,7 @@ async function ttsStart(fromAuto,startAt=0){
 async function ttsTryVoice(){
  ttsStop(true);
  const token=++ttsToken;ttsState='playing';ttsButtons();
- const sample='السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ. هٰذَا الصَّوْتُ الرِّجَالِيُّ مِنْ مِشْكَاة.';
+ const sample='بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ. قَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ: إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ.';
  try{
    ttsSetStatus('تُشغَّل عيّنة '+TTS_NAME+'…');
    if(!(await ttsSpeakText(token,sample)))return;
