@@ -435,3 +435,13 @@ html{overflow-anchor:none}
 .reciting-ayah .ayah-listen{opacity:1;background:#b99a5e;color:#1e2b24;border-color:#d9c28e}
 @media(max-width:760px){.recitation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recitation-grid label:first-child,.recitation-grid label:nth-child(2){grid-column:1/-1}.recitation-controls .button{flex:1 1 100%}.recitation-controls .tool-button{flex:1 1 calc(50% - 4px)}}
 @media(max-width:420px){.ayah-listen{width:23px;height:23px}.recitation-emblem{width:40px;height:40px}}
+
+.surah-listen{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;margin-inline-start:auto}
+.surah-listen label{font-size:13px;font-weight:600}
+.surah-listen select{min-width:150px}
+.surah-listen-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid #8b7447;border-radius:999px;padding:9px 16px;background:linear-gradient(150deg,#2a2f24,#1c2019);color:#e6d3a3;font:700 13px "IBM Plex Sans Arabic",sans-serif;cursor:pointer;box-shadow:0 4px 14px #263b2d22}
+.surah-listen-btn svg{width:13px;height:13px;fill:#d9c28e}
+.surah-listen-btn:hover,.surah-listen-btn:focus-visible{border-color:#b99a5e;outline:none}
+.surah-listen-mini{border:1px solid #6f5d3c;border-radius:999px;padding:8px 13px;background:transparent;color:#8c7445;font:600 12px "IBM Plex Sans Arabic",sans-serif;cursor:pointer}
+.surah-listen-status{color:#8c7445;font-weight:600}
+@media(max-width:640px){.surah-listen{margin-inline-start:0;width:100%}.surah-listen select{flex:1;min-width:130px}.surah-listen-btn{flex:1;justify-content:center}}

@@ -16,8 +16,10 @@ const $=id=>document.getElementById(id);
 const audio=typeof Audio!=="undefined"?new Audio():{addEventListener(){},pause(){},play:()=>Promise.resolve(),removeAttribute(){}};audio.preload="auto";
 let queue=null; // {surah,from,to,current,repeatLeft,pauseSec,single}
 let pauseTimer=null;
-function reciter(){return RECITERS.find(r=>r.id===$("reciter-select")?.value)||RECITERS[0];}
-function status(t){const el=$("recitation-status");if(el)el.textContent=t;}
+function reciter(){return RECITERS.find(r=>r.id===($("surah-reciter-select")?.value||$("reciter-select")?.value))||RECITERS[0];}
+function syncReciters(id){for(const el of [$("reciter-select"),$("surah-reciter-select")])if(el&&el.value!==id)el.value=id;localStorage.setItem("mishkat-reciter",id);}
+function status(t){const el=$("recitation-status");if(el)el.textContent=t;const s2=$("surah-listen-status");if(s2){s2.textContent=t;s2.hidden=!queue||!queue.fullSurah;}updateSurahButtons();}
+function updateSurahButtons(){const on=!!queue&&queue.fullSurah;for(const id of ["surah-listen-pause","surah-listen-stop"]){const b=$(id);if(b)b.hidden=!on;}const p=$("surah-listen-pause");if(p)p.textContent=audio.paused?"استئناف":"إيقاف مؤقت";}
 function clearHighlight(){document.querySelectorAll(".reciting-ayah").forEach(e=>e.classList.remove("reciting-ayah"));}
 function highlight(surah,ayah){
  clearHighlight();
@@ -48,7 +50,7 @@ audio.addEventListener("ended",()=>{
    if(queue.repeatLeft!==Infinity)queue.repeatLeft--;
    queue.current=queue.from;playCurrent();return;
   }
-  status("انتهى التكرار. تقبل الله.");clearHighlight();queue=null;
+  const wasFull=queue.fullSurah;queue=null;status(wasFull?"انتهت السورة. تقبل الله.":"انتهى التكرار. تقبل الله.");clearHighlight();updateSurahButtons();
  };
  if(queue.pauseSec>0){status(`وقفة ${queue.pauseSec} ثانية…`);pauseTimer=setTimeout(advance,queue.pauseSec*1000);}
  else advance();
@@ -68,7 +70,13 @@ export function startMemorize(){
  queue={surah,from,to,current:from,repeatLeft,pauseSec,single:false};
  playCurrent();
 }
-export function stopAll(){if(pauseTimer)clearTimeout(pauseTimer);pauseTimer=null;audio.pause();audio.removeAttribute("src");queue=null;clearHighlight();}
+export function stopAll(){if(pauseTimer)clearTimeout(pauseTimer);pauseTimer=null;audio.pause();audio.removeAttribute("src");queue=null;clearHighlight();updateSurahButtons();}
+export function startFullSurah(){
+ stopAll();
+ const surah=Number($("surah-select")?.value)||1;
+ queue={surah,from:1,to:AYAH_COUNTS[surah-1],current:1,repeatLeft:1,pauseSec:0,single:false,fullSurah:true};
+ playCurrent();updateSurahButtons();
+}
 function step(dir){
  if(!queue)return;
  const next=queue.current+dir;
@@ -80,8 +88,14 @@ function init(){
  const recSel=$("reciter-select"),surSel=$("memorize-surah");
  if(!recSel||!surSel)return;
  recSel.replaceChildren(...RECITERS.map(r=>new Option(r.name,r.id)));
- const saved=localStorage.getItem("mishkat-reciter");if(saved&&RECITERS.some(r=>r.id===saved))recSel.value=saved;
- recSel.addEventListener("change",()=>{localStorage.setItem("mishkat-reciter",recSel.value);if(queue)playCurrent();});
+ const surahRecSel=$("surah-reciter-select");
+ if(surahRecSel)surahRecSel.replaceChildren(...RECITERS.map(r=>new Option(r.name,r.id)));
+ const saved=localStorage.getItem("mishkat-reciter");if(saved&&RECITERS.some(r=>r.id===saved))syncReciters(saved);
+ recSel.addEventListener("change",()=>{syncReciters(recSel.value);if(queue)playCurrent();});
+ surahRecSel?.addEventListener("change",()=>{syncReciters(surahRecSel.value);if(queue)playCurrent();});
+ $("surah-listen-start")?.addEventListener("click",startFullSurah);
+ $("surah-listen-pause")?.addEventListener("click",()=>{if(!queue)return;if(audio.paused)audio.play();else audio.pause();updateSurahButtons();});
+ $("surah-listen-stop")?.addEventListener("click",()=>{stopAll();status("أُوقف الاستماع للسورة.");});
  const fillSurahs=()=>{
   const main=$("surah-select");if(!main||main.options.length<114)return false;
   surSel.replaceChildren(...[...main.options].map(o=>new Option(o.textContent,o.value)));
@@ -93,6 +107,7 @@ function init(){
  $("recitation-pause").addEventListener("click",e=>{
   if(audio.paused&&queue){audio.play();e.target.textContent="إيقاف مؤقت";}
   else{audio.pause();e.target.textContent="استئناف";}
+  updateSurahButtons();
  });
  $("recitation-stop").addEventListener("click",()=>{stopAll();status("أُوقف الاستماع.");});
  $("recitation-next").addEventListener("click",()=>step(1));
