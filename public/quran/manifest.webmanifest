@@ -1,0 +1,15 @@
+{
+  "name": "مِشكاة | المكتبة القرآنية",
+  "short_name": "مِشكاة",
+  "description": "مكتبة قرآنية للقراءة والبحث والاستماع والحفظ",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#171a15",
+  "theme_color": "#171a15",
+  "icons": [
+    { "src": "./app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

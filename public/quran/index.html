@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171a15">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="مِشكاة">
+  <link rel="apple-touch-icon" href="./app-icon.svg">
   <meta name="description" content="مِشكاة — مكتبة قرآنية للقراءة والبحث في نصوص الروايات الموثقة.">
   <title>مِشكاة | المكتبة القرآنية</title>
   <script>
@@ -24,11 +30,12 @@
   <link rel="stylesheet" href="./style.css?v=20261226-recite4">
   <link rel="preload" as="fetch" href="./data/hafs-start.json?v=20261222-1850" crossorigin>
 <style>.brand-group{display:flex;align-items:center;gap:18px}.sunnah-brand-link{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:5px 16px;border:1px solid rgba(216,182,107,.48);border-radius:14px;color:#e4c77f;text-decoration:none;text-align:center;font-weight:700;line-height:1.5}.sunnah-brand-link small{font-size:12px;font-weight:500;color:#d5c59d}@media(max-width:520px){.brand-group{gap:8px}.sunnah-brand-link{padding:4px 9px;font-size:12px;min-height:42px}.sunnah-brand-link small{font-size:10px}}</style>
-</head>
+<style>.app-downloads{display:flex;gap:8px;align-items:center}.app-download-btn{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:5px 14px;border:1px solid rgba(216,182,107,.55);border-radius:14px;background:rgba(216,182,107,.08);color:#e4c77f;text-decoration:none;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}.app-download-btn:hover{background:rgba(216,182,107,.18)}.iphone-dialog{border:1px solid rgba(216,182,107,.55);border-radius:18px;background:#1c2019;color:#f2ead2;padding:24px;max-width:420px;width:calc(100% - 40px);line-height:2}.iphone-dialog::backdrop{background:rgba(0,0,0,.65)}.iphone-dialog h3{margin:0 0 8px;color:#e4c77f}.iphone-dialog button{margin-top:12px;padding:8px 22px;border:1px solid rgba(216,182,107,.55);border-radius:12px;background:rgba(216,182,107,.12);color:#e4c77f;font-weight:700;cursor:pointer;font-family:inherit}@media(max-width:760px){.app-downloads{order:3;width:100%;justify-content:center}.app-download-btn{flex:1;justify-content:center;font-size:13px}}</style></head>
 <body>
   <header class="topbar">
     <div class="brand-group"><a class="brand" href="./"><span class="brand-mark">م</span><span><b>مِشكاة</b><small>المكتبة القرآنية</small></span></a><a class="sunnah-brand-link" href="../../sunan.html">مِشكاة<br><small>المكتبة السنية</small></a></div>
     <span class="read-only"><i></i> قراءة وبحث فقط</span>
+    <span class="app-downloads"><a class="app-download-btn" href="https://mishkat-download.ops11141.workers.dev/mishkat.apk" download>⬇ تحميل أندرويد</a><button class="app-download-btn" id="iphone-download" type="button">⬇ تحميل آيفون</button></span>
     <button id="tools-toggle" class="tools-toggle" type="button" aria-label="فتح أدوات البحث">☷ الأدوات</button>
   </header>
   <div id="research-overlay" class="research-overlay" hidden></div>
@@ -167,5 +174,14 @@
     }
     window.addEventListener("mishkat:data-ready",()=>{setTimeout(loadTools,800);},{once:true});
   </script>
+<dialog id="iphone-dialog" class="iphone-dialog"><h3>تثبيت مِشكاة على آيفون</h3><p>افتح هذه الصفحة في متصفح سفاري، ثم اضغط زر المشاركة، واختر «إضافة إلى الشاشة الرئيسية»، ثم «إضافة». ستظهر مِشكاة على شاشتك وتفتح بملء الشاشة كتطبيق.</p><button id="iphone-dialog-close" type="button">إغلاق</button></dialog>
+<script>
+(function(){
+  var d=document.getElementById("iphone-dialog");
+  document.getElementById("iphone-download").addEventListener("click",function(){ if(d.showModal)d.showModal(); else alert("افتح الصفحة في سفاري، ثم المشاركة، ثم إضافة إلى الشاشة الرئيسية."); });
+  document.getElementById("iphone-dialog-close").addEventListener("click",function(){d.close();});
+  if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(function(){});}
+})();
+</script>
 </body>
 </html>
