@@ -1,10 +1,10 @@
 // أداة تحويل الآيات لفيديو للمشاركة — مِشكاة
-// مكتبة 200 خلفية مرسومة داخل الموقع (طبيعة ودينية وألوان وصحراوية وبحرية وسماوية وزخرفية وهادئة) محترمة لائقة بالقرآن بلا أشخاص ولا طابع سيئ بلا صور خارجية ولا حقوق،
+// مكتبة 300 خلفية مرسومة داخل الموقع (طبيعة ودينية وألوان وصحراوية وبحرية وسماوية وزخرفية وهادئة) محترمة لائقة بالقرآن بلا أشخاص ولا طابع سيئ بلا صور خارجية ولا حقوق،
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
-import {audioFx} from "./audio-fx.js?v=20261227-video2";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "./recitation.js?v=20261227-video2";
+import {audioFx} from "./audio-fx.js?v=20261227-video3";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "./recitation.js?v=20261227-video3";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];
@@ -12,7 +12,7 @@ export function videoDimensions(quality){
  const w=VIDEO_QUALITIES.includes(Number(quality))?Number(quality):720;
  return {width:w,height:Math.round(w*16/9/2)*2};
 }
-const CATS=[["nature","طبيعة",40],["religious","دينية",30],["colors","ألوان",30],["desert","صحراوية",20],["sea","بحرية",20],["sky","سماوية",20],["geometric","زخرفية",20],["minimal","هادئة",20]];
+const CATS=[["nature","طبيعة",40],["religious","دينية",30],["colors","ألوان",30],["desert","صحراوية",20],["sea","بحرية",20],["sky","سماوية",20],["geometric","زخرفية",20],["minimal","هادئة",20],["solid","سادة",100]];
 const NATURE_NAMES=["فجر الجبال","غروب البحر","ليل النجوم","وادي أخضر","رمال ذهبية","قمر الواحة","شلال هادئ","سماء صافية","غابة الضباب","بحيرة ساكنة"];
 const RELIGIOUS_NAMES=["مسجد عند الغروب","مآذن الليل","قبة وهلال","زخرفة إسلامية","قوس المحراب","نجمة ثمانية","مسجد الفجر","أقواس الأندلس","هلال رمضان","نور المئذنة"];
 const COLOR_NAMES=["زمردي ذهبي","كحلي عميق","عنابي دافئ","فيروزي هادئ","بنفسجي ليلي","رمال وردية","أخضر الغابة","أزرق السماء","ذهبي برونزي","رمادي فضي"];
@@ -21,7 +21,8 @@ const SEA_NAMES=["موج الفجر","بحر هادئ","شاطئ الغروب","
 const SKY_NAMES=["سماء الفجر","غيوم وردية","هلال ونجوم","شفق هادئ","سماء صافية","غيوم ذهبية","ليل مقمر","أفق بنفسجي","نور الصباح","سماء رمضانية"];
 const GEOMETRIC_NAMES=["نجمة إسلامية","زخرفة أندلسية","أقواس مزخرفة","هندسة ذهبية","فسيفساء هادئة","دوائر زخرفية","مشربية نور","زخرفة مغربية","أرابيسك داكن","إطار مزخرف"];
 const MINIMAL_NAMES=["بساطة زمردية","هدوء كحلي","ورق عتيق","تدرج ناعم","إطار ذهبي","سكون ليلي","نور خفيف","بساطة رملية","عمق هادئ","صفاء أخضر"];
-const NAMES={nature:NATURE_NAMES,religious:RELIGIOUS_NAMES,colors:COLOR_NAMES,desert:DESERT_NAMES,sea:SEA_NAMES,sky:SKY_NAMES,geometric:GEOMETRIC_NAMES,minimal:MINIMAL_NAMES};
+const SOLID_NAMES=["زمردي سادة","كحلي سادة","عنابي سادة","فيروزي سادة","بنفسجي سادة","بني سادة","زيتوني سادة","رمادي سادة","أزرق سادة","أخضر سادة"];
+const NAMES={nature:NATURE_NAMES,religious:RELIGIOUS_NAMES,colors:COLOR_NAMES,desert:DESERT_NAMES,sea:SEA_NAMES,sky:SKY_NAMES,geometric:GEOMETRIC_NAMES,minimal:MINIMAL_NAMES,solid:SOLID_NAMES};
 export const BACKGROUNDS=[];
 for(const [cat,label,count] of CATS){
  const names=NAMES[cat];
@@ -144,8 +145,22 @@ function minimal(ctx,w,h,pal,r){
  const g=ctx.createRadialGradient(w/2,h*.3,0,w/2,h*.3,w*.55);
  g.addColorStop(0,pal[2]+"3d");g.addColorStop(1,"transparent");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
 }
+export function solidColor(bg){
+ const i=bg.id-200; // ترتيب الصور السادة داخل المكتبة
+ const hue=(i*37)%360, sat=42+(i*13)%38, light=16+(i*7)%22;
+ return `hsl(${hue} ${sat}% ${light}%)`;
+}
 export function drawBackground(ctx,w,h,bg){
  const r=rng(bg.seed),pal=PALETTES[bg.seed%PALETTES.length];
+ if(bg.cat==="solid"){
+  // لون سادة واحد متنوع، مع تظليل خفيف جدًا لقراءة النص فقط
+  ctx.fillStyle=solidColor(bg);ctx.fillRect(0,0,w,h);
+  const shade=ctx.createLinearGradient(0,0,0,h);
+  shade.addColorStop(0,"rgba(0,0,0,.30)");shade.addColorStop(.3,"rgba(0,0,0,0)");
+  shade.addColorStop(.75,"rgba(0,0,0,0)");shade.addColorStop(1,"rgba(0,0,0,.38)");
+  ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+  return;
+ }
  sky(ctx,w,h,pal,r);
  if(bg.cat==="nature"){
   hills(ctx,w,h,h*.72,h*.22,pal[0]+"cc",r);
@@ -191,6 +206,8 @@ export function pickMimeType(isSupported){
  const candidates=["video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
  return candidates.find(c=>{try{return isSupported(c);}catch(e){return false;}})||"";
 }
+// نوع ملف نظيف بلا ترميز معقد: الهاتف يرفض مشاركة ملف نوعه video/mp4;codecs=...
+export function normalizeMime(mime){return String(mime||"").includes("mp4")?"video/mp4":"video/webm";}
 export function videoFileName(surah,from,to,mime){
  const ext=mime.includes("mp4")?"mp4":"webm";
  return `mishkat-surah${surah}-ayah${from}-${to}.${ext}`;
@@ -228,7 +245,7 @@ function selection(){
  return {surah,from,to,max};
 }
 export function drawFrame(ctx,{bg,surahLabel,ayah,ayahLabel,reciterName,progress,width=W,height=H}){
- const W=width,H=height,k=W/W;
+ const W=width,H=height,k=W/720;
  drawBackground(ctx,W,H,bg);
  ctx.textAlign="center";ctx.direction="rtl";
  // اسم السورة أعلى
@@ -377,7 +394,7 @@ async function createVideo(){
   if(recorder.state!=="inactive")recorder.stop();
   await stopped;
   if(creating.cancelled){status("أُلغي إنشاء الفيديو.");return;}
-  const type=mime||recorder.mimeType||"video/webm";
+  const type=normalizeMime(mime||recorder.mimeType||"video/webm");
   lastBlob=new Blob(chunks,{type});
   lastFile=new File([lastBlob],videoFileName(surah,from,to,type),{type});
   const url=URL.createObjectURL(lastBlob);
@@ -385,7 +402,7 @@ async function createVideo(){
   const dl=$("video-download");dl.href=url;dl.download=lastFile.name;
   $("video-result").hidden=false;
   const shareBtn=$("video-share");
-  shareBtn.hidden=!(navigator.canShare&&navigator.canShare({files:[lastFile]}));
+  shareBtn.hidden=false;
   status(`تم إنشاء الفيديو بجودة ${quality} (${dims.width}×${dims.height}): ${label} من الآية ${from} إلى ${to} بصوت ${rec.name} · الحجم ${(lastBlob.size/1048576).toFixed(1)} ميغا · الصيغة ${type.includes("mp4")?"MP4":"WebM"}. احفظه في هاتفك أو شاركه.`);
  }catch(e){
   if(e.message==="cancelled")status("أُلغي إنشاء الفيديو.");
@@ -432,7 +449,7 @@ function mount(){
  document.head.appendChild(style);
  const tool=document.createElement("details");
  tool.id="ayah-video-tool";tool.className="ayah-video";
- tool.innerHTML=`<summary><b>أداة تحويل الآيات لفيديو</b><small>مكتبة 200 صورة · فيديو قصير بصوت القارئ المختار وتعديلاتك الصوتية، تحفظه في هاتفك وتشاركه</small><span class="fx-chevron" aria-hidden="true">▾</span></summary>
+ tool.innerHTML=`<summary><b>أداة تحويل الآيات لفيديو</b><small>مكتبة 300 صورة · فيديو قصير بصوت القارئ المختار وتعديلاتك الصوتية، تحفظه في هاتفك وتشاركه</small><span class="fx-chevron" aria-hidden="true">▾</span></summary>
  <div class="video-grid">
   <label>السورة <select id="video-surah"></select></label>
   <label>من آية <input id="video-from" type="number" min="1" value="1"></label>
@@ -446,7 +463,7 @@ function mount(){
  </div>
  <p class="small-note" id="video-reciter-info" style="color:#aaa28f"></p>
  <div class="video-cats" role="group" aria-label="تصنيف الصور">
-  <button type="button" class="video-cat active" data-cat="all">كل الصور (200)</button>
+  <button type="button" class="video-cat active" data-cat="all">كل الصور (300)</button>
   <button type="button" class="video-cat" data-cat="nature">طبيعة (40)</button>
   <button type="button" class="video-cat" data-cat="religious">دينية (30)</button>
   <button type="button" class="video-cat" data-cat="colors">ألوان (30)</button>
@@ -455,6 +472,7 @@ function mount(){
   <button type="button" class="video-cat" data-cat="sky">سماوية (20)</button>
   <button type="button" class="video-cat" data-cat="geometric">زخرفية (20)</button>
   <button type="button" class="video-cat" data-cat="minimal">هادئة (20)</button>
+  <button type="button" class="video-cat" data-cat="solid">سادة (100)</button>
  </div>
  <div class="video-library" id="video-library" aria-label="مكتبة الصور"></div>
  <div class="video-main">
@@ -477,7 +495,7 @@ function mount(){
   </div>
  </div>`;
  anchor.insertAdjacentElement("afterend",tool);
- // مكتبة الصور: 200 مصغرة مرسومة
+ // مكتبة الصور: 300 مصغرة مرسومة
  const lib=$("video-library");
  for(const bg of BACKGROUNDS){
   const btn=document.createElement("button");
@@ -514,9 +532,41 @@ function mount(){
   if(!creating)return;creating.cancelled=true;
   for(const src of creating.sources)try{src.stop();}catch(e){}
  });
+ const canShareFile=()=>{try{return !!(navigator.canShare&&lastFile&&navigator.canShare({files:[lastFile]}));}catch(e){return false;}};
  $("video-share").addEventListener("click",async()=>{
-  if(!lastFile)return;
-  try{await navigator.share({files:[lastFile],title:"آيات من مِشكاة"});}catch(e){}
+  if(!lastFile){status("أنشئ الفيديو أولًا ثم شاركه.");return;}
+  if(canShareFile()){
+   try{await navigator.share({files:[lastFile],title:"آيات من مِشكاة",text:"آيات من مِشكاة · المكتبة القرآنية"});return;}
+   catch(e){if(e.name==="AbortError")return;}
+  }
+  if(navigator.share){
+   try{await navigator.share({title:"مِشكاة · المكتبة القرآنية",text:"أنشئ فيديو آيات بصوت قارئك من مِشكاة",url:location.href});
+    status("متصفحك لا يشارك ملف الفيديو مباشرة، فشاركت رابط الأداة. لحفظ الفيديو نفسه استخدم زر الحفظ.");return;}
+   catch(e){if(e.name==="AbortError")return;}
+  }
+  status("المشاركة غير مدعومة في هذا المتصفح. استخدم زر «احفظ الفيديو في هاتفك» ثم شاركه من ملفاتك.");
+ });
+ // الحفظ: رابط تنزيل يعمل في كروم، وداخل التطبيق/آيفون قائمة المشاركة هي طريق الحفظ
+ $("video-download").addEventListener("click",async ev=>{
+  if(!lastFile||!lastBlob)return;
+  const inApp=/; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(navigator.userAgent);
+  const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if((inApp||isIOS)&&canShareFile()){
+   ev.preventDefault();
+   try{await navigator.share({files:[lastFile],title:"آيات من مِشكاة"});
+    status("اختر «حفظ الفيديو» أو «حفظ في الملفات» من القائمة ليُحفظ في هاتفك.");}
+   catch(e){if(e.name!=="AbortError")status("تعذر فتح قائمة الحفظ، جرّب زر المشاركة أو افتح الصفحة في متصفح الهاتف.");}
+   return;
+  }
+  if(window.showSaveFilePicker){
+   ev.preventDefault();
+   try{
+    const handle=await showSaveFilePicker({suggestedName:lastFile.name,types:[{description:"فيديو",accept:{[lastFile.type]:["."+lastFile.name.split(".").pop()]}}]});
+    const writable=await handle.createWritable();await writable.write(lastBlob);await writable.close();
+    status("حُفظ الفيديو في جهازك بصيغة "+(lastFile.type.includes("mp4")?"MP4":"WebM")+".");
+   }catch(e){if(e.name!=="AbortError")status("تعذر الحفظ المباشر، جرّب مرة أخرى.");}
+  }
+  // غير ذلك: رابط التنزيل العادي بصيغة MP4 إن دعمها المتصفح
  });
  tool.addEventListener("toggle",()=>{if(tool.open)drawPreview();});
 }

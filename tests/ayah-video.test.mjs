@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
-import {BACKGROUNDS,wrapLines,pickMimeType,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES} from "../public/quran/ayah-video.js";
+import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,solidColor,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES} from "../public/quran/ayah-video.js";
 
 // مكتبة 200 صورة محترمة: 40 طبيعة و30 دينية و30 ألوان و20 لكل من الصحراوية والبحرية والسماوية والزخرفية والهادئة
-assert.equal(BACKGROUNDS.length,200);
+assert.equal(BACKGROUNDS.length,300);
 assert.equal(BACKGROUNDS.filter(b=>b.cat==="nature").length,40);
 assert.equal(BACKGROUNDS.filter(b=>b.cat==="religious").length,30);
 assert.equal(BACKGROUNDS.filter(b=>b.cat==="colors").length,30);
 for(const cat of ["desert","sea","sky","geometric","minimal"])
  assert.equal(BACKGROUNDS.filter(b=>b.cat===cat).length,20,cat);
-assert.equal(new Set(BACKGROUNDS.map(b=>b.id)).size,200);
+assert.equal(BACKGROUNDS.filter(b=>b.cat==="solid").length,100);
+assert.equal(new Set(BACKGROUNDS.map(b=>b.id)).size,300);
+assert.equal(new Set(BACKGROUNDS.filter(b=>b.cat==="solid").map(b=>solidColor(b))).size,100);
 
 // رسم كل خلفية دون خطأ على سياق وهمي
 function fakeCtx(){
@@ -33,6 +35,8 @@ assert.ok(pickMimeType(c=>c.includes("webm")).includes("webm"));
 assert.equal(pickMimeType(()=>false),"");
 assert.equal(videoFileName(38,1,10,"video/mp4"),"mishkat-surah38-ayah1-10.mp4");
 assert.equal(videoFileName(38,1,10,"video/webm"),"mishkat-surah38-ayah1-10.webm");
+assert.equal(normalizeMime("video/mp4;codecs=avc1.640028,mp4a.40.2"),"video/mp4");
+assert.equal(normalizeMime("video/webm;codecs=vp9,opus"),"video/webm");
 
 // مقاطع العرض متتابعة بلا فجوات
 const segs=buildSegments([3,4.5,2],1);
@@ -46,4 +50,4 @@ assert.deepEqual(videoDimensions(720),{width:720,height:1280});
 assert.deepEqual(videoDimensions(1080),{width:1080,height:1920});
 assert.deepEqual(videoDimensions(999),{width:720,height:1280});
 
-console.log("ayah-video ok: 200 backgrounds, wrap, mime, segments, qualities 320/460/720/1080");
+console.log("ayah-video ok: 300 backgrounds, wrap, mime, segments, qualities 320/460/720/1080");
