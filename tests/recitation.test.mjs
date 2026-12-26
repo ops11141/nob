@@ -22,3 +22,7 @@ assert.ok(html.includes("تتبّع الآية المقروءة"));
 assert.ok(!/id="(surah|recitation)-follow"[^>]*checked/.test(html),"follow off by default");
 assert.ok(rec.includes("followEnabled")&&rec.includes("if(follow)el.scrollIntoView"),"scroll only when follow enabled");
 assert.ok(rec.includes('localStorage.getItem("mishkat-recitation-follow")==="1"'));
+assert.ok(rec.includes("ملف السورة الكامل يمشي متصلًا")&&rec.includes("startTick"),"gapless surah playback");
+assert.ok(rec.includes("preloadNext")&&rec.includes("تبديل فوري بلا فاصل تحميل"),"next ayah preloaded");
+assert.ok(!rec.includes("ayahEndSec"),"no per-ayah seek/end handling");
+console.log("gapless ok");
