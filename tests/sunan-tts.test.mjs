@@ -3,32 +3,26 @@ import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../sunan.html', import.meta.url), 'utf8');
 
-for (const id of ['ttsPlay', 'ttsPause', 'ttsStop', 'ttsRate', 'ttsAutoNext', 'ttsStatus']) {
+for (const id of ['ttsPlay', 'ttsPause', 'ttsStop', 'ttsTry', 'ttsRate', 'ttsAutoNext', 'ttsStatus']) {
   assert.ok(html.includes(`id="${id}"`), `missing control ${id}`);
 }
 assert.ok(html.includes('استمع للصفحة'));
 assert.ok(html.includes('إيقاف مؤقت'));
 assert.ok(html.includes('الانتقال التلقائي للصفحة التالية'));
-assert.ok(html.includes('speechSynthesis'));
-assert.ok(html.includes('SpeechSynthesisUtterance'));
-assert.ok(/\/\^ar/.test(html), 'must select an Arabic voice');
-assert.ok(html.includes('لا يوجد صوت عربي مثبت'));
-assert.ok(html.includes('hadith speaking') || html.includes('.hadith.speaking'));
+assert.ok(html.includes('.hadith.speaking'));
 assert.ok(html.includes("scrollIntoView({behavior:'smooth',block:'center'})"));
-assert.ok(html.includes('ttsAutoNext'));
 assert.ok(html.includes('sunan-integrity.js'), 'data gate must remain');
 assert.ok(html.includes('fast-search.js'), 'fast search must remain');
+assert.ok(html.includes('استمع من هنا'));
+assert.ok(html.includes('ttsStart(false,Number(x.dataset.index))'));
 
-console.log('sunan tts ok');
-
-// أصوات عربية مفتوحة داخل الموقع
-for (const marker of ['id="ttsVoice"', 'id="ttsTry"', 'كريم (Piper)', 'nipponjo:0', 'nipponjo:3', 'صوت الجهاز العربي', 'nutuq@0.1.1', 'CC BY-NC 4.0', 'ترخيص MIT']) {
-  assert.ok(html.includes(marker), `missing in-site voice marker ${marker}`);
+// صوت رجالي واحد مضمون فقط، بلا بقية الأصوات
+assert.ok(html.includes('الصوت الرجالي المضمون'));
+assert.ok(html.includes('byte-ai-sa/byte-tts-v1'));
+assert.ok(html.includes('voices/male.npy'));
+assert.ok(html.includes('ByteAI Non-Commercial License v1.0'));
+assert.ok(!html.includes('id="ttsVoice"'), 'voice picker must be removed');
+for (const gone of ['نبرة ·', 'كريم (Piper)', 'nipponjo:', 'صوت الجهاز العربي', 'speechSynthesis']) {
+  assert.ok(!html.includes(gone), `removed voice must stay removed: ${gone}`);
 }
-console.log('sunan in-site voices ok');
-
-// نبرة الافتراضية + الاستماع من أي حديث
-for (const marker of ['value="nabra" selected', 'نبرة · صوت طبيعي متناسق', 'Apache-2.0', 'ttsDiacritize', 'kareem-g2p.js', 'استمع من هنا', 'tts-from', 'data-hadith-id', 'ttsStart(false,Number(x.dataset.index))', 'startAt=0']) {
-  assert.ok(html.includes(marker), `missing nabra/from-here marker ${marker}`);
-}
-console.log('sunan nabra + listen-from-here ok');
+console.log('sunan single guaranteed male voice ok');
