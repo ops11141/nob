@@ -1,0 +1,49 @@
+name: Build Mishkat semantic index
+on:
+  workflow_dispatch:
+    inputs:
+      batch_size:
+        description: Embedding batch size
+        required: true
+        default: "16"
+permissions:
+  contents: write
+concurrency:
+  group: mishkat-semantic-index
+  cancel-in-progress: false
+jobs:
+  build-index:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r data/hadith/semantic/requirements.txt
+      - name: Build index
+        run: python data/hadith/semantic/build-index.py --batch-size "${{ inputs.batch_size }}"
+      - name: Verify manifest and shards
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("data/hadith/semantic/index")
+          m=json.loads((p/"manifest.json").read_text())
+          assert m["schema"]=="mishkat-semantic-v1"
+          assert m["records"]>0 and m["shards"]
+          for s in m["shards"]:
+              assert (p/s["vectors"]).stat().st_size == s["count"]*m["dimension"]
+              assert len(json.loads((p/s["metadata"]).read_text())) == s["count"]
+          print("Verified",m["records"],"records across",len(m["shards"]),"shards")
+          PY
+      - name: Commit generated index
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/hadith/semantic/index/
+          git diff --cached --quiet || (git commit -m "Build Mishkat semantic hadith index" && git push origin main)
