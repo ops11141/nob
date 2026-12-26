@@ -288,7 +288,7 @@ async function ttsSpeakHadith(token){
  }catch(e){
    if(token!==ttsToken)return;
    ttsStop(true);
-   ttsSetStatus('تعذّر تشغيل '+TTS_NAME+' داخل الموقع ('+(e&&e.message?e.message:e)+'). أعد المحاولة بشبكة أقوى أو متصفح حديث.');
+   ttsSetStatus('تعذّر تشغيل '+ttsSelectedVoiceName()+' داخل الموقع ('+(e&&e.message?e.message:e)+'). أعد المحاولة بشبكة أقوى أو متصفح حديث.');
  }
 }
 async function ttsStart(fromAuto,startAt=0){
