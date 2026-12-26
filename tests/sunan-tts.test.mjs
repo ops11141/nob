@@ -26,10 +26,21 @@ for (const gone of ['byte-ai-sa', 'kareem', 'كريم', 'نبرة', 'nipponjo', 
 console.log('sunan single guaranteed male voice (Hamed) ok');
 
 // تقسيم النص وتوسيع رمز الصلاة على النبي ﷺ قبل القراءة، والنص المعروض لا يتغير
-const splitSrc = html.slice(html.indexOf('function ttsSplit'), html.indexOf('function ttsStopAudio'));
-const { ttsSplit } = new Function(`${splitSrc}; return { ttsSplit };`)();
+const splitSrc = html.slice(html.indexOf('function ttsPrepare'), html.indexOf('function ttsStopAudio'));
+const { ttsSplit, ttsPrepare } = new Function(`${splitSrc}; return { ttsSplit, ttsPrepare };`)();
 const chunks = ttsSplit('قال رسول الله ﷺ: إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى.');
-assert.ok(chunks.join(' ').includes('صلى الله عليه وسلم'), `salla expanded: ${chunks.join(' ')}`);
+assert.ok(chunks.join(' ').includes('صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ'), `salla expanded vocalized: ${chunks.join(' ')}`);
 assert.ok(!chunks.join(' ').includes('ﷺ'));
 assert.ok(chunks.every(c => c.length <= 320), 'chunks stay short for fast first audio');
 console.log('sunan tts split/salla expansion ok');
+
+// لفظ الجلالة مفخّم وعليه شدّة، و«صلى» بصاد مفخّمة لا «سلى»، في كل المواضع
+const prep = ttsPrepare('قال رسول الله صلى الله عليه وسلم. رضي الله عنه. رضي الله عنها. رضي الله عنهم. اللهم صل على محمد. سبحان الله وبحمده، لا إله إلا الله، الله أكبر. بسم الله. والله وبالله ولله. صلى بالناس ويصلي، وأقام الصلاة.');
+for (const want of ['صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ', 'رَضِيَ اللَّهُ عَنْهُ', 'رَضِيَ اللَّهُ عَنْهَا', 'رَضِيَ اللَّهُ عَنْهُمْ',
+  'اللَّهُمَّ صَلِّ عَلَى', 'سُبْحَانَ اللَّهِ', 'لَا إِلَٰهَ إِلَّا اللَّهُ', 'اللَّهُ أَكْبَرُ', 'بِسْمِ اللَّهِ',
+  'وَاللَّه', 'بِاللَّه', 'لِلَّه', 'صَلَّى بالناس', 'يُصَلِّي', 'الصَّلَاة']) {
+  assert.ok(prep.includes(want), `pronunciation prep missing ${want}: ${prep}`);
+}
+assert.ok(!/(^|\s)الله(\s|$)/.test(prep), `bare Allah must be vocalized: ${prep}`);
+assert.ok(!prep.includes('سلى'), 'salla must not become sala');
+console.log('sunan tts emphatic Allah/salla pronunciation ok');

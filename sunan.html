@@ -83,8 +83,38 @@ function ttsSetStatus(msg){const el=$('ttsStatus');if(el)el.textContent=msg||''}
 function ttsButtons(){$('ttsPlay').disabled=ttsState==='playing'||ttsState==='paused';$('ttsPause').disabled=ttsState==='idle';$('ttsPause').textContent=ttsState==='paused'?'استئناف':'إيقاف مؤقت';$('ttsStop').disabled=ttsState==='idle'}
 function ttsClearHighlight(){document.querySelectorAll('.hadith.speaking').forEach(x=>x.classList.remove('speaking'))}
 function ttsHighlight(id){ttsClearHighlight();const el=document.querySelector('.hadith[data-hadith-id="'+CSS.escape(String(id))+'"]');if(el){el.classList.add('speaking');el.scrollIntoView({behavior:'smooth',block:'center'})}}
+// تحضير النطق قبل القراءة فقط (النص المعروض لا يتغير): لفظ الجلالة مفخّم وعليه
+// شدّة على اللام، و«صلى» بصاد مفخّمة مشدّدة اللام لا «سلى»، في العبارات الثابتة
+// وكل مواضع «الله» و«اللهم» و«رضي الله عنه» ونحوها، بتشكيل كامل يلتزمه حامد.
+function ttsPrepare(text){
+  const D='[\\u064B-\\u065F\\u0670]*';
+  const w=s=>s.split('').join(D);
+  let t=String(text||'')
+    .replace(/ﷺ/g,' صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ ')
+    .replace(/ﷻ/g,' اللَّهُ عَزَّ وَجَلَّ ')
+    .replace(/﷽/g,' بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ');
+  t=t.replace(new RegExp(w('صلى')+'\\s+'+w('الله')+'\\s+'+w('عليه')+'\\s+'+w('وسلم'),'g'),'صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ');
+  t=t.replace(new RegExp(w('اللهم')+'\\s+'+w('صل')+'\\s+'+w('على'),'g'),'اللَّهُمَّ صَلِّ عَلَى');
+  t=t.replace(new RegExp(w('رضي')+'\\s+'+w('الله')+'\\s+(عن'+D+'ه'+D+'م'+D+'ا|عن'+D+'ه'+D+'م|عن'+D+'ه'+D+'ن|عن'+D+'ه'+D+'ا|عن'+D+'ه)','g'),
+    (m,p)=>'رَضِيَ اللَّهُ '+p.replace(/[\u064B-\u065F\u0670]/g,'').replace(/^عنهما$/,'عَنْهُمَا').replace(/^عنهم$/,'عَنْهُمْ').replace(/^عنهن$/,'عَنْهُنَّ').replace(/^عنها$/,'عَنْهَا').replace(/^عنه$/,'عَنْهُ'));
+  t=t.replace(new RegExp(w('لا')+'\\s+'+w('إله')+'\\s+'+w('إلا')+'\\s+'+w('الله'),'g'),'لَا إِلَٰهَ إِلَّا اللَّهُ');
+  t=t.replace(new RegExp(w('سبحان')+'\\s+'+w('الله'),'g'),'سُبْحَانَ اللَّهِ');
+  t=t.replace(new RegExp(w('الله')+'\\s+'+w('أكبر'),'g'),'اللَّهُ أَكْبَرُ');
+  t=t.replace(new RegExp(w('بسم')+'\\s+'+w('الله')+'\\s+'+w('الرحمن')+'\\s+'+w('الرحيم'),'g'),'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ');
+  t=t.replace(new RegExp(w('بسم')+'\\s+'+w('الله'),'g'),'بِسْمِ اللَّهِ');
+  t=t.replace(new RegExp(w('الصلاة'),'g'),'الصَّلَاة');
+  t=t.replace(new RegExp(w('يصلي')+'|'+w('يصلى'),'g'),'يُصَلِّي');
+  t=t.replace(new RegExp(w('صلى'),'g'),'صَلَّى');
+  t=t.replace(new RegExp(w('اللهم')+'(?![\\u064B-\\u065F\\u0670])','g'),'اللَّهُمَّ');
+  t=t.replace(new RegExp(w('بالله'),'g'),'بِاللَّه').replace(new RegExp(w('والله'),'g'),'وَاللَّه')
+    .replace(new RegExp(w('فالله'),'g'),'فَاللَّه').replace(new RegExp(w('تالله'),'g'),'تَاللَّه');
+  t=t.replace(new RegExp('(?<![\\u0621-\\u064A])'+w('لله')+'(?![\\u0621-\\u064A])','g'),'لِلَّه');
+  t=t.replace(new RegExp(w('ولله'),'g'),'وَلِلَّه').replace(new RegExp(w('فلله'),'g'),'فَلِلَّه');
+  t=t.replace(new RegExp(w('الله')+'(?![\\u064B-\\u065F\\u0670])','g'),'اللَّه');
+  return t;
+}
 function ttsSplit(text){
-  const clean=String(text||'').replace(/ﷺ/g,'صلى الله عليه وسلم').replace(/ﷻ/g,'الله عز وجل').replace(/﷽/g,'بسم الله الرحمن الرحيم')
+  const clean=ttsPrepare(text)
     .replace(/[«»"“”]/g,'').replace(/\s+/g,' ').trim();
   const parts=clean.split(/(?<=[.؟!؛])\s*/).filter(Boolean);
   const chunks=[];let cur='';
