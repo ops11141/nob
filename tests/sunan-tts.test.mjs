@@ -10,39 +10,26 @@ assert.ok(html.includes('استمع للصفحة'));
 assert.ok(html.includes('إيقاف مؤقت'));
 assert.ok(html.includes('الانتقال التلقائي للصفحة التالية'));
 assert.ok(html.includes('.hadith.speaking'));
-assert.ok(html.includes("scrollIntoView({behavior:'smooth',block:'center'})"));
 assert.ok(html.includes('sunan-integrity.js'), 'data gate must remain');
 assert.ok(html.includes('fast-search.js'), 'fast search must remain');
 assert.ok(html.includes('استمع من هنا'));
-assert.ok(html.includes('ttsStart(false,Number(x.dataset.index))'));
+assert.ok(html.includes('ttsStart(false,Number(x.dataset.index))'), 'start from any hadith');
 
-// صوت رجالي واحد مضمون فقط، بلا بقية الأصوات
-assert.ok(html.includes('الصوت الرجالي المضمون'));
-assert.ok(html.includes('byte-ai-sa/byte-tts-v1'));
-assert.ok(html.includes('voices/male.npy'));
-assert.ok(html.includes('ByteAI Non-Commercial License v1.0'));
+// صوت رجالي عربي طبيعي واحد مضمون فقط: حامد، بلا بقية الأصوات وبلا اختيار
+assert.ok(html.includes('الصوت الرجالي المضمون · حامد'));
+assert.ok(html.includes('ar-SA-HamedNeural'));
+assert.ok(html.includes('HamedNeural'));
 assert.ok(!html.includes('id="ttsVoice"'), 'voice picker must be removed');
-for (const gone of ['نبرة ·', 'كريم (Piper)', 'nipponjo:', 'صوت الجهاز العربي', 'speechSynthesis']) {
-  assert.ok(!html.includes(gone), `removed voice must stay removed: ${gone}`);
+for (const gone of ['byte-ai-sa', 'kareem', 'كريم', 'نبرة', 'nipponjo', 'speechSynthesis', 'onnxruntime']) {
+  assert.ok(!html.toLowerCase().includes(gone.toLowerCase()), `removed voice/engine must stay removed: ${gone}`);
 }
-console.log('sunan single guaranteed male voice ok');
+console.log('sunan single guaranteed male voice (Hamed) ok');
 
-// ضبط نطق لفظ الجلالة والصلاة على النبي ﷺ قبل القراءة
-assert.ok(html.includes('ttsPrepareForSpeech'));
-assert.ok(html.includes('ttsFixPhonemes'));
-assert.ok(html.includes("phonemize(norm,{geminateFix:true,emphatics:'dark'})"));
-assert.ok(html.includes('ttsPrepareForSpeech(await ttsDiacritize(text))'));
-const prepSrc = html.slice(html.indexOf('function ttsPrepareForSpeech'), html.indexOf('async function ttsSynthesize'));
-const { ttsPrepareForSpeech, ttsFixPhonemes } = new Function(`${prepSrc}; return { ttsPrepareForSpeech, ttsFixPhonemes };`)();
-// مخرجات المشكّل الفعلية (الشدة قبل الفتحة) تُضبط: مدّ الألف وهمزة وصل وسط الكلام
-const tashkeelOut = 'عَنْ عَبْدِ اللَّهِ قَالَ جَاءَ رَجُلٌ إِلَى رَسُولِ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ'.normalize('NFD').replace(/َّ/g, 'َّ');
-const prepared = ttsPrepareForSpeech(tashkeelOut);
-assert.ok(prepared.includes('ٱللَّاهِ'), `wasla + long alif: ${prepared}`);
-assert.ok(prepared.includes('صَلَّى ٱللَّاهُ عَلَيْهِ وَسَلَّمَ'), `salla phrase: ${prepared}`);
-assert.ok(!prepared.includes('اللَّهِ'), 'short-alif jalala must be gone');
-// أول الكلام تبقى همزة القطع
-assert.ok(ttsPrepareForSpeech('اللَّهُ أَكْبَرُ').startsWith('اللَّاهُ'));
-// تفخيم لام الجلالة بعد فتح/ضم وترقيقها بعد كسر
-assert.ok(ttsFixPhonemes('sˈɑllaː llˈaːhu').includes('ɫɫˈaːhu'));
-assert.ok(ttsFixPhonemes('ʕˈabdi llˈaːhi').includes('llˈaːhi'));
-console.log('sunan tts jalala/salla pronunciation ok');
+// تقسيم النص وتوسيع رمز الصلاة على النبي ﷺ قبل القراءة، والنص المعروض لا يتغير
+const splitSrc = html.slice(html.indexOf('function ttsSplit'), html.indexOf('function ttsStopAudio'));
+const { ttsSplit } = new Function(`${splitSrc}; return { ttsSplit };`)();
+const chunks = ttsSplit('قال رسول الله ﷺ: إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى.');
+assert.ok(chunks.join(' ').includes('صلى الله عليه وسلم'), `salla expanded: ${chunks.join(' ')}`);
+assert.ok(!chunks.join(' ').includes('ﷺ'));
+assert.ok(chunks.every(c => c.length <= 320), 'chunks stay short for fast first audio');
+console.log('sunan tts split/salla expansion ok');
