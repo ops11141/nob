@@ -45,7 +45,7 @@ const $=id=>document.getElementById(id),cache={};let active=null,allRows=[],show
 const nf=n=>Number(n).toLocaleString('en-US');
 function parseCSV(s){const rows=[];let row=[],v='',quoted=false;for(let i=0;i<s.length;i++){const c=s[i];if(c==='"'){if(quoted&&s[i+1]==='"'){v+='"';i++}else quoted=!quoted}else if(c===','&&!quoted){row.push(v);v=''}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&s[i+1]==='\n')i++;row.push(v);v='';if(row.some(x=>x.trim()))rows.push(row);row=[]}else v+=c}if(v.length||row.length){row.push(v);if(row.some(x=>x.trim()))rows.push(row)}return rows.filter(r=>r.length>=2).map(r=>({id:String(r[0]).trim(),text:r.slice(1).join(',')})).filter(r=>r.id&&r.text)}
 
-function normalize(s){return s.normalize('NFKD').replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ـ/g,'').toLowerCase()}
+function normalize(s){return s.normalize('NFKD').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'').replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ـ/g,'').toLowerCase()}
 function extractMatn(text){
  const s=String(text||"");
  const blessing="(?:\\s+(?:صلى\\s+الله\\s+عليه\\s+وسلم|صلّى\\s+الله\\s+عليه\\s+وسلّم|ﷺ))?";
