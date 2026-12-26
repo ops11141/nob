@@ -29,7 +29,7 @@ console.log('sunan single guaranteed male voice (Hamed) ok');
 const splitSrc = html.slice(html.indexOf('function ttsPrepare'), html.indexOf('function ttsStopAudio'));
 const { ttsSplit, ttsPrepare } = new Function(`${splitSrc}; return { ttsSplit, ttsPrepare };`)();
 const chunks = ttsSplit('قال رسول الله ﷺ: إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى.');
-assert.ok(chunks.join(' ').includes('صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ'), `salla expanded vocalized: ${chunks.join(' ')}`);
+assert.ok(chunks.join(' ').includes('صَلَّى اللَّٰهُ عَلَيْهِ وَسَلَّمَ'), `salla expanded vocalized: ${chunks.join(' ')}`);
 assert.ok(!chunks.join(' ').includes('ﷺ'));
 assert.ok(chunks.every(c => c.length <= 320), 'chunks stay short for fast first audio');
 // النقطة صمت ميت نحو ثانية عند حامد يقطّع القراءة، فلا تبقى في نص القراءة
@@ -38,11 +38,12 @@ assert.ok(!/[.؟!؛]/.test(multi.join(' ')), `sentence punctuation must become s
 assert.ok(multi.join(' ').includes('،'), 'short comma pauses remain');
 console.log('sunan tts split/salla expansion ok');
 
-// لفظ الجلالة مفخّم وعليه شدّة، و«صلى» بصاد مفخّمة لا «سلى»، في كل المواضع
+// لفظ الجلالة مفخّم وعليه شدّة وبرسم المصحف «اللَّٰه» لمدّ اللام وتغليظها كما
+// نطقها محمد، و«صلى» بصاد مفخّمة لا «سلى»، والترقيق بعد الكسرة يبقى: بِسْمِ اللَّهِ
 const prep = ttsPrepare('قال رسول الله صلى الله عليه وسلم. رضي الله عنه. رضي الله عنها. رضي الله عنهم. اللهم صل على محمد. سبحان الله وبحمده، لا إله إلا الله، الله أكبر. بسم الله. والله وبالله ولله. صلى بالناس ويصلي، وأقام الصلاة.');
-for (const want of ['صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ', 'رَضِيَ اللَّهُ عَنْهُ', 'رَضِيَ اللَّهُ عَنْهَا', 'رَضِيَ اللَّهُ عَنْهُمْ',
-  'اللَّهُمَّ صَلِّ عَلَى', 'سُبْحَانَ اللَّهِ', 'لَا إِلَٰهَ إِلَّا اللَّهُ', 'اللَّهُ أَكْبَرُ', 'بِسْمِ اللَّهِ',
-  'وَاللَّه', 'بِاللَّه', 'لِلَّه', 'صَلَّى بالناس', 'يُصَلِّي', 'الصَّلَاة']) {
+for (const want of ['صَلَّى اللَّٰهُ عَلَيْهِ وَسَلَّمَ', 'رَضِيَ اللَّٰهُ عَنْهُ', 'رَضِيَ اللَّٰهُ عَنْهَا', 'رَضِيَ اللَّٰهُ عَنْهُمْ',
+  'اللَّٰهُمَّ صَلِّ عَلَى', 'سُبْحَانَ اللَّٰهِ', 'لَا إِلَٰهَ إِلَّا اللَّٰهُ', 'اللَّٰهُ أَكْبَرُ', 'بِسْمِ اللَّهِ',
+  'وَاللَّٰهِ', 'بِاللَّهِ', 'لِلَّه', 'صَلَّى بالناس', 'يُصَلِّي', 'الصَّلَاة']) {
   assert.ok(prep.includes(want), `pronunciation prep missing ${want}: ${prep}`);
 }
 assert.ok(!/(^|\s)الله(\s|$)/.test(prep), `bare Allah must be vocalized: ${prep}`);
