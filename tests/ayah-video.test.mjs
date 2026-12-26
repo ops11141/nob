@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,solidColor,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES} from "../public/quran/ayah-video.js";
+import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,solidColor,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES,sliceRange} from "../public/quran/ayah-video.js";
 
 // مكتبة 200 صورة محترمة: 40 طبيعة و30 دينية و30 ألوان و20 لكل من الصحراوية والبحرية والسماوية والزخرفية والهادئة
 assert.equal(BACKGROUNDS.length,300);
@@ -49,5 +49,11 @@ assert.deepEqual(videoDimensions(460),{width:460,height:818});
 assert.deepEqual(videoDimensions(720),{width:720,height:1280});
 assert.deepEqual(videoDimensions(1080),{width:1080,height:1920});
 assert.deepEqual(videoDimensions(999),{width:720,height:1280});
+
+// قصّ مقطع الآيات فقط: سورة ص 1-2 عند الدوسري نحو 0.25 ميغا بدل 13 ميغا كاملة
+const slice=sliceRange(13594951,848.694,0,16.625);
+assert.ok(slice.bytes<300000,slice.bytes);
+assert.equal(sliceRange(13594951,848.694,0,800),null); // أغلب السورة: الكامل أوفر
+assert.equal(sliceRange(0,0,0,10),null);
 
 console.log("ayah-video ok: 300 backgrounds, wrap, mime, segments, qualities 320/460/720/1080");

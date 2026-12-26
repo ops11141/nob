@@ -3,8 +3,8 @@
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
-import {audioFx} from "./audio-fx.js?v=20261227-video4";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "./recitation.js?v=20261227-video4";
+import {audioFx} from "./audio-fx.js?v=20261227-video5";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "./recitation.js?v=20261227-video5";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];
@@ -289,15 +289,49 @@ async function drawPreview(){
  if(info)info.textContent=`القارئ الحالي: ${rec.name} · الخلفية: ${selectedBg.name} (${selectedBg.catLabel}) · تُطبَّق تعديلات مضبط الصوت ومغيّر الصوت المفعلة الآن.`;
 }
 function status(t){const el=$("video-status");if(el)el.textContent=t;}
-async function prepareAudio(rec,surah,from,to,onProgress){
+// نطاق بايتات مقطع الآيات فقط من ملف السورة: لا تحميل للسورة كاملة على الجوال
+export function sliceRange(totalBytes,totalDur,startSec,endSec){
+ if(!totalBytes||!totalDur)return null;
+ const bps=totalBytes/totalDur;
+ const b0=Math.max(0,Math.floor(startSec*bps));
+ const b1=Math.min(totalBytes-1,Math.ceil(endSec*bps));
+ if(b1-b0+1>=totalBytes*0.85)return null; // المقطع أغلب السورة، الكامل أوفر
+ return {b0,b1,bytes:b1-b0+1,bps};
+}
+async function fetchWithProgress(url,options,onProgress,label){
+ const ctrl=new AbortController();
+ let stall=setTimeout(()=>ctrl.abort(),45000);
+ const res=await fetch(url,{...options,signal:ctrl.signal});
+ if(!res.ok)throw new Error("audio fetch "+res.status);
+ const total=Number(res.headers.get("content-length"))||0;
+ if(!res.body||!res.body.getReader){clearTimeout(stall);return {res,buf:await res.arrayBuffer()};}
+ const reader=res.body.getReader(),chunks=[];let got=0;
+ for(;;){
+  const {done,value}=await reader.read();
+  if(done)break;
+  chunks.push(value);got+=value.length;
+  clearTimeout(stall);stall=setTimeout(()=>ctrl.abort(),45000);
+  if(total&&onProgress)onProgress(`${label} ${Math.min(100,Math.round(got/total*100))}٪ (${(got/1048576).toFixed(1)} من ${(total/1048576).toFixed(1)} ميغا)…`);
+ }
+ clearTimeout(stall);
+ const buf=new Uint8Array(got);let at=0;
+ for(const c of chunks){buf.set(c,at);at+=c.length;}
+ return {res,buf:buf.buffer};
+}
+export async function prepareAudio(rec,surah,from,to,onProgress){
  const ctx=audioFx.context;
  if(rec.folder){
-  onProgress(`جارٍ تحميل صوت الآيات ${from} إلى ${to} دفعة واحدة…`);
-  const buffers=await Promise.all(Array.from({length:to-from+1},async(_,i)=>{
-   const a=from+i;
-   const res=await fetch(ayahAudioUrl(rec.folder,surah,a));
-   if(!res.ok)throw new Error("audio "+a);
-   return ctx.decodeAudioData(await res.arrayBuffer());
+  // تحميل متوازٍ محدود بأربع آيات حتى لا يختنق اتصال الجوال
+  const count=to-from+1,buffers=new Array(count);let next=0,doneCount=0;
+  onProgress(`جارٍ تحميل صوت الآيات ${from} إلى ${to}…`);
+  await Promise.all(Array.from({length:Math.min(4,count)},async()=>{
+   while(next<count){
+    const i=next++,a=from+i;
+    const res=await fetch(ayahAudioUrl(rec.folder,surah,a));
+    if(!res.ok)throw new Error("audio "+a);
+    buffers[i]=await ctx.decodeAudioData(await res.arrayBuffer());
+    onProgress(`جارٍ تحميل صوت الآيات… ${++doneCount} من ${count}`);
+   }
   }));
   const segments=buildSegments(buffers.map(b=>b.duration),from);
   return {buffers,segments,total:segments[segments.length-1].end,offset:0};
@@ -308,12 +342,8 @@ async function prepareAudio(rec,surah,from,to,onProgress){
  const tres=await fetch(`https://mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${rec.read}`);
  if(!tres.ok)throw new Error("timing");
  const rows=(await tres.json()).filter(x=>x.ayah>=1).sort((a,b)=>a.ayah-b.ayah);
- const first=rows.find(x=>x.ayah===from),last=rows.find(x=>x.ayah===to);
+ const first=rows.find(x=>x.ayah===from),last=rows.find(x=>x.ayah===to),surahLast=rows[rows.length-1];
  if(!first||!last)throw new Error("timing ayah");
- onProgress("جارٍ تحميل صوت السورة من المصدر…");
- const res=await fetch(rec.server+String(surah).padStart(3,"0")+".mp3");
- if(!res.ok)throw new Error("audio surah");
- const buffer=await ctx.decodeAudioData(await res.arrayBuffer());
  const offset=from===1?0:first.start_time/1000; // من أول السورة تشمل البسملة
  const segments=[];
  if(from===1&&first.start_time>600)segments.push({ayah:0,start:0,end:first.start_time/1000-offset});
@@ -321,7 +351,35 @@ async function prepareAudio(rec,surah,from,to,onProgress){
   const row=rows.find(x=>x.ayah===a);if(!row)continue;
   segments.push({ayah:a,start:row.start_time/1000-offset,end:row.end_time/1000-offset});
  }
- return {buffers:[buffer],segments,total:last.end_time/1000-offset,offset};
+ const total=last.end_time/1000-offset;
+ const url=rec.server+String(surah).padStart(3,"0")+".mp3";
+ // الأسرع على الجوال: تحميل مقطع الآيات المطلوبة فقط بطلب نطاق، لا السورة كاملة
+ try{
+  const probe=await fetch(url,{headers:{Range:"bytes=0-0"}});
+  const totalBytes=Number((probe.headers.get("content-range")||"").split("/")[1])||0;
+  try{await probe.arrayBuffer();}catch(e){}
+  const sliceStart=Math.max(0,offset-1.5),sliceEnd=last.end_time/1000+1;
+  const range=probe.status===206?sliceRange(totalBytes,surahLast.end_time/1000,sliceStart,sliceEnd):null;
+  if(range){
+   const label=`جارٍ تحميل مقطع الآيات فقط (${(range.bytes/1048576).toFixed(1)} ميغا بدل ${(totalBytes/1048576).toFixed(1)} ميغا للسورة كاملة)…`;
+   onProgress(label);
+   const {res,buf}=await fetchWithProgress(url,{headers:{Range:`bytes=${range.b0}-${range.b1}`}},onProgress,label);
+   if(res.status===206){
+    const buffer=await ctx.decodeAudioData(buf);
+    const expected=sliceEnd-sliceStart;
+    if(Math.abs(buffer.duration-expected)/expected<0.04){
+     const scale=buffer.duration/expected;
+     onProgress("تم تحميل المقطع، جارٍ بدء التحويل…");
+     return {buffers:[buffer],segments,total,offset:(offset-sliceStart)*scale};
+    }
+   }
+  }
+ }catch(e){if(e.name==="AbortError")throw new Error("توقف تحميل الصوت لضعف الاتصال، تحقق من الشبكة وجرّب مرة أخرى.");}
+ // رجوع آمن: تحميل السورة كاملة كما كانت الطريقة السابقة التي تعمل
+ onProgress("جارٍ تحميل صوت السورة من المصدر…");
+ const {buf}=await fetchWithProgress(url,{},onProgress,"جارٍ تحميل صوت السورة…");
+ const buffer=await ctx.decodeAudioData(buf);
+ return {buffers:[buffer],segments,total,offset};
 }
 async function createVideo(){
  if(creating)return;
