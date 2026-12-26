@@ -212,6 +212,21 @@ export function videoFileName(surah,from,to,mime){
  const ext=mime.includes("mp4")?"mp4":"webm";
  return `mishkat-surah${surah}-ayah${from}-${to}.${ext}`;
 }
+// تحويل بايتات الفيديو إلى Base64 على دفعات صغيرة لجسر تطبيق أندرويد الأصلي
+export function bytesToBase64(bytes){
+ let bin="";
+ for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,i+32768));
+ return btoa(bin);
+}
+// جسر الحفظ/المشاركة الأصلي داخل تطبيق مِشكاة المحدّث (عارض WebView وحده لا يحفظ blob ولا يشارك ملفًا)
+export function nativeVideoBridge(win=globalThis){
+ const b=win?.MishkatNative;
+ return b&&typeof b.beginVideo==="function"&&typeof b.appendVideo==="function"&&typeof b.finishVideo==="function"?b:null;
+}
+// عارض أندرويد قديم بلا جسر: زر التنزيل blob وnavigator.share لا يعملان فيه أصلًا
+export function isOldAndroidWebView(ua,bridge){
+ return !bridge&&/Android/i.test(ua||"")&&/; wv\)/i.test(ua||"");
+}
 // مقاطع العرض من مدد الآيات المتتابعة (قرّاء ملف لكل آية)
 export function buildSegments(durations,from){
  let t=0;return durations.map((d,i)=>{const seg={ayah:from+i,start:t,end:t+d};t+=d;return seg;});
@@ -219,7 +234,7 @@ export function buildSegments(durations,from){
 
 const $=id=>document.getElementById(id);
 let selectedBg=BACKGROUNDS[7];
-let mushafCache=null,creating=null,lastBlob=null,lastFile=null;
+let mushafCache=null,creating=null,lastBlob=null,lastFile=null,lastUrl=null;
 
 async function loadMushaf(){
  if(mushafCache)return mushafCache;
@@ -465,9 +480,9 @@ async function createVideo(){
   const type=normalizeMime(mime||recorder.mimeType||"video/webm");
   lastBlob=new Blob(chunks,{type});
   lastFile=new File([lastBlob],videoFileName(surah,from,to,type),{type});
-  const url=URL.createObjectURL(lastBlob);
-  const video=$("video-result-player");video.src=url;
-  const dl=$("video-download");dl.href=url;dl.download=lastFile.name;
+  if(lastUrl)URL.revokeObjectURL(lastUrl);
+  lastUrl=URL.createObjectURL(lastBlob);
+  const video=$("video-result-player");video.src=lastUrl;
   $("video-result").hidden=false;
   const shareBtn=$("video-share");
   shareBtn.hidden=false;
@@ -557,8 +572,12 @@ function mount(){
    <div id="video-result" hidden>
     <video id="video-result-player" controls playsinline></video>
     <div class="video-actions">
-     <a id="video-download" class="button gold" href="#" download>⬇ احفظ الفيديو في هاتفك</a>
+     <button id="video-download" class="button gold" type="button">⬇ احفظ الفيديو في هاتفك</button>
      <button id="video-share" class="tool-button" type="button" hidden>مشاركة الفيديو</button>
+     <span id="video-old-app" hidden>
+      <button id="video-open-browser" class="tool-button" type="button">افتح الأداة في متصفح الهاتف</button>
+      <a class="tool-button" href="https://mishkat-download.ops11141.workers.dev/mishkat.apk">حدّث تطبيق مِشكاة</a>
+     </span>
     </div>
    </div>
   </div>
@@ -602,40 +621,81 @@ function mount(){
   for(const src of creating.sources)try{src.stop();}catch(e){}
  });
  const canShareFile=()=>{try{return !!(navigator.canShare&&lastFile&&navigator.canShare({files:[lastFile]}));}catch(e){return false;}};
+ const oldWebView=()=>isOldAndroidWebView(navigator.userAgent,nativeVideoBridge());
+ const inAppBrowser=()=>!nativeVideoBridge()&&/FBAN|FBAV|Instagram|WhatsApp/i.test(navigator.userAgent);
+ const showOldAppHelp=()=>{
+  const box=$("video-old-app");if(box)box.hidden=false;
+  status("نسخة تطبيق مِشكاة عندك قديمة: عارضها لا يستطيع حفظ فيديو من داخل الصفحة ولا مشاركته. حدّث التطبيق من زر «حدّث تطبيق مِشكاة» ثم أعد إنشاء الفيديو، أو افتح الأداة في متصفح الهاتف وأنشئه هناك.");
+ };
+ if(oldWebView()||inAppBrowser()){const box=$("video-old-app");if(box)box.hidden=false;}
+ $("video-open-browser")?.addEventListener("click",()=>{
+  location.href="intent://ops11141.github.io/nob/public/quran/#Intent;scheme=https;package=com.android.chrome;end";
+ });
+ // إرسال الفيديو إلى التطبيق الأصلي على دفعات، فيحفظه في Movies/Mishkat أو يفتح قائمة مشاركة أندرويد
+ const sendToNative=async action=>{
+  const bridge=nativeVideoBridge();if(!bridge||!lastBlob||!lastFile)return false;
+  const buttons=[$("video-download"),$("video-share")];buttons.forEach(b=>{if(b)b.disabled=true;});
+  try{
+   status(action==="share"?"جارٍ تجهيز الفيديو للمشاركة…":"جارٍ حفظ الفيديو في هاتفك…");
+   if(bridge.beginVideo(lastFile.name,lastFile.type,lastBlob.size)!==true)throw new Error("begin");
+   const bytes=new Uint8Array(await lastBlob.arrayBuffer());
+   const CHUNK=393216; // مضاعف 3 حتى لا تنكسر Base64 بين الدفعات
+   for(let off=0;off<bytes.length;off+=CHUNK){
+    if(bridge.appendVideo(bytesToBase64(bytes.subarray(off,off+CHUNK)))!==true)throw new Error("append");
+    status((action==="share"?"جارٍ تجهيز الفيديو للمشاركة… ":"جارٍ حفظ الفيديو في هاتفك… ")+Math.round(Math.min(bytes.length,off+CHUNK)/bytes.length*100)+"٪");
+   }
+   const result=String(bridge.finishVideo(action)||"");
+   if(result.startsWith("error"))throw new Error(result);
+   status(action==="share"
+    ?"فتحت قائمة مشاركة الهاتف بالفيديو نفسه، اختر التطبيق الذي تريد إرساله إليه."
+    :"حُفظ الفيديو في هاتفك في مجلد Movies/Mishkat بصيغة "+(lastFile.type.includes("mp4")?"MP4":"WebM")+".");
+   return true;
+  }catch(e){
+   try{bridge.cancelVideo();}catch(_){}
+   status("تعذر "+(action==="share"?"فتح مشاركة الفيديو":"حفظ الفيديو")+" من التطبيق، جرّب مرة أخرى أو افتح الأداة في متصفح الهاتف.");
+   return false;
+  }finally{buttons.forEach(b=>{if(b)b.disabled=false;});}
+ };
+ const shareFileWeb=async()=>{
+  if(!canShareFile())return false;
+  try{await navigator.share({files:[lastFile],title:"آيات من مِشكاة",text:"آيات من مِشكاة · المكتبة القرآنية"});return "shared";}
+  catch(e){return e.name==="AbortError"?"aborted":false;}
+ };
+ const anchorDownload=()=>{
+  const url=URL.createObjectURL(lastBlob);
+  const a=document.createElement("a");a.href=url;a.download=lastFile.name;a.rel="noopener";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  status("بدأ حفظ الفيديو في جهازك بصيغة "+(lastFile.type.includes("mp4")?"MP4":"WebM")+".");
+ };
  $("video-share").addEventListener("click",async()=>{
   if(!lastFile){status("أنشئ الفيديو أولًا ثم شاركه.");return;}
-  if(canShareFile()){
-   try{await navigator.share({files:[lastFile],title:"آيات من مِشكاة",text:"آيات من مِشكاة · المكتبة القرآنية"});return;}
-   catch(e){if(e.name==="AbortError")return;}
-  }
-  if(navigator.share){
-   try{await navigator.share({title:"مِشكاة · المكتبة القرآنية",text:"أنشئ فيديو آيات بصوت قارئك من مِشكاة",url:location.href});
-    status("متصفحك لا يشارك ملف الفيديو مباشرة، فشاركت رابط الأداة. لحفظ الفيديو نفسه استخدم زر الحفظ.");return;}
-   catch(e){if(e.name==="AbortError")return;}
-  }
-  status("المشاركة غير مدعومة في هذا المتصفح. استخدم زر «احفظ الفيديو في هاتفك» ثم شاركه من ملفاتك.");
+  if(await sendToNative("share"))return;
+  if(nativeVideoBridge())return; // رسالة الخطأ ظهرت، ولا مشاركة رابط بدل الفيديو
+  const shared=await shareFileWeb();
+  if(shared==="shared"){status("فتحت قائمة مشاركة الهاتف بالفيديو نفسه، اختر التطبيق الذي تريد إرساله إليه.");return;}
+  if(shared==="aborted")return;
+  if(oldWebView()||inAppBrowser()){showOldAppHelp();return;}
+  anchorDownload();
+  status("متصفحك لا يشارك ملف الفيديو مباشرة، فبدأ حفظه في جهازك لتشاركه من ملفاتك.");
  });
- // الحفظ: رابط تنزيل يعمل في كروم، وداخل التطبيق/آيفون قائمة المشاركة هي طريق الحفظ
- $("video-download").addEventListener("click",async ev=>{
+ $("video-download").addEventListener("click",async()=>{
   if(!lastFile||!lastBlob)return;
-  const inApp=/; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(navigator.userAgent);
-  const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
-  if((inApp||isIOS)&&canShareFile()){
-   ev.preventDefault();
-   try{await navigator.share({files:[lastFile],title:"آيات من مِشكاة"});
-    status("اختر «حفظ الفيديو» أو «حفظ في الملفات» من القائمة ليُحفظ في هاتفك.");}
-   catch(e){if(e.name!=="AbortError")status("تعذر فتح قائمة الحفظ، جرّب زر المشاركة أو افتح الصفحة في متصفح الهاتف.");}
-   return;
+  if(await sendToNative("save"))return;
+  if(nativeVideoBridge())return;
+  // متصفح الجوال وآيفون: قائمة المشاركة بالملف نفسه فيها «حفظ الفيديو»
+  if(canShareFile()&&/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
+   if(await shareFileWeb()==="shared"){status("اختر «حفظ الفيديو» أو «حفظ في الملفات» من القائمة ليُحفظ في هاتفك.");return;}
   }
+  if(oldWebView()||inAppBrowser()){showOldAppHelp();return;}
   if(window.showSaveFilePicker){
-   ev.preventDefault();
    try{
     const handle=await showSaveFilePicker({suggestedName:lastFile.name,types:[{description:"فيديو",accept:{[lastFile.type]:["."+lastFile.name.split(".").pop()]}}]});
     const writable=await handle.createWritable();await writable.write(lastBlob);await writable.close();
-    status("حُفظ الفيديو في جهازك بصيغة "+(lastFile.type.includes("mp4")?"MP4":"WebM")+".");
-   }catch(e){if(e.name!=="AbortError")status("تعذر الحفظ المباشر، جرّب مرة أخرى.");}
+    status("حُفظ الفيديو في جهازك بصيغة "+(lastFile.type.includes("mp4")?"MP4":"WebM")+".");return;
+   }catch(e){if(e.name==="AbortError")return;}
   }
-  // غير ذلك: رابط التنزيل العادي بصيغة MP4 إن دعمها المتصفح
+  anchorDownload();
  });
  tool.addEventListener("toggle",()=>{if(tool.open)drawPreview();});
 }

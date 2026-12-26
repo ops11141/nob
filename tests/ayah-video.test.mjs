@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,solidColor,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES,sliceRange} from "../public/quran/ayah-video.js";
+import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,solidColor,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES,sliceRange,bytesToBase64,nativeVideoBridge,isOldAndroidWebView} from "../public/quran/ayah-video.js";
 
 // مكتبة 200 صورة محترمة: 40 طبيعة و30 دينية و30 ألوان و20 لكل من الصحراوية والبحرية والسماوية والزخرفية والهادئة
 assert.equal(BACKGROUNDS.length,300);
@@ -55,5 +55,15 @@ const slice=sliceRange(13594951,848.694,0,16.625);
 assert.ok(slice.bytes<300000,slice.bytes);
 assert.equal(sliceRange(13594951,848.694,0,800),null); // أغلب السورة: الكامل أوفر
 assert.equal(sliceRange(0,0,0,10),null);
+
+// جسر التطبيق الأصلي: Base64 سليمة وكشف العارض القديم بلا جسر
+assert.equal(bytesToBase64(new Uint8Array([0,1,2,250,251,252])),"AAEC+vv8");
+assert.equal(Buffer.from(bytesToBase64(new Uint8Array([9,8,7,6,5])),"base64").join(","),"9,8,7,6,5");
+const bridge={beginVideo(){},appendVideo(){},finishVideo(){}};
+assert.equal(nativeVideoBridge({MishkatNative:bridge}),bridge);
+assert.equal(nativeVideoBridge({}),null);
+assert.equal(isOldAndroidWebView("Mozilla/5.0 (Linux; Android 13; TECNO; wv) AppleWebKit",null),true);
+assert.equal(isOldAndroidWebView("Mozilla/5.0 (Linux; Android 13; TECNO; wv) AppleWebKit",bridge),false);
+assert.equal(isOldAndroidWebView("Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile",null),false);
 
 console.log("ayah-video ok: 300 backgrounds, wrap, mime, segments, qualities 320/460/720/1080");
