@@ -26,3 +26,9 @@ for (const marker of ['id="ttsVoice"', 'id="ttsTry"', 'كريم (Piper)', 'nippo
   assert.ok(html.includes(marker), `missing in-site voice marker ${marker}`);
 }
 console.log('sunan in-site voices ok');
+
+// نبرة الافتراضية + الاستماع من أي حديث
+for (const marker of ['value="nabra" selected', 'نبرة · صوت طبيعي متناسق', 'Apache-2.0', 'ttsDiacritize', 'kareem-g2p.js', 'استمع من هنا', 'tts-from', 'data-hadith-id', 'ttsStart(false,Number(x.dataset.index))', 'startAt=0']) {
+  assert.ok(html.includes(marker), `missing nabra/from-here marker ${marker}`);
+}
+console.log('sunan nabra + listen-from-here ok');
