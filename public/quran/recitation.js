@@ -2,7 +2,7 @@
 // مصدر الصوت: EveryAyah ملف لكل آية مع تحميل مسبق للتالية، وmp3quran ملف سورة كامل يمشي متصلًا بتوقيت الآيات بلا قفز بينها.
 // الانتقال بين الآيات متصل بهدوء طبيعي: لا صمت مطبق مضاف ولا توقف مفاجئ.
 // قرّاء ملف لكل آية تُبدَّل آياتهم بتداخل صوتي قصير ناعم، وقرّاء ملف السورة يمشي ملفهم متصلًا كما هو.
-import {audioFx} from "./audio-fx.js?v=20261227-audiofx1";
+import {audioFx} from "./audio-fx.js?v=20261227-pitch005";
 export const CROSSFADE_MS=320;
 export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
@@ -319,7 +319,7 @@ function init(){
  $("recitation-stop").addEventListener("click",()=>{stopAll();status("أُوقف الاستماع.");});
  $("recitation-next").addEventListener("click",()=>step(1));
  $("recitation-prev").addEventListener("click",()=>step(-1));
- $("recitation-speed").addEventListener("change",e=>{audioFx.setSpeed(Number(e.target.value));});
+ $("recitation-speed").addEventListener("input",e=>{const v=Number(e.target.value);audioFx.setSpeed(v);const out=$("recitation-speed-value");if(out)out.textContent=v.toFixed(2)+"×";});
  audioFx.mountPanel(v=>applySpeedToPlayers(v));
  document.addEventListener("mishkat:listen-ayah",e=>playSingleAyah(e.detail.surah,e.detail.ayah));
 }

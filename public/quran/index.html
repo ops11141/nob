@@ -84,7 +84,7 @@
         <label>إلى آية <input id="memorize-to" type="number" min="1" value="20"></label>
         <label>التكرار <select id="memorize-repeat"><option value="1">مرة واحدة</option><option value="3">3 مرات</option><option value="5" selected>5 مرات</option><option value="10">10 مرات</option><option value="20">20 مرة</option><option value="inf">بلا نهاية</option></select></label>
         <label>وقفة بين الآيات (ثانية) <input id="memorize-pause" type="number" min="0" max="30" value="0"></label>
-        <label>سرعة التشغيل <select id="recitation-speed"><option value="0.75">بطيئة</option><option value="1" selected>عادية</option><option value="1.25">سريعة</option><option value="1.5">أسرع</option></select></label>
+        <label>سرعة التشغيل <input id="recitation-speed" type="range" min="0.5" max="1.5" step="0.05" value="1" aria-label="سرعة التشغيل بخطوة 0.05"> <output id="recitation-speed-value" for="recitation-speed">1.00×</output></label>
       </div>
       <div class="recitation-controls">
         <button id="memorize-start" class="button gold" type="button">▶ ابدأ الحفظ بالتكرار</button>
@@ -157,7 +157,7 @@
   </main>
   <footer>مِشكاة — مشروع مكتبة قرآنية رقمية · تلاوة آية آية · لا إعلانات</footer>
   <script type="module" src="./app.js?v=20261226-recite4"></script>
-  <script type="module" src="./recitation.js?v=20261227-audiofx1"></script>
+  <script type="module" src="./recitation.js?v=20261227-pitch005"></script>
   <script>
     let toolsLoading=null;
     function loadTools(){

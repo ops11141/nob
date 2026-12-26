@@ -44,5 +44,7 @@ assert.ok(fx.includes('anchor.insertAdjacentElement("afterend",panel)'),"panel u
 assert.ok(fx.includes("reader-controls")&&fx.includes("ضبط الصوت")&&fx.includes("صدى مسجد")&&fx.includes("إعادة الضبط"));
 assert.ok(fx.includes("createConvolver")&&fx.includes("AudioWorkletNode")&&fx.includes("mishkat-audio-fx-v1"),"reverb, pitch, persistence");
 assert.ok(rec.includes('a.crossOrigin="anonymous"')&&rec.includes("audioFx.route"),"CORS routing for WebAudio");
-assert.ok(html.includes("recitation.js?v=20261227-audiofx1"),"cache-busting version");
+assert.ok(html.includes("recitation.js?v=20261227-pitch005"),"cache-busting version");
+assert.ok(fx.includes('["pitch","طبقة الصوت",-5,5,0.05,'),"pitch step 0.05");
+assert.ok(html.includes('id="recitation-speed" type="range"')&&html.includes('step="0.05"'),"recitation speed step 0.05");
 console.log("audio fx ok");

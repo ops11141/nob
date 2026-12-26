@@ -186,7 +186,7 @@ class AudioFx{
   const sliders=[
    ["reverb","الصدى",0,100,1,"","قوي"],
    ["hall","اتساع الصدى",0,100,1,"قاعة صغيرة","قاعة واسعة"],
-   ["pitch","طبقة الصوت",-5,5,0.5,"تفخيم","تنحيف"],
+   ["pitch","طبقة الصوت",-5,5,0.05,"تفخيم","تنحيف"],
    ["depth","العمق والدفء",-12,12,1,"أخف","أعمق"],
    ["presence","الحضور والوضوح",-12,12,1,"أنعم","أوضح"],
    ["width","اتساع الستيريو",0,100,1,"","واسع"],
@@ -215,7 +215,7 @@ class AudioFx{
 }
 function formatVal(key,v){
  if(key==="speed")return v.toFixed(2).replace(/0$/,"")+"×";
- if(key==="pitch")return v===0?"طبيعية":(v<0?"أعمق ":"أرفع ")+Math.abs(v);
+ if(key==="pitch")return v===0?"طبيعية":(v<0?"أعمق ":"أرفع ")+Math.abs(v).toFixed(2);
  if(key==="depth"||key==="presence")return (v>0?"+":"")+v;
  return Math.round(v)+"٪";
 }
