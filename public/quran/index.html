@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=20261226-1525">
+  <link rel="stylesheet" href="./style.css?v=20261226-recite1">
   <link rel="preload" as="fetch" href="./data/hafs-start.json?v=20261222-1850" crossorigin>
 <style>.brand-group{display:flex;align-items:center;gap:18px}.sunnah-brand-link{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:5px 16px;border:1px solid rgba(216,182,107,.48);border-radius:14px;color:#e4c77f;text-decoration:none;text-align:center;font-weight:700;line-height:1.5}.sunnah-brand-link small{font-size:12px;font-weight:500;color:#d5c59d}@media(max-width:520px){.brand-group{gap:8px}.sunnah-brand-link{padding:4px 9px;font-size:12px;min-height:42px}.sunnah-brand-link small{font-size:10px}}</style>
 </head>
@@ -65,6 +65,27 @@
         <p class="small-note">تُعرض علامات الوقف والسجود وتقسيمات الجزء والحزب من ملف الرواية المختارة. خيار أرباع الحزب يعرض الأرباع في حفص وشعبة، والأثمان في الروايات التي يوفر مصدرها ذلك. تمييز الألفاظ ليس تلويناً لأحكام التجويد.</p>
       </details>
       <div id="reader-content" class="reader-content"><div class="empty-state">جارٍ تحميل رواية حفص تلقائياً…</div></div>
+    </section>
+
+    <section class="panel recitation-panel" aria-labelledby="recitation-title">
+      <div class="section-heading"><div><span class="kicker">التلاوة والحفظ</span><h2 id="recitation-title">استمع واحفظ بالتكرار</h2><p class="muted">اختر القارئ، واضغط زر الاستماع عند أي آية لسماعها وحدها، أو حدّد نطاق آيات وكرّره حتى يسهل حفظه.</p></div><span class="search-symbol" aria-hidden="true">♪</span></div>
+      <div class="recitation-grid">
+        <label>القارئ <select id="reciter-select"></select></label>
+        <label>السورة <select id="memorize-surah"></select></label>
+        <label>من آية <input id="memorize-from" type="number" min="1" value="1"></label>
+        <label>إلى آية <input id="memorize-to" type="number" min="1" value="20"></label>
+        <label>التكرار <select id="memorize-repeat"><option value="1">مرة واحدة</option><option value="3">3 مرات</option><option value="5" selected>5 مرات</option><option value="10">10 مرات</option><option value="20">20 مرة</option><option value="inf">بلا نهاية</option></select></label>
+        <label>وقفة بين الآيات (ثانية) <input id="memorize-pause" type="number" min="0" max="30" value="0"></label>
+        <label>سرعة التشغيل <select id="recitation-speed"><option value="0.75">بطيئة</option><option value="1" selected>عادية</option><option value="1.25">سريعة</option><option value="1.5">أسرع</option></select></label>
+      </div>
+      <div class="recitation-controls">
+        <button id="memorize-start" class="button gold" type="button">▶ ابدأ الحفظ بالتكرار</button>
+        <button id="recitation-prev" class="tool-button" type="button">الآية السابقة</button>
+        <button id="recitation-pause" class="tool-button" type="button">إيقاف مؤقت</button>
+        <button id="recitation-next" class="tool-button" type="button">الآية التالية</button>
+        <button id="recitation-stop" class="tool-button" type="button">إيقاف</button>
+      </div>
+      <p id="recitation-status" class="small-note" aria-live="polite">الصوت آية آية من مصدر EveryAyah، يُحمَّل عند التشغيل فقط.</p>
     </section>
 
     <section class="panel story-feature" aria-labelledby="story-feature-title">
@@ -126,8 +147,9 @@
       <div><b>المصدر والمنهج</b><p>تعتمد النصوص والعلامات على مشروع نصوص قرآنية موثقة المصدر، وتُحمّل لكل رواية نسخة الخط العثماني المطابقة لها من ملفات المصدر المثبتة. الخطوط من مجمع الملك فهد لطباعة المصحف الشريف. ترقيم الآيات يختلف بين بعض الروايات، لذلك تُحسب النتائج من بيانات الرواية المختارة نفسها.</p><a href="https://github.com/quran-ws/quran-text" target="_blank" rel="noopener">عرض مصدر النصوص ↗</a></div>
     </section>
   </main>
-  <footer>مِشكاة — مشروع مكتبة قرآنية رقمية · لا صوت ولا إعلانات</footer>
-  <script type="module" src="./app.js?v=20261226-fast1"></script>
+  <footer>مِشكاة — مشروع مكتبة قرآنية رقمية · تلاوة آية آية · لا إعلانات</footer>
+  <script type="module" src="./app.js?v=20261226-recite1"></script>
+  <script type="module" src="./recitation.js?v=20261226-recite1"></script>
   <script>
     let toolsLoading=null;
     function loadTools(){

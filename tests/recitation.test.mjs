@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "../public/quran/recitation.js";
+assert.equal(RECITERS.length,5);
+assert.deepEqual(RECITERS.map(r=>r.name),["سعد الغامدي","محمد صديق المنشاوي","عبد الباسط عبد الصمد","علي جابر","محمد أيوب"]);
+assert.equal(AYAH_COUNTS.length,114);
+assert.equal(AYAH_COUNTS.reduce((a,b)=>a+b,0),6236);
+assert.equal(AYAH_COUNTS[1],286);
+assert.equal(ayahAudioUrl(RECITERS[0].folder,2,20),"https://everyayah.com/data/Ghamadi_40kbps/002020.mp3");
+const html=readFileSync(new URL("../public/quran/index.html",import.meta.url),"utf8");
+for(const id of ["reciter-select","memorize-surah","memorize-from","memorize-to","memorize-repeat","memorize-pause","memorize-start","recitation-pause","recitation-stop","recitation-next","recitation-prev","recitation-speed"])assert.ok(html.includes(`id="${id}"`),id);
+const app=readFileSync(new URL("../public/quran/app.js",import.meta.url),"utf8");
+assert.ok(app.includes("ayah-listen")&&app.includes("mishkat:listen-ayah"));
+console.log("recitation ok");

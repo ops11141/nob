@@ -201,7 +201,7 @@ function renderSurah(){
     parent.append(sign);
   };
   for(let i=first;i<=last;i++){
-    const a=ayahRecord(mushaf,i),p=document.createElement("p");p.className="reader-ayah";p.id="reader-ayah-"+i;
+    const a=ayahRecord(mushaf,i),p=document.createElement("p");p.className="reader-ayah";p.id="reader-ayah-"+i;p.dataset.surah=a.surah.number;p.dataset.ayah=a.number;
     a.words.forEach((word,offset)=>{
       const wi=a.start+offset,divisionNames=divisionMap.get(wi);
       if(divisionNames?.length){
@@ -218,7 +218,10 @@ function renderSurah(){
       for(const mark of marks)if(mark.side==="after")appendMark(p,mark);
       p.append(document.createTextNode(" "));
     });
-    const badge=document.createElement("span");badge.className="ayah-number";badge.textContent=a.number;p.append(badge);root.append(p);
+    const badge=document.createElement("span");badge.className="ayah-number";badge.textContent=a.number;p.append(badge);
+    const listen=document.createElement("button");listen.type="button";listen.className="ayah-listen";listen.textContent="🔊 استمع";listen.title="استمع لهذه الآية وحدها";listen.setAttribute("aria-label","استمع لآية "+a.number+" من سورة "+a.surah.name_ar);
+    listen.addEventListener("click",()=>document.dispatchEvent(new CustomEvent("mishkat:listen-ayah",{detail:{surah:a.surah.number,ayah:a.number}})));
+    p.append(listen);root.append(p);
   }
   root.style.setProperty("--reader-size",$("font-size").value+"px");
   root.style.setProperty("--quran-font",JSON.stringify(data.font?.family||"Amiri"));
