@@ -1,8 +1,8 @@
 // تلاوة القرآن آية آية وأداة الحفظ بالتكرار — مِشكاة
 // مصدر الصوت: EveryAyah ملف لكل آية مع تحميل مسبق للتالية، وmp3quran ملف سورة كامل يمشي متصلًا بتوقيت الآيات بلا قفز بينها.
-// بين الآيات هدوء طبيعي قصير متناسق: وقفة القارئ في التسجيل قصيرة ومتفاوتة فتبدو الانتقالات مفاجئة،
-// فنضيف عند نهاية كل آية سكونًا هادئًا قصيرًا واحدًا لا صمتًا مطبقًا طويلًا ولا قطعًا مفاجئًا.
-export const CALM_PAUSE_MS=550;
+// الانتقال بين الآيات متصل بهدوء طبيعي: لا صمت مطبق مضاف ولا توقف مفاجئ.
+// قرّاء ملف لكل آية تُبدَّل آياتهم بتداخل صوتي قصير ناعم، وقرّاء ملف السورة يمشي ملفهم متصلًا كما هو.
+export const CROSSFADE_MS=320;
 export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
  {id:"minshawi",name:"محمد صديق المنشاوي",folder:"Minshawy_Murattal_128kbps"},
@@ -39,10 +39,11 @@ let pauseTimer=null;
 let playToken=0;const timingCache=new Map();
 let timing=null; // توقيت آيات السورة الحالية عند قرّاء ملف السورة الكامل
 let tickTimer=null;
+let fadeWatchTimer=null,fadeTimer=null,fadingAudio=null;
 function reciter(){return RECITERS.find(r=>r.id===($("surah-reciter-select")?.value||$("reciter-select")?.value))||RECITERS[0];}
 function syncReciters(id){for(const el of [$("reciter-select"),$("surah-reciter-select")])if(el&&el.value!==id)el.value=id;localStorage.setItem("mishkat-reciter",id);}
 function status(t){const el=$("recitation-status");if(el)el.textContent=t;const s2=$("surah-listen-status");if(s2){s2.textContent=t;s2.hidden=!queue||!queue.fullSurah;}updateSurahButtons();}
-function updateSurahButtons(){const on=!!queue&&queue.fullSurah;for(const id of ["surah-listen-pause","surah-listen-stop"]){const b=$(id);if(b)b.hidden=!on;}const p=$("surah-listen-pause");if(p)p.textContent=(audio.paused&&!calmTimer)?"استئناف":"إيقاف مؤقت";}
+function updateSurahButtons(){const on=!!queue&&queue.fullSurah;for(const id of ["surah-listen-pause","surah-listen-stop"]){const b=$(id);if(b)b.hidden=!on;}const p=$("surah-listen-pause");if(p)p.textContent=audio.paused?"استئناف":"إيقاف مؤقت";}
 function clearHighlight(){document.querySelectorAll(".reciting-ayah").forEach(e=>e.classList.remove("reciting-ayah"));}
 export function followEnabled(){return !!($("recitation-follow")?.checked||$("surah-follow")?.checked);}
 function syncFollow(on){for(const el of [$("recitation-follow"),$("surah-follow")])if(el)el.checked=on;localStorage.setItem("mishkat-recitation-follow",on?"1":"0");}
@@ -73,7 +74,7 @@ function nextInQueue(){
 }
 function finishQueue(){
  const wasFull=queue?.fullSurah,single=queue?.single,cont=queue?.continueToEnd;
- queue=null;timing=null;stopTick();audio.pause();
+ queue=null;timing=null;stopTick();stopFadeWatch();audio.pause();
  status(single?"انتهت الآية.":wasFull||cont?"انتهت السورة. تقبل الله.":"انتهى التكرار. تقبل الله.");
  clearHighlight();updateSurahButtons();
 }
@@ -86,6 +87,7 @@ function preloadNext(){
 }
 async function playCurrent(){
  if(!queue)return;
+ clearFade();
  const token=++playToken;
  const {surah,current}=queue;
  const r=reciter();
@@ -93,8 +95,9 @@ async function playCurrent(){
  audio.playbackRate=speed();
  if(r.folder){
   timing=null;stopTick();
+  audio.volume=1;
   audio.src=ayahAudioUrl(r.folder,surah,current);
-  preloadNext();
+  preloadNext();startFadeWatch();
   audio.play().catch(()=>{if(token===playToken)status("تعذر تشغيل الصوت، تحقق من الاتصال ثم جرّب مرة أخرى.");});
   return;
  }
@@ -111,6 +114,7 @@ async function playCurrent(){
   timing=timingCache.get(key);
   const t=timingOf(current);
   if(!t)throw new Error("ayah timing");
+  stopFadeWatch();audio.volume=1;
   const src=r.server+String(surah).padStart(3,"0")+".mp3";
   const seek=()=>{try{audio.currentTime=t.start_time/1000;}catch(e){}};
   if(audio.src!==src){audio.src=src;audio.addEventListener("loadedmetadata",seek,{once:true});}else seek();
@@ -119,25 +123,47 @@ async function playCurrent(){
   await audio.play();
  }catch(e){if(token===playToken)status("تعذر تحميل صوت هذه الآية من المصدر، جرّب قارئًا آخر أو تحقق من الاتصال.");}
 }
-// هدوء طبيعي بين الآيات: نوقف لحظة قصيرة متناسقة عند نهاية الآية ثم نستأنف من الموضع نفسه،
-// فلا قفز ولا قطع مفاجئ، والوقفة واحدة في كل انتقال بدل تفاوت وقفات التسجيل.
-let calmTimer=null,calmSuspended=false;
-function calmBetweenAyahs(resume){
- audio.pause();
- if(calmTimer)clearTimeout(calmTimer);
- calmSuspended=false;
- calmTimer=setTimeout(()=>{calmTimer=null;if(queue&&!calmSuspended)resume();},CALM_PAUSE_MS);
- updateSurahButtons();
+// تداخل صوتي ناعم بين الآيات عند قرّاء ملف لكل آية: تبدأ الآية التالية المحمّلة مسبقًا
+// قبل انتهاء الحالية بجزء قصير من الثانية، فيخفت ذيل الحالية ويعلو صوت التالية تدريجيًا،
+// فلا صمت مطبق بين الآيات ولا قطع مفاجئ، بل انتقال متصل بهدوء طبيعي.
+function stopFadeWatch(){if(fadeWatchTimer)clearInterval(fadeWatchTimer);fadeWatchTimer=null;}
+function clearFade(){if(fadeTimer)clearInterval(fadeTimer);fadeTimer=null;if(fadingAudio){fadingAudio.pause();fadingAudio=null;}}
+function startFadeWatch(){
+ stopFadeWatch();
+ fadeWatchTimer=setInterval(()=>{
+  if(!queue||queue.single||queue.pauseSec>0||!nextAudio||audio.paused)return;
+  if(!reciter().folder)return;
+  if(!Number.isFinite(audio.duration)||audio.duration<=0)return;
+  const remaining=(audio.duration-audio.currentTime)/Math.max(audio.playbackRate||1,0.1);
+  if(remaining<=CROSSFADE_MS/1000)beginCrossfade();
+ },40);
+}
+function beginCrossfade(){
+ if(!queue||!nextAudio)return;
+ const nxt=nextInQueue();if(nxt===null)return;
+ const old=audio,ready=nextAudio;nextAudio=null;
+ if(queue.current>=queue.to&&queue.repeatLeft!==Infinity)queue.repeatLeft--;
+ queue.current=nxt;
+ audio=ready;attach(audio);audio.playbackRate=speed();audio.volume=0;
+ announce();preloadNext();
+ ready.play().catch(()=>status("تعذر تشغيل الصوت، تحقق من الاتصال ثم جرّب مرة أخرى."));
+ fadingAudio=old;
+ const t0=performance.now();
+ if(fadeTimer)clearInterval(fadeTimer);
+ fadeTimer=setInterval(()=>{
+  const p=Math.min(1,(performance.now()-t0)/CROSSFADE_MS);
+  ready.volume=p;old.volume=1-p;
+  if(p>=1){clearInterval(fadeTimer);fadeTimer=null;old.pause();old.volume=1;if(fadingAudio===old)fadingAudio=null;}
+ },16);
 }
 function togglePause(){
  if(!queue)return;
- if(calmTimer){clearTimeout(calmTimer);calmTimer=null;calmSuspended=true;updateSurahButtons();return;}
- if(calmSuspended){calmSuspended=false;calmBetweenAyahs(()=>audio.play());return;}
- if(audio.paused)audio.play();else audio.pause();
+ if(audio.paused){audio.play();if(fadingAudio&&!fadingAudio.ended)fadingAudio.play();}
+ else{audio.pause();if(fadingAudio)fadingAudio.pause();}
  updateSurahButtons();
 }
-// ملف السورة الكامل يمشي متصلًا: لا قفز ولا إعادة تشغيل بين الآيات،
-// ويُضاف الهدوء القصير المتناسق عند نهاية كل آية فقط.
+// ملف السورة الكامل يمشي متصلًا: لا قفز ولا إعادة تشغيل ولا إيقاف مضاف بين الآيات،
+// فلا صمت مطبق إلا وقفة القارئ الطبيعية في التسجيل نفسه.
 function tick(){
  if(!queue||!timing||audio.paused)return;
  const now=audio.currentTime;
@@ -161,11 +187,6 @@ function tick(){
   return;
  }
  const nxt=timingOf(queue.current+1);
- if(nxt&&now>=cur.end_time/1000&&!calmTimer&&!calmSuspended&&queue.calmDone!==queue.current){
-  queue.calmDone=queue.current;
-  calmBetweenAyahs(()=>{audio.play();});
-  return;
- }
  if(nxt&&now>=nxt.start_time/1000){queue.current++;announce();}
 }
 function startTick(){stopTick();tickTimer=setInterval(tick,80);}
@@ -191,7 +212,6 @@ function onEnded(el){
  if(nxt===null){finishQueue();return;}
  if(queue.current>=queue.to&&queue.repeatLeft!==Infinity)queue.repeatLeft--;
  queue.current=nxt;
- if(!queue.single){calmBetweenAyahs(()=>playNextFile());return;}
  playNextFile();
 }
 function playNextFile(){
@@ -199,7 +219,7 @@ function playNextFile(){
  if(nextAudio){
   // الآية التالية محمّلة مسبقًا: تبديل فوري بلا فاصل تحميل
   const ready=nextAudio;nextAudio=null;
-  audio=ready;attach(audio);audio.playbackRate=speed();announce();preloadNext();
+  audio=ready;attach(audio);audio.playbackRate=speed();audio.volume=1;announce();preloadNext();startFadeWatch();
   audio.play().catch(()=>status("تعذر تشغيل الصوت، تحقق من الاتصال ثم جرّب مرة أخرى."));
  }else playCurrent();
 }
@@ -224,7 +244,7 @@ export function startMemorize(){
  queue={surah,from,to,current:from,repeatLeft,pauseSec,single:false};
  playCurrent();
 }
-export function stopAll(){playToken++;if(pauseTimer)clearTimeout(pauseTimer);pauseTimer=null;if(calmTimer)clearTimeout(calmTimer);calmTimer=null;calmSuspended=false;stopTick();timing=null;audio.pause();audio.removeAttribute("src");if(nextAudio){nextAudio.pause();nextAudio.removeAttribute("src");nextAudio=null;}queue=null;clearHighlight();updateSurahButtons();}
+export function stopAll(){playToken++;if(pauseTimer)clearTimeout(pauseTimer);pauseTimer=null;stopFadeWatch();clearFade();stopTick();timing=null;audio.pause();audio.removeAttribute("src");if(nextAudio){nextAudio.pause();nextAudio.removeAttribute("src");nextAudio=null;}queue=null;clearHighlight();updateSurahButtons();}
 export function startFullSurah(){
  stopAll();
  const surah=Number($("surah-select")?.value)||1;
@@ -262,7 +282,7 @@ function init(){
  $("memorize-start").addEventListener("click",startMemorize);
  $("recitation-pause").addEventListener("click",e=>{
   togglePause();
-  e.target.textContent=(audio.paused||calmSuspended)?"استئناف":"إيقاف مؤقت";
+  e.target.textContent=audio.paused?"استئناف":"إيقاف مؤقت";
  });
  $("recitation-stop").addEventListener("click",()=>{stopAll();status("أُوقف الاستماع.");});
  $("recitation-next").addEventListener("click",()=>step(1));
