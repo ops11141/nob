@@ -87,7 +87,9 @@ function ttsSetStatus(msg){const el=$('ttsStatus');if(el)el.textContent=msg||''}
 function ttsButtons(){$('ttsPlay').disabled=ttsState==='playing'||ttsState==='paused';$('ttsPause').disabled=ttsState==='idle';$('ttsPause').textContent=ttsState==='paused'?'استئناف':'إيقاف مؤقت';$('ttsStop').disabled=ttsState==='idle'}
 function ttsClearHighlight(){document.querySelectorAll('.hadith.speaking').forEach(x=>x.classList.remove('speaking'))}
 function ttsHighlight(id){ttsClearHighlight();const el=document.querySelector('.hadith[data-hadith-id="'+CSS.escape(String(id))+'"]');if(el){el.classList.add('speaking');el.scrollIntoView({behavior:'smooth',block:'center'})}}
-function ttsSplit(text){const parts=String(text||'').replace(/\s+/g,' ').trim().split(/(?<=[.؟!؛:])\s+/);const chunks=[];for(const part of parts){let rest=part.trim();while(rest.length>220){let cut=rest.lastIndexOf(' ',220);if(cut<80)cut=220;chunks.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim()}if(rest)chunks.push(rest)}return chunks.filter(Boolean)}
+function ttsSplit(text){const parts=String(text||'').replace(/\s+/g,' ').trim().split(/(?<=[،؛:؟.!])\s*/);const chunks=[];for(const part of parts){let rest=part.trim();while(rest.length>180){let cut=rest.lastIndexOf(' ',180);if(cut<70)cut=180;chunks.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim()}if(rest)chunks.push(rest)}return chunks.filter(Boolean)}
+function ttsPauseDuration(chunk){const end=(String(chunk||'').trim().match(/[،؛:؟.!]$/)||[])[0];return end==='،'?180:end==='؛'?330:end===':'?260:end==='؟'||end==='!'?480:end==='.'?420:120}
+async function ttsNaturalPause(token,chunk){let left=ttsPauseDuration(chunk);while(token===ttsToken&&left>0){if(ttsState==='paused'){await new Promise(r=>setTimeout(r,100));continue}const step=Math.min(60,left);await new Promise(r=>setTimeout(r,step));left-=step}return token===ttsToken}
 function ttsStopAudio(){if(ttsSource){try{ttsSource.onended=null;ttsSource.stop()}catch(e){}ttsSource=null}}
 function ttsStop(silent){ttsToken++;ttsStopAudio();if(ttsAudioCtx&&ttsAudioCtx.state==='suspended')ttsAudioCtx.resume();ttsState='idle';ttsQueue=[];ttsClearHighlight();ttsButtons();if(!silent)ttsSetStatus('توقفت القراءة.')}
 function ttsFinishPage(token){
@@ -134,20 +136,30 @@ async function ttsLoadKareemVoice(){
 }
 async function ttsLoadEngine(){
  if(ttsEngine)return ttsEngine;
- ttsSetStatus('جارٍ تجهيز '+TTS_NAME+' داخل الموقع… يُنزَّل نموذجه مرة واحدة (نحو ٩٢ ميغا) ثم يُحفظ في متصفحك.');
- const [ortMod,g2pMod]=await Promise.all([
-   import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs'),
-   import('https://cdn.jsdelivr.net/npm/nutuq@0.1.1/voices/nabra/web/nabra-g2p.js')
- ]);
- const [modelBuf,voiceBuf,g2p]=await Promise.all([
+ ttsSetStatus('جارٍ تجهيز '+TTS_NAME+'… يُنزَّل النموذج مرة واحدة ثم يُحفظ في متصفحك.');
+ const [modelBuf,voiceBuf,g2pMod]=await Promise.all([
    ttsFetchCached(TTS_MODEL_URL,'نموذج الصوت الرجالي (نحو ٩٢ ميغا)'),
    ttsFetchCached(TTS_VOICE_URL,'بصمة الصوت الرجالي'),
-   g2pMod.NabraG2P.create()
+   import('https://cdn.jsdelivr.net/npm/nutuq@0.1.1/voices/nabra/web/nabra-g2p.js')
  ]);
- ttsSetStatus('جارٍ تشغيل محرك '+TTS_NAME+'…');
- let session;
- try{session=await ortMod.InferenceSession.create(new Uint8Array(modelBuf),{executionProviders:['webgpu'],graphOptimizationLevel:'all'})}
- catch(e){session=await ortMod.InferenceSession.create(new Uint8Array(modelBuf),{executionProviders:['wasm'],graphOptimizationLevel:'all'})}
+ const g2p=await g2pMod.NabraG2P.create();
+ let ortMod,session,wasmError=null;
+ // نبدأ بمحرك WASM أحادي الخيط؛ فهو أكثر توافقًا مع متصفحات أندرويد واستضافة GitHub Pages.
+ try{
+   ortMod=await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.mjs');
+   if(ortMod.env&&ortMod.env.wasm){ortMod.env.wasm.numThreads=1;ortMod.env.wasm.proxy=false;ortMod.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';}
+   ttsSetStatus('تشغيل الصوت الأول على محرك متوافق مع الهاتف…');
+   session=await ortMod.InferenceSession.create(new Uint8Array(modelBuf),{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+ }catch(e){
+   wasmError=e;
+   try{
+     ortMod=await import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs');
+     ttsSetStatus('تعذّر تشغيل المحرك الأساسي؛ تجري تجربة تسريع WebGPU…');
+     session=await ortMod.InferenceSession.create(new Uint8Array(modelBuf),{executionProviders:['webgpu'],graphOptimizationLevel:'all'});
+   }catch(gpuError){
+     throw new Error('تعذّر تهيئة النموذج. WASM: '+(wasmError?.message||wasmError)+'؛ WebGPU: '+(gpuError?.message||gpuError));
+   }
+ }
  ttsEngine={ort:ortMod,session,g2p,g2pMod,stylePack:ttsParseNpy(voiceBuf)};
  return ttsEngine;
 }
@@ -253,6 +265,7 @@ async function ttsSpeakText(token,text){
      const playing=ttsPlayAudio(audio,result.sampleRate||22050,token,1);
      if(i+1<chunks.length)pending=voice.synthesize(chunks[i+1],{speed}).catch(()=>null);
      if(!(await playing))return false;
+     if(i+1<chunks.length&&!(await ttsNaturalPause(token,chunks[i])))return false;
    }
    return token===ttsToken;
  }
@@ -273,6 +286,7 @@ async function ttsSpeakText(token,text){
    // تجهيز المقطع التالي أثناء تشغيل الحالي حتى لا تنقطع القراءة
    if(i+1<chunks.length)pending=ttsSynthesize(engine,chunks[i+1],speed).catch(()=>null);
    if(!(await playing))return false;
+   if(i+1<chunks.length&&!(await ttsNaturalPause(token,chunks[i])))return false;
  }
  return token===ttsToken;
 }
@@ -301,7 +315,7 @@ async function ttsStart(fromAuto,startAt=0){
 async function ttsTryVoice(){
  ttsStop(true);
  const token=++ttsToken;ttsState='playing';ttsButtons();
- const sample='بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ. قَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ: إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ.';
+ const sample='بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ.\n\nقَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ: إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى.';
  try{
    ttsSetStatus('تُشغَّل عيّنة '+ttsSelectedVoiceName()+'…');
    if(!(await ttsSpeakText(token,sample)))return;
