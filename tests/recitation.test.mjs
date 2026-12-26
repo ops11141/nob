@@ -26,3 +26,7 @@ assert.ok(rec.includes("ملف السورة الكامل يمشي متصلًا")
 assert.ok(rec.includes("preloadNext")&&rec.includes("تبديل فوري بلا فاصل تحميل"),"next ayah preloaded");
 assert.ok(!rec.includes("ayahEndSec"),"no per-ayah seek/end handling");
 console.log("gapless ok");
+assert.ok(rec.includes("CALM_PAUSE_MS=550")&&rec.includes("calmBetweenAyahs"),"calm pause between ayahs");
+assert.ok(rec.includes("playFromAyah")&&rec.includes("continueToEnd:true"),"ayah button continues to end of surah");
+assert.ok(rec.includes("to:AYAH_COUNTS[surah-1]"),"continue queue ends at surah end");
+console.log("calm ok");
