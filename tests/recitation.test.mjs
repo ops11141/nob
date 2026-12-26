@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "../public/quran/recitation.js";
-assert.equal(RECITERS.length,5);
-assert.deepEqual(RECITERS.map(r=>r.name),["سعد الغامدي","محمد صديق المنشاوي","عبد الباسط عبد الصمد","علي جابر","محمد أيوب"]);
+assert.equal(RECITERS.length,20);
+assert.deepEqual(RECITERS.slice(0,5).map(r=>r.name),["سعد الغامدي","محمد صديق المنشاوي","عبد الباسط عبد الصمد","علي جابر","محمد أيوب"]);
+for(const n of ["ياسر الدوسري","إسلام صبحي","ماهر المعيقلي","فارس عباد","محمد البراك","عبد الله الجهني","بدر التركي","أحمد طالب حميد","أحمد علي الحذيفي","عكاشة كميني (البزي)","يونس اسويلص (ورش)","مختار الحاج","هيثم الدخين","يوسف العيدروس","عبد العزيز سحيم (ورش)"])assert.ok(RECITERS.some(r=>r.name===n),n);
+for(const r of RECITERS)assert.ok(r.folder||(r.server&&r.read),r.id);
 assert.equal(AYAH_COUNTS.length,114);
 assert.equal(AYAH_COUNTS.reduce((a,b)=>a+b,0),6236);
 assert.equal(AYAH_COUNTS[1],286);

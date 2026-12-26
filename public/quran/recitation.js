@@ -1,11 +1,26 @@
 // تلاوة القرآن آية آية وأداة الحفظ بالتكرار — مِشكاة
-// مصدر الصوت: EveryAyah (everyayah.com) ملف لكل آية، يُحمَّل عند التشغيل فقط.
+// مصدر الصوت: EveryAyah ملف لكل آية، وmp3quran ملف سورة مع توقيت كل آية، يُحمَّل عند التشغيل فقط.
 export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
  {id:"minshawi",name:"محمد صديق المنشاوي",folder:"Minshawy_Murattal_128kbps"},
  {id:"abdulbasit",name:"عبد الباسط عبد الصمد",folder:"Abdul_Basit_Murattal_192kbps"},
  {id:"alijaber",name:"علي جابر",folder:"Ali_Jaber_64kbps"},
  {id:"ayyoub",name:"محمد أيوب",folder:"Muhammad_Ayyoub_128kbps"},
+ {id:"suhim",name:"عبد العزيز سحيم (ورش)",server:"https://cdn.mp3quran.net/audio/abdelaziz-sheim/r1/",read:319,surahs:"1,18,19,31,49,50,51,55,56,66,67,72,75,87,89,112"},
+ {id:"dussary",name:"ياسر الدوسري",server:"https://cdn.mp3quran.net/audio/yasser-dosari/r1/",read:92},
+ {id:"islam-sobhi",name:"إسلام صبحي",server:"https://cdn.mp3quran.net/audio/islam-sobhi/r1/",read:253,surahs:"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,38,41,42,43,44,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114"},
+ {id:"muaiqly",name:"ماهر المعيقلي",server:"https://cdn.mp3quran.net/audio/maher-muaiqly/r1/",read:102},
+ {id:"fares-abbad",name:"فارس عباد",server:"https://cdn.mp3quran.net/audio/fares-abbad/r1/",read:81},
+ {id:"barrak",name:"محمد البراك",server:"https://cdn.mp3quran.net/audio/muhammad-barrak/r1/",read:105,surahs:"1,12,14,36,37,44,45,50,51,52,53,54,55,56,57,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114"},
+ {id:"juhani",name:"عبد الله الجهني",server:"https://cdn.mp3quran.net/audio/abdullah-juhani/r1/",read:62},
+ {id:"badr-turki",name:"بدر التركي",server:"https://cdn.mp3quran.net/audio/badr-turki/r1/",read:254},
+ {id:"ahmad-humaid",name:"أحمد طالب حميد",server:"https://cdn.mp3quran.net/audio/ahmad-humaid/r1/",read:137,surahs:"1,2,3,4,5,6,7,8,10,11,12,13,15,18,19,20,21,22,25,26,27,28,29,30,31,32,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114"},
+ {id:"ahmad-hudhaifi",name:"أحمد علي الحذيفي",server:"https://cdn.mp3quran.net/audio/ahmad-hudhaifi/r1/",read:205,surahs:"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,34,35,36,38,39,41,42,43,44,45,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114"},
+ {id:"okasha",name:"عكاشة كميني (البزي)",server:"https://cdn.mp3quran.net/audio/okasha-kameny/r2/",read:296},
+ {id:"younes-souilass",name:"يونس اسويلص (ورش)",server:"https://cdn.mp3quran.net/audio/younes-souilass/r1/",read:264,surahs:"1,2,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,45,46,47,48,50,51,52,53,54,56,57,67,71,73,76,77,78,79,80,81,82,86,89,90,91,93,95,97,112"},
+ {id:"mukhtar-haj",name:"مختار الحاج",server:"https://cdn.mp3quran.net/audio/mukhtar-haj/r1/",read:283},
+ {id:"haitham-dukhain",name:"هيثم الدخين",server:"https://cdn.mp3quran.net/audio/haitham-dukhain/r1/",read:273},
+ {id:"yousef-aidarous",name:"يوسف العيدروس",server:"https://cdn.mp3quran.net/audio/yousef-aidarous/r1/",read:10904},
 ];
 export const AYAH_COUNTS=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 export function ayahAudioUrl(folder,surah,ayah){
@@ -16,6 +31,7 @@ const $=id=>document.getElementById(id);
 const audio=typeof Audio!=="undefined"?new Audio():{addEventListener(){},pause(){},play:()=>Promise.resolve(),removeAttribute(){}};audio.preload="auto";
 let queue=null; // {surah,from,to,current,repeatLeft,pauseSec,single}
 let pauseTimer=null;
+let playToken=0;const timingCache=new Map();let ayahEndSec=null;
 function reciter(){return RECITERS.find(r=>r.id===($("surah-reciter-select")?.value||$("reciter-select")?.value))||RECITERS[0];}
 function syncReciters(id){for(const el of [$("reciter-select"),$("surah-reciter-select")])if(el&&el.value!==id)el.value=id;localStorage.setItem("mishkat-reciter",id);}
 function status(t){const el=$("recitation-status");if(el)el.textContent=t;const s2=$("surah-listen-status");if(s2){s2.textContent=t;s2.hidden=!queue||!queue.fullSurah;}updateSurahButtons();}
@@ -34,18 +50,37 @@ function highlight(surah,ayah){
   for(const el of els){if(Number(el.dataset.ayah)===ayah&&Number(el.dataset.surah)===surah){el.classList.add("reciting-ayah");if(follow)el.scrollIntoView({behavior:"smooth",block:"center"});break;}}
  });
 }
-function playCurrent(){
+async function playCurrent(){
  if(!queue)return;
+ const token=++playToken;
  const {surah,current}=queue;
- audio.src=ayahAudioUrl(reciter().folder,surah,current);
- audio.playbackRate=Number($("recitation-speed")?.value||1);
+ const r=reciter();
+ ayahEndSec=null;
  highlight(surah,current);
- status(`يُقرأ الآن: سورة ${surah} · الآية ${current} بصوت ${reciter().name}`+(queue.single?"":` · التكرار المتبقي: ${queue.repeatLeft===Infinity?"بلا نهاية":queue.repeatLeft}`));
- audio.play().catch(()=>status("تعذر تشغيل الصوت، تحقق من الاتصال ثم جرّب مرة أخرى."));
+ status(`يُقرأ الآن: سورة ${surah} · الآية ${current} بصوت ${r.name}`+(queue.single?"":` · التكرار المتبقي: ${queue.repeatLeft===Infinity?"بلا نهاية":queue.repeatLeft}`));
+ audio.playbackRate=Number($("recitation-speed")?.value||1);
+ if(r.folder){audio.src=ayahAudioUrl(r.folder,surah,current);audio.play().catch(()=>status("تعذر تشغيل الصوت، تحقق من الاتصال ثم جرّب مرة أخرى."));return;}
+ if(r.surahs&&!r.surahs.split(",").includes(String(surah))){status(`سورة ${surah} غير متاحة بصوت ${r.name} في المصدر، جرّب قارئًا آخر.`);queue=null;clearHighlight();updateSurahButtons();return;}
+ try{
+  const key=r.read+"-"+surah;
+  if(!timingCache.has(key)){
+   const res=await fetch(`https://mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${r.read}`);
+   if(!res.ok)throw new Error("timing");
+   timingCache.set(key,await res.json());
+  }
+  if(token!==playToken||!queue)return;
+  const t=timingCache.get(key).find(x=>x.ayah===current);
+  if(!t)throw new Error("ayah timing");
+  const src=r.server+String(surah).padStart(3,"0")+".mp3";
+  const seek=()=>{try{audio.currentTime=t.start_time/1000;}catch(e){}};
+  if(audio.src!==src){audio.src=src;audio.addEventListener("loadedmetadata",seek,{once:true});}else seek();
+  ayahEndSec=t.end_time/1000;
+  await audio.play();
+ }catch(e){if(token===playToken)status("تعذر تحميل صوت هذه الآية من المصدر، جرّب قارئًا آخر أو تحقق من الاتصال.");}
 }
-audio.addEventListener("ended",()=>{
+function advanceQueue(){
  if(!queue)return;
- if(queue.single){status("انتهت الآية.");clearHighlight();queue=null;return;}
+ if(queue.single){audio.pause();status("انتهت الآية.");clearHighlight();queue=null;ayahEndSec=null;return;}
  const advance=()=>{
   if(!queue)return;
   if(queue.current<queue.to){queue.current++;playCurrent();return;}
@@ -53,11 +88,13 @@ audio.addEventListener("ended",()=>{
    if(queue.repeatLeft!==Infinity)queue.repeatLeft--;
    queue.current=queue.from;playCurrent();return;
   }
-  const wasFull=queue.fullSurah;queue=null;status(wasFull?"انتهت السورة. تقبل الله.":"انتهى التكرار. تقبل الله.");clearHighlight();updateSurahButtons();
+  const wasFull=queue.fullSurah;queue=null;ayahEndSec=null;audio.pause();status(wasFull?"انتهت السورة. تقبل الله.":"انتهى التكرار. تقبل الله.");clearHighlight();updateSurahButtons();
  };
- if(queue.pauseSec>0){status(`وقفة ${queue.pauseSec} ثانية…`);pauseTimer=setTimeout(advance,queue.pauseSec*1000);}
+ if(queue.pauseSec>0){audio.pause();status(`وقفة ${queue.pauseSec} ثانية…`);pauseTimer=setTimeout(advance,queue.pauseSec*1000);}
  else advance();
-});
+}
+audio.addEventListener("timeupdate",()=>{if(queue&&ayahEndSec!==null&&audio.currentTime>=ayahEndSec){ayahEndSec=null;advanceQueue();}});
+audio.addEventListener("ended",()=>{if(queue&&ayahEndSec===null)advanceQueue();});
 audio.addEventListener("error",()=>{if(queue)status("تعذر تحميل صوت هذه الآية من المصدر، جرّب قارئًا آخر أو تحقق من الاتصال.");});
 export function playSingleAyah(surah,ayah){stopAll();queue={surah,from:ayah,to:ayah,current:ayah,repeatLeft:1,pauseSec:0,single:true};playCurrent();}
 export function startMemorize(){
@@ -73,7 +110,7 @@ export function startMemorize(){
  queue={surah,from,to,current:from,repeatLeft,pauseSec,single:false};
  playCurrent();
 }
-export function stopAll(){if(pauseTimer)clearTimeout(pauseTimer);pauseTimer=null;audio.pause();audio.removeAttribute("src");queue=null;clearHighlight();updateSurahButtons();}
+export function stopAll(){playToken++;if(pauseTimer)clearTimeout(pauseTimer);pauseTimer=null;ayahEndSec=null;audio.pause();audio.removeAttribute("src");queue=null;clearHighlight();updateSurahButtons();}
 export function startFullSurah(){
  stopAll();
  const surah=Number($("surah-select")?.value)||1;
