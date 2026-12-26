@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=20261226-recite3">
+  <link rel="stylesheet" href="./style.css?v=20261226-recite4">
   <link rel="preload" as="fetch" href="./data/hafs-start.json?v=20261222-1850" crossorigin>
 <style>.brand-group{display:flex;align-items:center;gap:18px}.sunnah-brand-link{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:5px 16px;border:1px solid rgba(216,182,107,.48);border-radius:14px;color:#e4c77f;text-decoration:none;text-align:center;font-weight:700;line-height:1.5}.sunnah-brand-link small{font-size:12px;font-weight:500;color:#d5c59d}@media(max-width:520px){.brand-group{gap:8px}.sunnah-brand-link{padding:4px 9px;font-size:12px;min-height:42px}.sunnah-brand-link small{font-size:10px}}</style>
 </head>
@@ -48,7 +48,7 @@
 
     <section class="panel reader-panel">
       <div class="section-heading"><div><span class="kicker">القراءة</span><h2>تصفّح سور القرآن</h2></div><span id="reader-edition" class="reader-label">حفص عن عاصم</span></div>
-      <div class="reader-controls"><label for="surah-select">السورة</label><select id="surah-select" disabled><option>جارٍ تحميل رواية حفص…</option></select><label for="font-size">حجم الخط</label><input id="font-size" type="range" min="25" max="42" value="32"><span class="surah-listen"><label for="surah-reciter-select">القارئ</label><select id="surah-reciter-select" aria-label="قارئ السورة كاملة"></select><button id="surah-listen-start" class="surah-listen-btn" type="button" title="استمع للسورة كاملة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>استمع للسورة كاملة</span></button><button id="surah-listen-pause" class="surah-listen-mini" type="button" hidden>إيقاف مؤقت</button><button id="surah-listen-stop" class="surah-listen-mini" type="button" hidden>إيقاف</button></span></div>
+      <div class="reader-controls"><label for="surah-select">السورة</label><select id="surah-select" disabled><option>جارٍ تحميل رواية حفص…</option></select><label for="font-size">حجم الخط</label><input id="font-size" type="range" min="25" max="42" value="32"><span class="surah-listen"><label for="surah-reciter-select">القارئ</label><select id="surah-reciter-select" aria-label="قارئ السورة كاملة"></select><button id="surah-listen-start" class="surah-listen-btn" type="button" title="استمع للسورة كاملة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>استمع للسورة كاملة</span></button><button id="surah-listen-pause" class="surah-listen-mini" type="button" hidden>إيقاف مؤقت</button><button id="surah-listen-stop" class="surah-listen-mini" type="button" hidden>إيقاف</button><label class="follow-toggle" title="عند تفعيله تتحرك الصفحة مع الآية المقروءة"><input id="surah-follow" type="checkbox"> تتبّع الآية المقروءة</label></span></div>
       <p id="surah-listen-status" class="small-note surah-listen-status" aria-live="polite" hidden></p>
       <details class="reader-display-options" open>
         <summary>إعدادات علامات المصحف والتلوين</summary>
@@ -84,7 +84,7 @@
         <button id="recitation-prev" class="tool-button" type="button">الآية السابقة</button>
         <button id="recitation-pause" class="tool-button" type="button">إيقاف مؤقت</button>
         <button id="recitation-next" class="tool-button" type="button">الآية التالية</button>
-        <button id="recitation-stop" class="tool-button" type="button">إيقاف</button>
+        <button id="recitation-stop" class="tool-button" type="button">إيقاف</button><label class="follow-toggle" title="عند تفعيله تتحرك الصفحة مع الآية المقروءة"><input id="recitation-follow" type="checkbox"> تتبّع الآية المقروءة</label>
       </div>
       <p id="recitation-status" class="small-note" aria-live="polite">الصوت آية آية من مصدر EveryAyah، يُحمَّل عند التشغيل فقط.</p>
     </section>
@@ -149,8 +149,8 @@
     </section>
   </main>
   <footer>مِشكاة — مشروع مكتبة قرآنية رقمية · تلاوة آية آية · لا إعلانات</footer>
-  <script type="module" src="./app.js?v=20261226-recite3"></script>
-  <script type="module" src="./recitation.js?v=20261226-recite3"></script>
+  <script type="module" src="./app.js?v=20261226-recite4"></script>
+  <script type="module" src="./recitation.js?v=20261226-recite4"></script>
   <script>
     let toolsLoading=null;
     function loadTools(){

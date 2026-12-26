@@ -21,14 +21,17 @@ function syncReciters(id){for(const el of [$("reciter-select"),$("surah-reciter-
 function status(t){const el=$("recitation-status");if(el)el.textContent=t;const s2=$("surah-listen-status");if(s2){s2.textContent=t;s2.hidden=!queue||!queue.fullSurah;}updateSurahButtons();}
 function updateSurahButtons(){const on=!!queue&&queue.fullSurah;for(const id of ["surah-listen-pause","surah-listen-stop"]){const b=$(id);if(b)b.hidden=!on;}const p=$("surah-listen-pause");if(p)p.textContent=audio.paused?"استئناف":"إيقاف مؤقت";}
 function clearHighlight(){document.querySelectorAll(".reciting-ayah").forEach(e=>e.classList.remove("reciting-ayah"));}
+export function followEnabled(){return !!($("recitation-follow")?.checked||$("surah-follow")?.checked);}
+function syncFollow(on){for(const el of [$("recitation-follow"),$("surah-follow")])if(el)el.checked=on;localStorage.setItem("mishkat-recitation-follow",on?"1":"0");}
 function highlight(surah,ayah){
  clearHighlight();
+ const follow=followEnabled();
  const sel=$("surah-select");
- if(sel&&Number(sel.value)!==surah){sel.value=String(surah);sel.dispatchEvent(new Event("change"));}
- // بعد إعادة الرسم نبحث عن الآية برقمها داخل السورة المعروضة
+ // بلا تتبّع: لا نبدّل السورة المعروضة ولا نسحب الصفحة، فتبقى حرة للعمل والبحث أسفلها
+ if(follow&&sel&&Number(sel.value)!==surah){sel.value=String(surah);sel.dispatchEvent(new Event("change"));}
  requestAnimationFrame(()=>{
   const els=document.querySelectorAll(".reader-ayah");
-  for(const el of els){if(Number(el.dataset.ayah)===ayah&&Number(el.dataset.surah)===surah){el.classList.add("reciting-ayah");el.scrollIntoView({behavior:"smooth",block:"center"});break;}}
+  for(const el of els){if(Number(el.dataset.ayah)===ayah&&Number(el.dataset.surah)===surah){el.classList.add("reciting-ayah");if(follow)el.scrollIntoView({behavior:"smooth",block:"center"});break;}}
  });
 }
 function playCurrent(){
@@ -91,6 +94,8 @@ function init(){
  const surahRecSel=$("surah-reciter-select");
  if(surahRecSel)surahRecSel.replaceChildren(...RECITERS.map(r=>new Option(r.name,r.id)));
  const saved=localStorage.getItem("mishkat-reciter");if(saved&&RECITERS.some(r=>r.id===saved))syncReciters(saved);
+ syncFollow(localStorage.getItem("mishkat-recitation-follow")==="1");
+ for(const el of [$("recitation-follow"),$("surah-follow")])el?.addEventListener("change",()=>{syncFollow(el.checked);if(el.checked&&queue)highlight(queue.surah,queue.current);});
  recSel.addEventListener("change",()=>{syncReciters(recSel.value);if(queue)playCurrent();});
  surahRecSel?.addEventListener("change",()=>{syncReciters(surahRecSel.value);if(queue)playCurrent();});
  $("surah-listen-start")?.addEventListener("click",startFullSurah);

@@ -445,3 +445,5 @@ html{overflow-anchor:none}
 .surah-listen-mini{border:1px solid #6f5d3c;border-radius:999px;padding:8px 13px;background:transparent;color:#8c7445;font:600 12px "IBM Plex Sans Arabic",sans-serif;cursor:pointer}
 .surah-listen-status{color:#8c7445;font-weight:600}
 @media(max-width:640px){.surah-listen{margin-inline-start:0;width:100%}.surah-listen select{flex:1;min-width:130px}.surah-listen-btn{flex:1;justify-content:center}}
+
+.follow-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#cbbd9c;cursor:pointer;white-space:nowrap}.follow-toggle input{accent-color:#b99a5e;width:16px;height:16px;cursor:pointer}
