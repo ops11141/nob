@@ -28,7 +28,7 @@
 <div class="searchbar"><input id="query" type="search" placeholder="اكتب كلمة أو عبارة من الحديث…"><button class="primary" id="searchBtn">بحث في الكتاب</button><input class="jump" id="jumpNo" type="number" min="1" placeholder="رقم الحديث"><button class="secondary" id="jumpBtn">انتقال للرقم</button></div>
 <div class="reading-options"><div class="legend"><span><i class="swatch" style="background:#92d3c2"></i>ذكر النبي ﷺ</span><span><i class="swatch" style="background:#a7c9ed"></i>ألفاظ الإسناد</span><span><i class="swatch" style="background:#e65b5b"></i>كلمات البحث</span></div><span id="resultLabel">عرض جميع الأحاديث</span></div>
 <div class="notice">تلوين عبارات الصلاة على النبي وبعض صيغ الرواية تمييز بصري مساعد. أسماء الرواة لا تُلوَّن تلقائياً على أنها محددة علمياً؛ لأن قاعدة النص الحالية لا تفصل الرواة في حقول مستقلة. كما أن فهرس الأبواب يحتاج مصدراً منظماً مستقلاً قبل عرضه.</div>
-<div class="tts-bar" aria-label="الاستماع الصوتي للصفحة"><button id="ttsPlay" class="primary" type="button">🔊 استمع للصفحة</button><button id="ttsPause" type="button" disabled>إيقاف مؤقت</button><button id="ttsStop" type="button" disabled>إيقاف</button><label>الصوت <select id="ttsVoice" aria-label="اختر صوت القراءة"><option value="hamed" selected>الصوت الأول · حامد (رجالي طبيعي)</option><option value="kareem">الصوت الثاني · كريم (رجالي عربي أردني)</option></select></label><button id="ttsTry" type="button">جرّب الصوت</button><label>سرعة القراءة <input id="ttsRate" type="range" min="0.5" max="2" step="0.05" value="0.9" aria-label="سرعة القراءة بخطوة 0.05"> <output id="ttsRateValue" for="ttsRate">0.90×</output></label><label>مغيّر الصوت <input id="ttsPitch" type="range" min="-5" max="5" step="0.05" value="0" aria-label="مغيّر طبقة الصوت بخطوة 0.05"> <output id="ttsPitchValue" for="ttsPitch">طبيعي</output></label><label><input id="ttsAutoNext" type="checkbox" checked> الانتقال التلقائي للصفحة التالية</label><span id="ttsStatus" class="tts-status" aria-live="polite"></span></div>
+<div class="tts-bar" aria-label="الاستماع الصوتي للصفحة"><button id="ttsPlay" class="primary" type="button">🔊 استمع للصفحة</button><button id="ttsPause" type="button" disabled>إيقاف مؤقت</button><button id="ttsStop" type="button" disabled>إيقاف</button><label>الصوت <select id="ttsVoice" aria-label="اختر صوت القراءة"><option value="hamed" selected>الصوت الأول · حامد (رجالي طبيعي)</option><option value="kareem">الصوت الثاني · كريم (رجالي عربي أردني)</option></select></label><button id="ttsTry" type="button">جرّب الصوت</button><label>سرعة القراءة <input id="ttsRate" type="range" min="0.5" max="2" step="0.05" value="0.9" aria-label="سرعة القراءة بخطوة 0.05"> <output id="ttsRateValue" for="ttsRate">0.90×</output></label><label>نمط الصوت <select id="ttsVoicePreset" aria-label="نمط مغيّر الصوت"><option value="natural">طبيعي</option><option value="grand">فخم</option><option value="sad">حزين</option><option value="calm">هادئ</option><option value="bright">مشرق</option><option value="mosque">صدى مسجد</option><option value="custom">مخصص</option></select></label><label>مغيّر الصوت · النغمة <input id="ttsPitch" type="range" min="-12" max="12" step="0.05" value="0" aria-label="مغيّر طبقة الصوت بخطوة 0.05"> <output id="ttsPitchValue" for="ttsPitch">طبيعي</output></label><label><input id="ttsAutoNext" type="checkbox" checked> الانتقال التلقائي للصفحة التالية</label><span id="ttsStatus" class="tts-status" aria-live="polite"></span></div>
 <div class="notice">يتوفر صوتان رجاليان للاختيار: الصوت الأول حامد الطبيعي يُولَّد عند الطلب عبر عامل مِشكاة بلا تنزيل نموذج داخل الجوال؛ والصوت الثاني كريم من Piper بترخيص MIT يعمل بمحرك Nutuq داخل المتصفح ويُحمَّل عند أول استخدام. زر «استمع من هنا» يبدأ من الحديث المحدد ويواصل بقية أحاديث الصفحة، ويمكن متابعة الصفحات التالية تلقائيًا.</div>
 <div class="reader" id="reader"><div class="empty">اختر كتاباً لعرض أحاديثه.</div></div><div class="pager"><button id="prev" disabled>السابق</button><div id="pageNumbers" class="page-numbers" aria-label="أرقام الصفحات"></div><span id="pageLabel">—</span><button id="next" disabled>التالي</button></div></section>
 <footer class="footer"><span>مشكاة · المكتبة السنية</span><span>قاعدة البيانات: Open-Hadith-Data · مع حفظ الإسناد للمصدر الأصلي</span><a href="./public/quran/">المكتبة القرآنية ←</a></footer>
@@ -177,7 +177,7 @@ class MishkatPitch extends AudioWorkletProcessor{
  constructor(){super();this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.phase=0;
   this.win=6144;this.size=1<<16;this.mask=this.size-1;
   this.buf=[new Float32Array(this.size),new Float32Array(this.size)];this.w=0;
-  this.port.onmessage=e=>{if(e.data&&e.data.factor){this.target=Math.min(1.6,Math.max(0.6,e.data.factor));
+  this.port.onmessage=e=>{if(e.data&&e.data.factor){this.target=Math.min(2,Math.max(0.5,e.data.factor));
    this.wetTarget=Math.abs(this.target-1)<0.0001?0:1;}};}
  process(inputs,outputs){
   const inp=inputs[0],out=outputs[0];if(!inp.length)return true;
@@ -207,22 +207,31 @@ class MishkatPitch extends AudioWorkletProcessor{
  }
 }
 registerProcessor("mishkat-pitch",MishkatPitch);`;
-let ttsPitchNode=null,ttsPitchInput=null,ttsPitchReady=false;
+let ttsPitchNode=null,ttsPitchInput=null,ttsPitchReady=false,ttsFx=null;
+const TTS_VOICE_PRESETS={natural:{pitch:0,rate:0.9,depth:0,presence:0,reverb:0,hall:45},grand:{pitch:-5,rate:0.86,depth:9,presence:-2,reverb:28,hall:55},sad:{pitch:-4,rate:0.79,depth:5,presence:-7,reverb:58,hall:80},calm:{pitch:-2,rate:0.83,depth:3,presence:-4,reverb:38,hall:60},bright:{pitch:4,rate:0.94,depth:-6,presence:9,reverb:10,hall:32},mosque:{pitch:-3,rate:0.86,depth:6,presence:0,reverb:65,hall:85}};
+let ttsFxSettings={...TTS_VOICE_PRESETS.natural};
 function ttsPitchValue(){const el=$('ttsPitch');return el?Number(el.value)||0:0}
-function ttsApplyPitch(){if(ttsPitchNode)ttsPitchNode.port.postMessage({factor:Math.pow(2,ttsPitchValue()/12)})}
+function ttsApplyPitch(){if(ttsPitchNode)ttsPitchNode.port.postMessage({factor:Math.pow(2,ttsPitchValue()/12)});ttsApplyFx()}
+function ttsBuildImpulse(ctx,hall){const sec=0.4+(hall/100)*3.4,len=Math.floor(ctx.sampleRate*sec),buf=ctx.createBuffer(2,len,ctx.sampleRate);for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let last=0;for(let i=0;i<len;i++){const t=i/len;last=last*0.72+(Math.random()*2-1)*0.28;d[i]=last*Math.pow(1-t,2.4)*1.6}}return buf}
+function ttsApplyFx(){if(!ttsFx||!ttsAudioCtx)return;const t=ttsAudioCtx.currentTime,r=(p,v)=>p.setTargetAtTime(v,t,0.05);r(ttsFx.depth.gain,ttsFxSettings.depth);r(ttsFx.presence.gain,ttsFxSettings.presence);r(ttsFx.wet.gain,Math.pow(ttsFxSettings.reverb/100,1.4)*0.95);r(ttsFx.dry.gain,1-0.32*(ttsFxSettings.reverb/100))}
 // مخرج واحد للقراءة كلها: المصدر ← مغيّر الصوت ← السماعة، بلا مسار موازٍ مزدوج
 function ttsDestination(ctx){
   if(!ttsPitchInput){
     ttsPitchInput=ctx.createGain();
     const comp=ctx.createDynamicsCompressor();
     comp.threshold.value=-12;comp.knee.value=18;comp.ratio.value=4;comp.attack.value=0.004;comp.release.value=0.18;
-    ttsPitchInput.connect(comp);comp.connect(ctx.destination);
-    ttsPitchInput._comp=comp;
+    const depth=ctx.createBiquadFilter();depth.type='lowshelf';depth.frequency.value=180;
+    const presence=ctx.createBiquadFilter();presence.type='peaking';presence.frequency.value=3200;presence.Q.value=0.8;
+    const dry=ctx.createGain(),wet=ctx.createGain(),conv=ctx.createConvolver();conv.buffer=ttsBuildImpulse(ctx,ttsFxSettings.hall);
+    const mix=ctx.createGain();
+    depth.connect(presence);presence.connect(dry);dry.connect(mix);presence.connect(conv);conv.connect(wet);wet.connect(mix);mix.connect(comp);comp.connect(ctx.destination);
+    ttsFx={depth,presence,dry,wet,conv,mix};ttsPitchInput._comp=comp;ttsPitchInput._fxIn=depth;
+    ttsPitchInput.connect(depth);ttsApplyFx();
     if(ctx.audioWorklet&&typeof Blob!=='undefined'){
       const url=URL.createObjectURL(new Blob([TTS_PITCH_SOURCE],{type:'application/javascript'}));
       ctx.audioWorklet.addModule(url).then(()=>{
         ttsPitchNode=new AudioWorkletNode(ctx,'mishkat-pitch',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});
-        ttsPitchInput.disconnect(comp);ttsPitchInput.connect(ttsPitchNode);ttsPitchNode.connect(comp);
+        ttsPitchInput.disconnect(ttsPitchInput._fxIn);ttsPitchInput.connect(ttsPitchNode);ttsPitchNode.connect(ttsPitchInput._fxIn);
         ttsPitchReady=true;ttsApplyPitch();
       }).catch(()=>{const el=$('ttsPitch');if(el){el.disabled=true;el.title='مغيّر الصوت غير متاح في هذا المتصفح'}});
     }else{const el=$('ttsPitch');if(el)el.disabled=true}
@@ -447,9 +456,13 @@ $('ttsPause').onclick=()=>{
 };
 $('ttsStop').onclick=()=>ttsStop(false);
 $('ttsRate').oninput=()=>{$('ttsRateValue').textContent=Number($('ttsRate').value).toFixed(2)+'×';};
-function ttsPitchLabel(){const v=ttsPitchValue();$('ttsPitchValue').textContent=v===0?'طبيعي':(v<0?'أعمق ':'أرفع ')+Math.abs(v).toFixed(2)}
-$('ttsPitch').oninput=()=>{ttsPitchLabel();ttsApplyPitch();try{localStorage.setItem('mishkat-tts-pitch',$('ttsPitch').value)}catch(e){}};
-try{const savedPitch=localStorage.getItem('mishkat-tts-pitch');if(savedPitch!==null&&isFinite(Number(savedPitch)))$('ttsPitch').value=Math.min(5,Math.max(-5,Number(savedPitch)))}catch(e){}
+const TTS_NOTE_NAMES=['دو','دو♯','ري','ري♯','مي','فا','فا♯','صول','صول♯','لا','لا♯','سي'];
+function ttsNoteName(v){const r=Math.round(v),i=((7+r)%12+12)%12,oct=Math.floor((7+r)/12);return TTS_NOTE_NAMES[i]+(oct<0?' أعمق':oct>0?' أعلى':'')}
+function ttsPitchLabel(){const v=ttsPitchValue();$('ttsPitchValue').textContent=ttsNoteName(v)+(v===0?' · طبيعي':' · '+(v>0?'+':'')+v.toFixed(2))}
+function ttsApplyVoicePreset(id){const p=TTS_VOICE_PRESETS[id];if(!p)return;ttsFxSettings={...p};$('ttsPitch').value=p.pitch;$('ttsRate').value=p.rate;$('ttsRateValue').textContent=p.rate.toFixed(2)+'×';ttsPitchLabel();ttsApplyPitch();if(ttsFx&&ttsAudioCtx)ttsFx.conv.buffer=ttsBuildImpulse(ttsAudioCtx,p.hall);try{localStorage.setItem('mishkat-tts-voice-preset',id);localStorage.setItem('mishkat-tts-pitch',String(p.pitch))}catch(e){}}
+$('ttsVoicePreset').onchange=()=>{ttsUnlockAudio();ttsApplyVoicePreset($('ttsVoicePreset').value)};
+$('ttsPitch').oninput=()=>{$('ttsVoicePreset').value='custom';ttsPitchLabel();ttsApplyPitch();try{localStorage.setItem('mishkat-tts-pitch',$('ttsPitch').value)}catch(e){}};
+try{const sp=localStorage.getItem('mishkat-tts-voice-preset');if(sp&&TTS_VOICE_PRESETS[sp]){$('ttsVoicePreset').value=sp;ttsApplyVoicePreset(sp)}else{const savedPitch=localStorage.getItem('mishkat-tts-pitch');if(savedPitch!==null&&isFinite(Number(savedPitch)))$('ttsPitch').value=Math.min(12,Math.max(-12,Number(savedPitch)))}}catch(e){}
 ttsPitchLabel();
 $('ttsRate').onchange=()=>{if((ttsState==='playing'||ttsState==='paused')&&ttsQueue.length){const idx=ttsIndex;const token=++ttsToken;ttsStopAudio();ttsState='playing';ttsIndex=idx;ttsButtons();setTimeout(()=>{if(token===ttsToken&&ttsState==='playing')ttsSpeakHadith(token)},80)}};
 $('ttsVoice').onchange=()=>{try{localStorage.setItem('mishkat-tts-voice',$('ttsVoice').value)}catch(e){}

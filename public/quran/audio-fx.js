@@ -4,12 +4,16 @@
 // فتمرّ التلاوة عبر WebAudio بأمان دون صمت، وتبقى السرعة مستقلة عن طبقة الصوت.
 export const FX_DEFAULTS={preset:"natural",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1,volume:100};
 export const FX_PRESETS={
- natural:{label:"طبيعي",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0},
- mosque:{label:"صدى مسجد",reverb:42,hall:68,pitch:-1,depth:3,presence:1,width:55},
- deep:{label:"مفخّم",reverb:18,hall:40,pitch:-3,depth:6,presence:-1,width:30},
- soft:{label:"ناعم",reverb:24,hall:45,pitch:2.5,depth:-4,presence:2,width:40},
- clarity:{label:"وضوح",reverb:8,hall:30,pitch:0,depth:-2,presence:6,width:20},
+ natural:{label:"طبيعي",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1},
+ grand:{label:"فخم",reverb:28,hall:55,pitch:-5,depth:9,presence:-2,width:45,speed:0.96},
+ sad:{label:"حزين",reverb:58,hall:80,pitch:-4,depth:5,presence:-7,width:35,speed:0.88},
+ calm:{label:"هادئ",reverb:38,hall:60,pitch:-2,depth:3,presence:-4,width:40,speed:0.92},
+ bright:{label:"مشرق",reverb:10,hall:32,pitch:4,depth:-6,presence:9,width:25,speed:1.04},
+ mosque:{label:"صدى مسجد",reverb:65,hall:85,pitch:-3,depth:6,presence:0,width:60,speed:0.95},
 };
+// النغمة الأصلية «صول»، وكل درجة نصف نغمة موسيقية تنقلها لاسمها التالي
+export const NOTE_NAMES=["دو","دو♯","ري","ري♯","مي","فا","فا♯","صول","صول♯","لا","لا♯","سي"];
+export function noteName(pitch){const i=((7+Math.round(pitch))%12+12)%12;const oct=Math.floor((7+Math.round(pitch))/12);return NOTE_NAMES[i]+(oct<0?" أعمق":oct>0?" أعلى":"");}
 const STORE_KEY="mishkat-audio-fx-v1";
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(v)?v:a));
 // مغيّر الصوت: أربعة خطوط تأخير متداخلة بتداخل ناعم (تغيير طبقة حقيقي مستقل عن السرعة).
@@ -20,7 +24,7 @@ class MishkatPitch extends AudioWorkletProcessor{
  constructor(){super();this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.phase=0;
   this.win=6144;this.size=1<<16;this.mask=this.size-1;
   this.buf=[new Float32Array(this.size),new Float32Array(this.size)];this.w=0;
-  this.port.onmessage=e=>{if(e.data&&e.data.factor){this.target=Math.min(1.6,Math.max(0.6,e.data.factor));
+  this.port.onmessage=e=>{if(e.data&&e.data.factor){this.target=Math.min(2,Math.max(0.5,e.data.factor));
    this.wetTarget=Math.abs(this.target-1)<0.0001?0:1;}};}
  process(inputs,outputs){
   const inp=inputs[0],out=outputs[0];if(!inp.length)return true;
@@ -58,7 +62,7 @@ function loadSettings(){
 }
 function sanitize(s){
  const o={...FX_DEFAULTS,...(s||{})};
- o.reverb=clamp(o.reverb,0,100);o.hall=clamp(o.hall,0,100);o.pitch=clamp(o.pitch,-5,5);
+ o.reverb=clamp(o.reverb,0,100);o.hall=clamp(o.hall,0,100);o.pitch=clamp(o.pitch,-12,12);
  o.depth=clamp(o.depth,-12,12);o.presence=clamp(o.presence,-12,12);o.width=clamp(o.width,0,100);
  o.speed=clamp(o.speed,0.5,1.5);o.volume=clamp(o.volume,0,120);
  if(!FX_PRESETS[o.preset])o.preset="custom";
@@ -192,7 +196,7 @@ class AudioFx{
   const sliders=[
    ["reverb","الصدى",0,100,1,"","قوي"],
    ["hall","اتساع الصدى",0,100,1,"قاعة صغيرة","قاعة واسعة"],
-   ["pitch","مغيّر الصوت",-5,5,0.05,"أعمق وأفخم","أرفع وأنحف"],
+   ["pitch","مغيّر الصوت · النغمة",-12,12,0.05,"صول أعمق بأوكتاف","صول أعلى بأوكتاف"],
    ["depth","العمق والدفء",-12,12,1,"أخف","أعمق"],
    ["presence","الحضور والوضوح",-12,12,1,"أنعم","أوضح"],
    ["width","اتساع الستيريو",0,100,1,"","واسع"],
@@ -207,7 +211,7 @@ class AudioFx{
     <label class="fx-item"><span class="fx-row"><span>${label}</span><output id="fx-${key}-val"></output></span>
     <input id="fx-${key}" type="range" min="${min}" max="${max}" step="${step}" aria-label="${label}">
     <span class="fx-ends"><span>${lo}</span><span>${hi}</span></span></label>`).join("")}</div>
-   <p class="fx-note" id="fx-note">مغيّر الصوت يغيّر طبقة الصوت وحدها دون سرعته ودون ازدواج. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p>`;
+   <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.05 دون ازدواج، والأنماط فخم وحزين وهادئ ومشرق مميزة فعلًا بطبقتها وصداها وسرعتها. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p>`;
   anchor.insertAdjacentElement("afterend",panel);
   for(const [key] of sliders){
    const el=document.getElementById("fx-"+key);
@@ -221,7 +225,7 @@ class AudioFx{
 }
 function formatVal(key,v){
  if(key==="speed")return v.toFixed(2).replace(/0$/,"")+"×";
- if(key==="pitch")return v===0?"طبيعية":(v<0?"أعمق ":"أرفع ")+Math.abs(v).toFixed(2);
+ if(key==="pitch")return noteName(v)+(v===0?" · طبيعية":" · "+(v>0?"+":"")+v.toFixed(2));
  if(key==="depth"||key==="presence")return (v>0?"+":"")+v;
  return Math.round(v)+"٪";
 }
