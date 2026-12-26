@@ -61,7 +61,7 @@ function jump(){if(!active)return;const n=Number($('jumpNo').value);if(!Number.i
 $('searchBtn').onclick=search;$('query').onkeydown=e=>{if(e.key==='Enter')search()};$('jumpBtn').onclick=jump;$('jumpNo').onkeydown=e=>{if(e.key==='Enter')jump()};$('prev').onclick=()=>{if(page){page--;draw();scrollTo({top:0,behavior:'smooth'})}};$('next').onclick=()=>{if((page+1)*pageSize<shown.length){page++;draw();scrollTo({top:0,behavior:'smooth'})}};$('fontDown').onclick=()=>{fontSize=Math.max(18,fontSize-2);draw()};$('fontUp').onclick=()=>{fontSize=Math.min(34,fontSize+2);draw()};$('fontReset').onclick=()=>{fontSize=24;draw()};$('savedOnly').onclick=()=>{onlySaved=!onlySaved;search()};$('savedBtn').onclick=()=>{if(!active){openBook('bukhari');setTimeout(()=>{$('savedOnly').click()},100)}else{$('savedOnly').click();$('bookView').scrollIntoView({behavior:'smooth'})}};$('homeBtn').onclick=()=>{$('bookView').classList.add('hide');$('homeView').classList.remove('hide');active=null;document.querySelectorAll('.bookbtn').forEach(x=>x.classList.remove('active'));scrollTo({top:0,behavior:'smooth'})};
 
 // محرك تقارب موضوعي: يستبعد صيغ الأداء والرواية، ثم يقارن المفردات الدالة
-const SIM_STOP=new Set(('من في على عن الى إلى أن ان ما لا لم لن ثم قد هو هي هذا هذه ذلك كان كانت يكون تكون قال قالت يقول قلت به له لها عليه عليها عنهم و ف ب ك يا إن إنما كل بين بعد قبل حتى أو إذا اذا الذي التي الذين اللاتي الذي منكم منا منهم اليه اليها عند لدى حيث إذ قد لقد سوف ليس ليست غير مثل كما صلى وسلم عليه النبي رسول الله ﷺ').split(/\s+/));
+const SIM_STOP=new Set(('من في على عن الى إلى أن ان ما لا لم لن ثم قد هو هي هذا هذه ذلك كان كانت يكون تكون قال قالت يقول قلت به له لها عليه عليها عنهم و ف ب ك يا إن إنما كل بين بعد قبل حتى أو إذا اذا الذي التي الذين اللاتي الذي منكم منا منهم اليه اليها عند لدى حيث إذ قد لقد سوف ليس ليست غير مثل كما صلى وسلم عليه النبي رسول نبي ﷺ').split(/\s+/));
 const SIM_PHRASES=[/صلى\s*الله\s*عليه\s*وسلم/g,/عليه\s*الصلاة\s*والسلام/g,/رضي\s*الله\s*عنه(?:ما)?/g,/حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|نبأنا|سمعت|سمعنا|قال\s+لي|قال\s+لنا/g];
 const SIM_GROUPS=[
 ['الصلاة','صلاة','صلوات','يصلي','مصلين','ركعة','ركعات','سجود','ساجد','سجد','ركوع','يركع','مسجد','اذان','أذان','إقامة','اقامة'],
@@ -85,7 +85,7 @@ const SIM_GROUPS=[
 ['اللسان','لسان','كلام','تكلم','يتكلم','قول','يغتاب','غيبة','نميمة','فحش'],
 ['القلب','قلب','قلوب','إيمان','مؤمن','مؤمنون','كفر','كافر','تقوى','متقي']
 ];
-const SIM_TERM_GROUP=new Map();SIM_GROUPS.forEach((g,i)=>g.forEach(w=>SIM_TERM_GROUP.set(simNorm(w),i)));
+const SIM_TERM_GROUP=new Map();SIM_GROUPS.forEach((g,i)=>g.forEach(w=>simTokens(w).forEach(t=>SIM_TERM_GROUP.set(t,i))));
 function simNorm(s){return s.normalize('NFKD').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/[ؤئ]/g,'ء').replace(/ـ/g,'').toLowerCase()}
 function simTokens(text){let s=simNorm(text);for(const re of SIM_PHRASES)s=s.replace(re,' ');s=s.replace(/[^\u0621-\u064A]+/g,' ');const out=[];for(let w of s.split(/\s+/)){if(w.length<3||SIM_STOP.has(w))continue;w=w.replace(/^(وال|بال|كال|فال|لل|ال|و|ف|ب|ك)/,'').replace(/(يات|ات|ون|ين|ان|ها|هم|هن|كم|نا|ه|ة|ي)$/,'');if(w.length>=3&&!SIM_STOP.has(w))out.push(w)}return out}
 function simProfile(text,df,total){const tokens=simTokens(text),tf=new Map();tokens.forEach(w=>tf.set(w,(tf.get(w)||0)+1));const weights=new Map();for(const [w,n] of tf)weights.set(w,(1+Math.log(n))*Math.log(1+(total+1)/((df.get(w)||0)+1)));const groups=new Set();for(const w of tf.keys()){const g=SIM_TERM_GROUP.get(w);if(g!==undefined)groups.add(g)}return{weights,groups,terms:tf.size}}
