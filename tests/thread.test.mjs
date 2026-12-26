@@ -10,6 +10,16 @@ const read = (rel) => readFileSync(new URL("../" + rel, import.meta.url), "utf8"
 const page = read("thread.html");
 
 assert.ok(page.includes('value="سلخ"'), "المثال الافتراضي ليس سلخ");
+// خيارا النطاق بين مربع الجذر وزر البحث، محددان افتراضيًا.
+const atRoot = page.indexOf('id="root"'), atQuran = page.indexOf('id="inQuran"'),
+  atSunnah = page.indexOf('id="inSunnah"'), atRun = page.indexOf('id="run"');
+assert.ok(atRoot < atQuran && atQuran < atSunnah && atSunnah < atRun, "خيارا النطاق ليسا بين مربع الجذر وزر البحث");
+assert.ok(page.includes("البحث في القرآن") && page.includes("البحث في السنة"), "تسميتا النطاق ناقصتان");
+assert.ok(/id="inQuran" checked/.test(page) && /id="inSunnah" checked/.test(page), "النطاقان غير محددين افتراضيًا");
+assert.ok(page.includes("اختر البحث في القرآن أو السنة أو كليهما"), "رسالة إلغاء الاثنين ناقصة");
+// لا يُحمَّل مصدر غير محدد: تحميل القرآن والدواوين داخل شرطي النطاق.
+assert.ok(/if\(inQuran\)\{[\s\S]*?loadQuran\(\)/.test(page), "القرآن يُحمَّل بلا شرط النطاق");
+assert.ok(/if\(inSunnah\)for\(const b of SunanIntegrity\.BOOKS\)/.test(page), "الدواوين تُحمَّل بلا شرط النطاق");
 assert.ok(page.includes("sunan-integrity.js"), "الصفحة لا تحمل بوابة السلامة");
 assert.ok(page.includes("parseBookChunks"), "الصفحة لا تستخدم تحليل البوابة");
 assert.ok(page.includes("assertBook"), "الصفحة لا تفرض بوابة السلامة");

@@ -19,12 +19,15 @@ a{color:var(--gold);text-decoration:none}button,input{font:inherit}
 .how{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
 .how div{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:13px 15px;color:#c6cec3;font-size:14px}
 .how b{color:var(--gold);display:block;font-size:15px}
-.form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;padding:13px;border:1px solid var(--line);border-radius:15px;background:var(--panel)}
-.form input{min-width:0;background:#0c130e;border:1px solid #35483a;border-radius:10px;color:var(--text);padding:11px 14px;font-size:19px;text-align:center}
+.form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:13px;border:1px solid var(--line);border-radius:15px;background:var(--panel)}
+.form>input{min-width:0;background:#0c130e;border:1px solid #35483a;border-radius:10px;color:var(--text);padding:11px 14px;font-size:19px;text-align:center}
 .form button{background:var(--gold);border:1px solid var(--gold);color:#17170f;border-radius:10px;padding:10px 22px;font-weight:700;cursor:pointer}
 .form button:disabled{opacity:.45;cursor:wait}
+.scopes{display:flex;gap:8px;flex-wrap:wrap}
+.scopes label{display:flex;align-items:center;gap:7px;border:1px solid #35483a;border-radius:10px;background:#0c130e;padding:10px 13px;cursor:pointer;color:#e4dcc8;white-space:nowrap}
+.scopes input{width:18px;height:18px;accent-color:var(--gold);cursor:pointer}
 .status{color:var(--muted);font-size:14px;margin:12px 3px;min-height:26px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0 4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 4px}
 .stat{border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,var(--panel2),#121a15);padding:13px 15px}
 .stat label{display:block;color:var(--muted);font-size:13px}
 .stat strong{display:block;color:var(--gold);font-size:29px;line-height:1.35}
@@ -52,7 +55,7 @@ mark{background:#7d2027;color:#fff1f1;border-radius:4px;padding:0 2px}
 .note{border-right:3px solid #a58a51;background:#1b1e17;color:#b9c0b3;padding:12px 15px;border-radius:8px;font-size:14px;margin:24px 0}
 .empty{border:1px dashed #455747;border-radius:14px;padding:30px 15px;text-align:center;color:var(--muted)}
 footer{margin-top:34px;color:#748278;font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-@media(max-width:700px){.how{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.form{grid-template-columns:1fr}.full{font-size:19px}}
+@media(max-width:700px){.how{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.form{grid-template-columns:1fr}.scopes label{flex:1;justify-content:center}.full{font-size:19px}}
 </style></head>
 <body><div class="wrap">
 <div class="top"><span><a href="./public/quran/">مِشكاة</a> / خيط المعنى</span>
@@ -67,7 +70,11 @@ footer{margin-top:34px;color:#748278;font-size:13px;display:flex;justify-content
 <div><b>٣ ـ اضغط أي عقدة</b>يفتح النص الكامل، وحروف الجذر ملوّنة لتراها بعينك في سياقها.</div>
 </div>
 
-<div class="form"><input id="root" value="سلخ" aria-label="الجذر أو الكلمة" placeholder="اكتب جذرًا مثل: سلخ">
+<div class="form"><input id="root" type="text" value="سلخ" aria-label="الجذر أو الكلمة" placeholder="اكتب جذرًا مثل: سلخ">
+<div class="scopes" role="group" aria-label="نطاق البحث">
+<label><input type="checkbox" id="inQuran" checked> البحث في القرآن</label>
+<label><input type="checkbox" id="inSunnah" checked> البحث في السنة</label>
+</div>
 <button id="run">امشِ بالخيط</button></div>
 <div class="status" id="status" aria-live="polite">جارٍ تجهيز الخيط…</div>
 <div id="out"></div>
@@ -150,13 +157,18 @@ function formsOf(texts,root){
 async function run(){
   const root=norm($("root").value.trim()).replace(/\s+/g,"");
   if(root.length<2){$("status").textContent="اكتب حرفين على الأقل.";return}
+  const inQuran=$("inQuran").checked,inSunnah=$("inSunnah").checked;
+  if(!inQuran&&!inSunnah){$("out").innerHTML="";$("status").textContent="اختر البحث في القرآن أو السنة أو كليهما، ثم اضغط «امشِ بالخيط».";return}
   $("run").disabled=true;$("out").innerHTML="";
   try{
-    $("status").textContent="أقرأ آيات القرآن برواية حفص…";
-    const q=await loadQuran();
-    const verses=findVerses(q,root);
+    let verses=[];
+    if(inQuran){
+      $("status").textContent="أقرأ آيات القرآن برواية حفص…";
+      const q=await loadQuran();
+      verses=findVerses(q,root);
+    }
     const hadith=[];const perBook=[];
-    for(const b of SunanIntegrity.BOOKS){
+    if(inSunnah)for(const b of SunanIntegrity.BOOKS){
       $("status").textContent="أمرّر "+b.name+" على بوابة سلامة البيانات وأبحث فيه عن «"+root+"»…";
       const rows=await loadBook(b);
       const hits=rows.filter(r=>norm(r.text).includes(root));
@@ -164,25 +176,28 @@ async function run(){
       hits.forEach(h=>hadith.push({book:b.name,id:h.id,text:h.text}));
     }
     const booksWith=perBook.filter(x=>x.hits.length).length;
-    const shared=sharedWords(verses,hadith,root);
+    const shared=(inQuran&&inSunnah)?sharedWords(verses,hadith,root):[];
     const forms=formsOf([...verses.map(v=>v.text),...hadith.map(h=>h.text)],root);
-    $("status").textContent="اكتمل الخيط: "+verses.length+" آية و"+hadith.length+" حديثًا في "+booksWith+" من الدواوين التسعة.";
+    $("status").textContent=inQuran&&inSunnah
+      ?"اكتمل الخيط: "+verses.length+" آية و"+hadith.length+" حديثًا في "+booksWith+" من الدواوين التسعة."
+      :inQuran?"اكتمل الخيط في القرآن: "+verses.length+" آية."
+      :"اكتمل الخيط في السنة: "+hadith.length+" حديثًا في "+booksWith+" من الدواوين التسعة.";
     let html='<div class="stats">'
-      +'<div class="stat"><label>آيات وردت فيها</label><strong>'+verses.length+'</strong></div>'
-      +'<div class="stat"><label>أحاديث وردت فيها</label><strong>'+hadith.length+'</strong></div>'
-      +'<div class="stat"><label>دواوين ظهرت فيها</label><strong>'+booksWith+' / 9</strong></div>'
+      +(inQuran?'<div class="stat"><label>آيات وردت فيها</label><strong>'+verses.length+'</strong></div>':"")
+      +(inSunnah?'<div class="stat"><label>أحاديث وردت فيها</label><strong>'+hadith.length+'</strong></div>'
+        +'<div class="stat"><label>دواوين ظهرت فيها</label><strong>'+booksWith+' / 9</strong></div>':"")
       +'<div class="stat"><label>صيغ وردت بها</label><strong>'+forms.length+'</strong></div></div>';
-    if(forms.length)html+='<h2 class="sec">الصيغ التي وردت بها</h2><p class="sub">كما ظهرت في النصوص نفسها، قرآنًا وحديثًا.</p><div class="chips">'
+    if(forms.length)html+='<h2 class="sec">الصيغ التي وردت بها</h2><p class="sub">كما ظهرت في النصوص المحددة نفسها.</p><div class="chips">'
       +forms.map(f=>'<span class="chip">'+esc(f)+'</span>').join("")+"</div>";
     if(shared.length)html+='<h2 class="sec">ألفاظ مشتركة بين الآيات والأحاديث</h2><p class="sub">كلمات ظهرت في آيات الخيط وتكررت في أحاديثه؛ الرقم عدد الأحاديث التي ظهرت فيها. هي جسر لفظي للنظر، لا حكم باتحاد المعنى.</p><div class="chips">'
       +shared.map(([w,n])=>'<span class="chip">'+esc(w)+' <small>'+n+'</small></span>').join("")+"</div>";
-    html+='<h2 class="sec">الخيط في القرآن</h2><p class="sub">بترتيب المصحف. اضغط أي عقدة لفتح الآية كاملة.</p>';
+    if(inQuran){html+='<h2 class="sec">الخيط في القرآن</h2><p class="sub">بترتيب المصحف. اضغط أي عقدة لفتح الآية كاملة.</p>';
     if(!verses.length)html+='<div class="empty">لا آية فيها حروف «'+esc(root)+'» متتابعة.</div>';
     else html+='<div class="thread">'+verses.map(v=>
       '<div class="node"><details><summary><span class="head"><span>سورة '+esc(v.surah)+' · الآية '+v.ayah+'</span><span class="kind">قرآن · حفص</span></span>'
       +'<span class="snippet">'+snippet(v.text,root)+'</span><span class="open-hint">اضغط لفتح الآية كاملة</span></summary>'
-      +'<div class="full">'+paint(v.text,root)+' ﴿'+v.ayah+'﴾</div></details></div>').join("")+"</div>";
-    html+='<h2 class="sec">الخيط في السنن</h2><p class="sub">مرتبة بالدواوين التسعة ثم برقم الحديث. اضغط أي عقدة لفتح الحديث كاملًا بسنده كما في المصدر.</p>';
+      +'<div class="full">'+paint(v.text,root)+' ﴿'+v.ayah+'﴾</div></details></div>').join("")+"</div>";}
+    if(inSunnah){html+='<h2 class="sec">الخيط في السنن</h2><p class="sub">مرتبة بالدواوين التسعة ثم برقم الحديث. اضغط أي عقدة لفتح الحديث كاملًا بسنده كما في المصدر.</p>';
     if(!hadith.length)html+='<div class="empty">لا حديث فيه حروف «'+esc(root)+'» متتابعة في الدواوين التسعة.</div>';
     for(const {book,hits} of perBook){
       if(!hits.length)continue;
@@ -190,7 +205,7 @@ async function run(){
         +hits.map(h=>'<div class="node hadith"><details><summary><span class="head"><span>'+esc(book.name)+' · حديث '+h.id+'</span><span class="kind">حديث</span></span>'
           +'<span class="snippet">'+snippet(h.text,root)+'</span><span class="open-hint">اضغط لفتح الحديث كاملًا</span></summary>'
           +'<div class="full">'+paint(h.text,root)+'</div></details></div>').join("")+"</div>";
-    }
+    }}
     $("out").innerHTML=html;
   }catch(e){
     $("status").textContent="تعذر إكمال الخيط: "+e.message;
