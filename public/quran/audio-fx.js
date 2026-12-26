@@ -188,20 +188,24 @@ class AudioFx{
 .fx-item .fx-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .fx-item output{color:#f0e9db;font-weight:600;font-size:12px;white-space:nowrap}
 .fx-item input[type=range]{width:100%;accent-color:#b99a5e;height:28px;cursor:pointer}
+.fx-stepper{display:flex;align-items:center;gap:6px;direction:ltr}
+.fx-stepper input{flex:1;min-width:0}
+.fx-step{flex:0 0 34px;height:34px;border:1px solid #6f5d3c;border-radius:10px;background:#2a2f24;color:#e4c77f;font:700 18px/1 sans-serif;cursor:pointer;touch-action:manipulation}
+.fx-step:active{background:#a98b54;color:#171811}
 .fx-ends{display:flex;justify-content:space-between;color:#8f897a;font-size:10px;font-weight:500}
 .audio-fx .fx-note{margin:10px 0 0;color:#8f897a;font-size:11px;line-height:1.8}
 @media(max-width:760px){.fx-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fx-presets{margin-inline-start:0;width:100%}.fx-preset{flex:1}}
 @media(max-width:420px){.audio-fx{padding:12px}.fx-grid{gap:10px 12px}}`;
   document.head.appendChild(style);
   const sliders=[
-   ["reverb","الصدى",0,100,1,"","قوي"],
-   ["hall","اتساع الصدى",0,100,1,"قاعة صغيرة","قاعة واسعة"],
-   ["pitch","مغيّر الصوت · النغمة",-12,12,0.05,"صول أعمق بأوكتاف","صول أعلى بأوكتاف"],
-   ["depth","العمق والدفء",-12,12,1,"أخف","أعمق"],
-   ["presence","الحضور والوضوح",-12,12,1,"أنعم","أوضح"],
-   ["width","اتساع الستيريو",0,100,1,"","واسع"],
-   ["speed","السرعة",0.5,1.5,0.05,"أبطأ","أسرع"],
-   ["volume","مستوى الصوت",0,120,1,"",""],
+   ["reverb","الصدى",0,100,0.1,"","قوي"],
+   ["hall","اتساع الصدى",0,100,0.1,"قاعة صغيرة","قاعة واسعة"],
+   ["pitch","مغيّر الصوت · النغمة",-12,12,0.01,"صول أعمق بأوكتاف","صول أعلى بأوكتاف"],
+   ["depth","العمق والدفء",-12,12,0.05,"أخف","أعمق"],
+   ["presence","الحضور والوضوح",-12,12,0.05,"أنعم","أوضح"],
+   ["width","اتساع الستيريو",0,100,0.1,"","واسع"],
+   ["speed","السرعة",0.5,1.5,0.01,"أبطأ","أسرع"],
+   ["volume","مستوى الصوت",0,120,0.1,"",""],
   ];
   const panel=document.createElement("section");
   panel.id="audio-fx-panel";panel.className="audio-fx";panel.setAttribute("aria-label","ضبط صوت التلاوة");
@@ -209,14 +213,23 @@ class AudioFx{
    <span class="fx-presets">${Object.entries(FX_PRESETS).map(([id,p])=>`<button type="button" class="fx-preset" data-preset="${id}">${p.label}</button>`).join("")}<button type="button" class="fx-reset" id="fx-reset">إعادة الضبط</button></span></div>
    <div class="fx-grid">${sliders.map(([key,label,min,max,step,lo,hi])=>`
     <label class="fx-item"><span class="fx-row"><span>${label}</span><output id="fx-${key}-val"></output></span>
-    <input id="fx-${key}" type="range" min="${min}" max="${max}" step="${step}" aria-label="${label}">
+    <span class="fx-stepper"><button type="button" class="fx-step" data-fx-step="${key}" data-dir="-1" aria-label="تخفيض ${label} بدقة">−</button><input id="fx-${key}" type="range" min="${min}" max="${max}" step="${step}" aria-label="${label}"><button type="button" class="fx-step" data-fx-step="${key}" data-dir="1" aria-label="رفع ${label} بدقة">+</button></span>
     <span class="fx-ends"><span>${lo}</span><span>${hi}</span></span></label>`).join("")}</div>
-   <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.05 دون ازدواج، والأنماط فخم وحزين وهادئ ومشرق مميزة فعلًا بطبقتها وصداها وسرعتها. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p>`;
+   <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.01 وبزري + و− دقيقين دون قفز ودون ازدواج، والأنماط فخم وحزين وهادئ ومشرق مميزة فعلًا بطبقتها وصداها وسرعتها. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p>`;
   anchor.insertAdjacentElement("afterend",panel);
   for(const [key] of sliders){
    const el=document.getElementById("fx-"+key);
    el.addEventListener("input",()=>{this.ensure();this.set(key,Number(el.value));});
   }
+  panel.querySelectorAll("[data-fx-step]").forEach(btn=>{
+   const stepOnce=()=>{const el=document.getElementById("fx-"+btn.dataset.fxStep);if(!el||el.disabled)return;this.ensure();
+    const step=Number(el.step)||0.01,next=Math.min(Number(el.max),Math.max(Number(el.min),Math.round((Number(el.value)+Number(btn.dataset.dir)*step)*10000)/10000));
+    el.value=next;this.set(btn.dataset.fxStep,next);};
+   let timer=null,delay=null;
+   btn.addEventListener("click",stepOnce);
+   btn.addEventListener("pointerdown",()=>{delay=setTimeout(()=>{timer=setInterval(stepOnce,90);},450);});
+   ["pointerup","pointerleave","pointercancel"].forEach(ev=>btn.addEventListener(ev,()=>{clearTimeout(delay);clearInterval(timer);}));
+  });
   panel.querySelectorAll(".fx-preset").forEach(b=>b.addEventListener("click",()=>{this.ensure();this.applyPreset(b.dataset.preset);}));
   document.getElementById("fx-reset").addEventListener("click",()=>{this.ensure();this.reset();});
   this.syncPanel();
@@ -226,7 +239,7 @@ class AudioFx{
 function formatVal(key,v){
  if(key==="speed")return v.toFixed(2).replace(/0$/,"")+"×";
  if(key==="pitch")return noteName(v)+(v===0?" · طبيعية":" · "+(v>0?"+":"")+v.toFixed(2));
- if(key==="depth"||key==="presence")return (v>0?"+":"")+v;
- return Math.round(v)+"٪";
+ if(key==="depth"||key==="presence")return (v>0?"+":"")+v.toFixed(2);
+ return v.toFixed(1)+"٪";
 }
 export const audioFx=new AudioFx();
