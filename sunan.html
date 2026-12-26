@@ -165,14 +165,20 @@ async function ttsLoadEngine(){
 }
 async function ttsDiacritize(text){
  if(!ttsTashkeel){
-   ttsSetStatus('جارٍ تجهيز مشكّل النص للصوت الرجالي…');
+   ttsSetStatus('جارٍ تجهيز التشكيل العربي للصوت…');
    const [ortMod,g2p]=await Promise.all([
-     import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs'),
+     import('https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.min.mjs'),
      import('https://cdn.jsdelivr.net/npm/nutuq@0.1.1/voices/kareem/web/kareem-g2p.js')
    ]);
+   // لا نفرض WebGPU؛ نهيئ WASM أولاً ليتوافق مع متصفحات أندرويد التي لا تدعمه.
+   if(ortMod.env&&ortMod.env.wasm){
+     ortMod.env.wasm.numThreads=1;
+     ortMod.env.wasm.proxy=false;
+     ortMod.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+   }
    ttsTashkeel=await g2p.Tashkeel.create(ortMod,'https://huggingface.co/nutuq-tts/piper-ar_JO-kareem-medium-ONNX/resolve/main/onnx/tashkeel/');
  }
- return ttsTashkeel.diacritize(text,{lettersOnly:true});
+ return ttsTashkeel.diacritize(String(text||''),{lettersOnly:true});
 }
 // ضبط نطق لفظ الجلالة والصلاة على النبي ﷺ قبل القراءة (النص المعروض لا يتغير):
 // المشكّل يخرج «اللَّهِ» صحيحة الرسم، لكن المحوّل الصوتي كان ينطقها بثلاث لامات وألف قصيرة وهمزة قطع
@@ -254,7 +260,12 @@ async function ttsSpeakText(token,text){
    const voice=await ttsLoadKareemVoice();
    if(token!==ttsToken)return false;
    const plain=String(text||'').replace(/ﷺ/g,'صلى الله عليه وسلم').replace(/ﷻ/g,'الله عز وجل').replace(/﷽/g,'بسم الله الرحمن الرحيم');
-   const chunks=ttsSplit(plain);let pending=null;
+   const sourceChunks=ttsSplit(plain),chunks=[];let pending=null;
+   // تشكيل كل مقطع قبل إرساله إلى كريم؛ النص الأصلي المعروض في الصفحة لا يتغير.
+   for(const part of sourceChunks){
+     if(token!==ttsToken)return false;
+     chunks.push(await ttsDiacritize(part));
+   }
    for(let i=0;i<chunks.length;i++){
      if(token!==ttsToken)return false;
      const result=pending?await pending:await voice.synthesize(chunks[i],{speed});pending=null;
