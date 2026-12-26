@@ -3,8 +3,8 @@
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
-import {audioFx} from "./audio-fx.js?v=20261227-video3";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "./recitation.js?v=20261227-video3";
+import {audioFx} from "./audio-fx.js?v=20261227-video4";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "./recitation.js?v=20261227-video4";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];
@@ -292,13 +292,13 @@ function status(t){const el=$("video-status");if(el)el.textContent=t;}
 async function prepareAudio(rec,surah,from,to,onProgress){
  const ctx=audioFx.context;
  if(rec.folder){
-  const buffers=[];
-  for(let a=from;a<=to;a++){
-   onProgress(`جارٍ تحميل صوت الآية ${a} من ${to}…`);
+  onProgress(`جارٍ تحميل صوت الآيات ${from} إلى ${to} دفعة واحدة…`);
+  const buffers=await Promise.all(Array.from({length:to-from+1},async(_,i)=>{
+   const a=from+i;
    const res=await fetch(ayahAudioUrl(rec.folder,surah,a));
    if(!res.ok)throw new Error("audio "+a);
-   buffers.push(await ctx.decodeAudioData(await res.arrayBuffer()));
-  }
+   return ctx.decodeAudioData(await res.arrayBuffer());
+  }));
   const segments=buildSegments(buffers.map(b=>b.duration),from);
   return {buffers,segments,total:segments[segments.length-1].end,offset:0};
  }
@@ -349,7 +349,7 @@ async function createVideo(){
   const quality=Number($("video-quality")?.value)||720;const dims=videoDimensions(quality);
   const canvas=document.createElement("canvas");canvas.width=dims.width;canvas.height=dims.height;
   const ctx2d=canvas.getContext("2d");
-  const stream=canvas.captureStream(30);
+  const stream=canvas.captureStream(15);
   const audioStream=audioFx.recordStream();
   if(audioStream)for(const track of audioStream.getAudioTracks())stream.addTrack(track);
   const mime=pickMimeType(c=>MediaRecorder.isTypeSupported(c));
@@ -358,7 +358,18 @@ async function createVideo(){
   const stopped=new Promise(r=>recorder.onstop=r);
   // تشغيل الصوت عبر مضبط الصوت نفسه فيُسجَّل بالتعديلات المفعلة
   const gain=audioFx.context.createGain();audioFx.connectSource(gain);
-  const t0=audioFx.context.currentTime+0.25;
+  // إطارات الآيات مرسومة مسبقًا مرة واحدة، فلا إعادة رسم للخلفية كل إطار
+  const frameCache=prep.segments.map(seg=>{
+   const c=document.createElement("canvas");c.width=dims.width;c.height=dims.height;
+   const isBasmala=seg.ayah===0;
+   drawFrame(c.getContext("2d"),{bg:selectedBg,surahLabel:label,
+    ayah:isBasmala?"بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ":ayahText(data,surah,seg.ayah),
+    ayahLabel:isBasmala?"البسملة":"الآية "+seg.ayah,
+    reciterName:rec.name,progress:0,width:dims.width,height:dims.height});
+   return c;
+  });
+  audioFx.setRecordingMute(true); // لا صوت في الخلفية أثناء الإنشاء
+  const t0=audioFx.context.currentTime+0.1;
   if(rec.folder){
    prep.buffers.forEach((buf,i)=>{
     const src=audioFx.context.createBufferSource();src.buffer=buf;src.playbackRate.value=speed;
@@ -373,18 +384,17 @@ async function createVideo(){
   await new Promise(resolve=>{
    const draw=()=>{
     if(creating.cancelled){resolve();return;}
-    const elapsed=(performance.now()-startedAt)/1000-0.25;
+    const elapsed=(performance.now()-startedAt)/1000-0.1;
     const pos=Math.max(0,elapsed*speed);
     const seg=prep.segments.find(s=>pos>=s.start&&pos<s.end)||prep.segments[prep.segments.length-1];
     const isBasmala=seg.ayah===0;
-    drawFrame(ctx2d,{bg:selectedBg,surahLabel:label,
-     ayah:isBasmala?"بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ":ayahText(data,surah,seg.ayah),
-     ayahLabel:isBasmala?"البسملة":"الآية "+seg.ayah,
-     reciterName:rec.name,progress:pos/prep.total,width:dims.width,height:dims.height});
+    ctx2d.drawImage(frameCache[prep.segments.indexOf(seg)],0,0);
+    const kk=dims.width/720;
+    ctx2d.fillStyle="#e4c77f";ctx2d.fillRect(0,dims.height-10*kk,dims.width*Math.min(1,pos/prep.total),10*kk);
     const pct=Math.min(100,Math.round(elapsed/totalSec*100));
-    status(`جارٍ إنشاء الفيديو… ${pct}٪ · الآية ${isBasmala?"البسملة":seg.ayah} · أبقِ الصفحة مفتوحة حتى ينتهي.`);
+    status(`جارٍ إنشاء الفيديو بصمت… ${pct}٪ · الآية ${isBasmala?"البسملة":seg.ayah} · الصوت يُسجَّل داخل الفيديو ولا يعمل في الخلفية · أبقِ الصفحة مفتوحة حتى ينتهي.`);
     const bar=$("video-progress");if(bar)bar.value=pct;
-    if(elapsed>=totalSec+0.35){resolve();return;}
+    if(elapsed>=totalSec+0.15){resolve();return;}
     requestAnimationFrame(draw);
    };
    draw();
@@ -408,6 +418,7 @@ async function createVideo(){
   if(e.message==="cancelled")status("أُلغي إنشاء الفيديو.");
   else status(/[\u0600-\u06FF]/.test(e.message)?e.message:"تعذر إنشاء الفيديو، تحقق من الاتصال وجرّب نطاق آيات أقصر أو قارئًا آخر. ("+(e.name||"")+": "+e.message+")");
  }finally{
+  audioFx.setRecordingMute(false);
   creating=null;createBtn.disabled=false;cancelBtn.hidden=true;
   const bar=$("video-progress");if(bar)bar.value=0;
  }

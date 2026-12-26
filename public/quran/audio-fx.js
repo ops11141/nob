@@ -141,6 +141,14 @@ class AudioFx{
   if(!this.recDest){this.recDest=this.ctx.createMediaStreamDestination();this.analyser.connect(this.recDest);}
   return this.recDest.stream;
  }
+ // كتم السماعة أثناء إنشاء الفيديو: الصوت يُسجَّل في الفيديو ولا يعمل في الخلفية
+ setRecordingMute(on){
+  if(!this.ctx||!this.analyser)return;
+  try{
+   if(on&&!this.recMuted){this.analyser.disconnect(this.ctx.destination);this.recMuted=true;}
+   else if(!on&&this.recMuted){this.analyser.connect(this.ctx.destination);this.recMuted=false;}
+  }catch(e){}
+ }
  setElementVolume(el,v){
   const g=el&&this.routed.get(el);
   if(g&&this.ctx)g.gain.setTargetAtTime(v,this.ctx.currentTime,0.03);
