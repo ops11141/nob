@@ -74,27 +74,22 @@ assert.throws(
   /غير مغلقة/
 );
 
-// 4) صفحة السنن تستخدم البوابة لكل كتاب، لا للمسند وحده،
-//    ولا تكتفي بتحذير في وحدة التحكم.
-const sunan = read("sunan.html");
-assert.match(sunan, /sunan-integrity\.js\?v=/, "الصفحة لا تحمّل وحدة البوابة");
-assert.match(sunan, /BOOKS=SunanIntegrity\.BOOKS/, "الصفحة لا تستخدم فهرس البوابة");
-assert.match(sunan, /SunanIntegrity\.parseBookChunks\(b,texts\)/,
-  "الصفحة لا تجمّع الأجزاء بطريقة البوابة");
-assert.match(sunan, /SunanIntegrity\.assertBook\(b,rows\)/,
-  "الصفحة لا تفرض البوابة عند تحميل كل كتاب");
-assert.doesNotMatch(sunan, /b\.id==='ahmad'/, "بقي فحص خاص بالمسند وحده");
-assert.doesNotMatch(sunan, /console\.warn\('تدقيق بيانات/, "بقي تحذير صامت بدل البوابة");
-
-// 5) المستكشف والعالم والمختبر يستخدمون البوابة نفسها،
-//    ولا يحلّل أيٌّ منها أجزاء البايت منفصلة (الخلل القديم).
-for (const page of ["smart.html", "world.html", "research.html"]) {
+// 4) الصفحات تبحث في الفهرس المضغوط عبر عامل يفرض البوابة،
+//    ولا تحلّل أي صفحة أجزاء البايت منفصلة (الخلل القديم).
+const worker = read("search-worker.js");
+assert.match(worker, /importScripts\("\.\/sunan-integrity\.js/,
+  "عامل البحث لا يحمّل وحدة البوابة");
+assert.match(worker, /SunanIntegrity\.assertBook\(gateBook, rows\)/,
+  "عامل البحث لا يفرض البوابة عند تحميل كل كتاب");
+assert.doesNotMatch(worker, /data\/hadith\/books/,
+  "عامل البحث ما زال يحمّل ملفات CSV");
+for (const page of ["sunan.html", "smart.html", "world.html", "research.html", "thread.html"]) {
   const html = read(page);
-  assert.match(html, /sunan-integrity\.js\?v=/, page + " لا تحمّل وحدة البوابة");
-  assert.match(html, /BOOKS=SunanIntegrity\.BOOKS/, page + " لا تستخدم فهرس البوابة");
-  assert.match(html, /SunanIntegrity\.parseBookChunks\(/, page + " لا تجمّع الأجزاء بطريقة البوابة");
-  assert.match(html, /SunanIntegrity\.assertBook\(/, page + " لا تفرض البوابة عند تحميل كل كتاب");
+  assert.match(html, /fast-search\.js\?v=/, page + " لا تحمّل وحدة البحث السريع");
+  assert.match(html, /MishkatFastSearch\./, page + " لا تستخدم البحث السريع");
   assert.doesNotMatch(html, /function parseCSV\(/, page + " بقي فيها محلل CSV محلي");
+  assert.doesNotMatch(html, /fetch\([^)]*data\/hadith\/books/,
+    page + " ما زالت تجلب ملفات الدواوين");
 }
 
 console.log("بوابة سلامة الدواوين التسعة: ناجحة (62,169 سجلًا)");

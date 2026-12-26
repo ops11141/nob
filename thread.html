@@ -85,6 +85,7 @@ footer{margin-top:34px;color:#748278;font-size:13px;display:flex;justify-content
 </div>
 
 <script src="./sunan-integrity.js?v=20261226-1"></script>
+<script src="./fast-search.js?v=20261226-fast1"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -106,35 +107,12 @@ function snippet(text,root){
   const a=Math.max(0,at-9),z=Math.min(words.length,at+10);
   return (a>0?"… ":"")+paint(words.slice(a,z).join(" "),root)+(z<words.length?" …":"");
 }
-async function loadQuran(){
-  if(quran)return quran;
-  const r=await fetch("./public/quran/data/editions/hafs.json");
-  if(!r.ok)throw Error("تعذر تحميل نص القرآن");
-  quran=await r.json();return quran;
-}
-function findVerses(q,root){
-  const starts=q.ayah_starts,out=[];
-  for(let i=0;i<starts.length;i++){
-    const a=starts[i],z=i+1<starts.length?starts[i+1]:q.words.length;
-    const words=q.words.slice(a,z);
-    if(!words.some(w=>norm(w).includes(root)))continue;
-    let surah=q.surahs[0];
-    for(const s of q.surahs){if(s.first_ayah<=i)surah=s;else break}
-    out.push({surah:surah.name_ar.replace(/[ً-ٰٟ]/g,""),surahNo:surah.number,ayah:i-surah.first_ayah+1,text:words.join(" ")});
-  }
-  return out;
-}
 async function loadBook(b){
   if(bookCache[b.id])return bookCache[b.id];
-  const texts=await Promise.all(b.files.map(async f=>{
-    const r=await fetch("./data/hadith/books/"+f);
-    if(!r.ok)throw Error("تعذر تحميل ملف "+f);
-    return r.text();
-  }));
-  const rows=SunanIntegrity.parseBookChunks(b,texts);
-  SunanIntegrity.assertBook(b,rows);
+  const rows=await MishkatFastSearch.loadBook(b.id,{channel:'thread-load'});
   bookCache[b.id]=rows;return rows;
 }
+
 function tokens(text,root){
   return norm(text).replace(/[^\u0621-\u064A\s]/g," ").split(/\s+/)
     .filter(w=>w.length>=3&&!STOP.has(w)&&!w.includes(root));
@@ -163,17 +141,19 @@ async function run(){
   try{
     let verses=[];
     if(inQuran){
-      $("status").textContent="أقرأ آيات القرآن برواية حفص…";
-      const q=await loadQuran();
-      verses=findVerses(q,root);
+      $("status").textContent="أبحث في آيات القرآن برواية حفص داخل عامل خلفي…";
+      const found=await MishkatFastSearch.searchQuran({query:root,mode:'root'},{channel:'thread-quran'});
+      verses=found.verses.map(v=>({surah:v.surah.replace(/[ً-ٰٟ]/g,""),surahNo:v.surahNumber,ayah:v.ayah,text:v.text}));
     }
     const hadith=[];const perBook=[];
-    if(inSunnah)for(const b of SunanIntegrity.BOOKS){
-      $("status").textContent="أمرّر "+b.name+" على بوابة سلامة البيانات وأبحث فيه عن «"+root+"»…";
-      const rows=await loadBook(b);
-      const hits=rows.filter(r=>norm(r.text).includes(root));
-      perBook.push({book:b,hits});
-      hits.forEach(h=>hadith.push({book:b.name,id:h.id,text:h.text}));
+    if(inSunnah){
+      $("status").textContent="أبحث عن «"+root+"» في فهرس الدواوين التسعة المضغوط…";
+      const result=await MishkatFastSearch.searchSunnah({query:root,mode:'root'},{channel:'thread-sunnah'});
+      for(const group of result.perBook){
+        const book=SunanIntegrity.BOOKS.find(b=>b.id===group.bookId);
+        perBook.push({book:book,hits:group.hits});
+        group.hits.forEach(h=>hadith.push({book:book.name,id:h.id,text:h.text}));
+      }
     }
     const booksWith=perBook.filter(x=>x.hits.length).length;
     const shared=(inQuran&&inSunnah)?sharedWords(verses,hadith,root):[];
@@ -208,7 +188,7 @@ async function run(){
     }}
     $("out").innerHTML=html;
   }catch(e){
-    $("status").textContent="تعذر إكمال الخيط: "+e.message;
+    $("status").textContent=e.name==="AbortError"?"أُلغي البحث.":"تعذر إكمال الخيط: "+e.message;
   }finally{$("run").disabled=false}
 }
 $("run").addEventListener("click",run);

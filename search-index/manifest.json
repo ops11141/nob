@@ -1,0 +1,94 @@
+{
+ "version": "20261226-fast1",
+ "total": 62169,
+ "packSize": 250,
+ "books": [
+  {
+   "id": "bukhari",
+   "name": "صحيح البخاري",
+   "count": 7008,
+   "offset": 0,
+   "packs": 29,
+   "unparsedMatn": 3939
+  },
+  {
+   "id": "muslim",
+   "name": "صحيح مسلم",
+   "count": 5362,
+   "offset": 7008,
+   "packs": 22,
+   "unparsedMatn": 2494
+  },
+  {
+   "id": "abudawud",
+   "name": "سنن أبي داود",
+   "count": 4590,
+   "offset": 12370,
+   "packs": 19,
+   "unparsedMatn": 2523
+  },
+  {
+   "id": "tirmidhi",
+   "name": "جامع الترمذي",
+   "count": 3891,
+   "offset": 16960,
+   "packs": 16,
+   "unparsedMatn": 1666
+  },
+  {
+   "id": "nasai",
+   "name": "سنن النسائي",
+   "count": 5662,
+   "offset": 20851,
+   "packs": 23,
+   "unparsedMatn": 3342
+  },
+  {
+   "id": "ibnmajah",
+   "name": "سنن ابن ماجه",
+   "count": 4332,
+   "offset": 26513,
+   "packs": 18,
+   "unparsedMatn": 2008
+  },
+  {
+   "id": "malik",
+   "name": "موطأ مالك",
+   "count": 1594,
+   "offset": 30845,
+   "packs": 7,
+   "unparsedMatn": 1155
+  },
+  {
+   "id": "darimi",
+   "name": "سنن الدارمي",
+   "count": 3367,
+   "offset": 32439,
+   "packs": 14,
+   "unparsedMatn": 2299
+  },
+  {
+   "id": "ahmad",
+   "name": "مسند الإمام أحمد",
+   "count": 26363,
+   "offset": 35806,
+   "packs": 106,
+   "unparsedMatn": 26363
+  }
+ ],
+ "vocab": {
+  "file": "vocab.b64",
+  "count": 82203,
+  "bytes": 187724
+ },
+ "postings": {
+  "shards": 16,
+  "tokensPerShard": 5138,
+  "bytes": 3385016
+ },
+ "quran": {
+  "file": "quran.b64",
+  "verses": 6236,
+  "bytes": 380980
+ }
+}

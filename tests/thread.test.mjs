@@ -18,12 +18,10 @@ assert.ok(page.includes("البحث في القرآن") && page.includes("الب
 assert.ok(/id="inQuran" checked/.test(page) && /id="inSunnah" checked/.test(page), "النطاقان غير محددين افتراضيًا");
 assert.ok(page.includes("اختر البحث في القرآن أو السنة أو كليهما"), "رسالة إلغاء الاثنين ناقصة");
 // لا يُحمَّل مصدر غير محدد: تحميل القرآن والدواوين داخل شرطي النطاق.
-assert.ok(/if\(inQuran\)\{[\s\S]*?loadQuran\(\)/.test(page), "القرآن يُحمَّل بلا شرط النطاق");
-assert.ok(/if\(inSunnah\)for\(const b of SunanIntegrity\.BOOKS\)/.test(page), "الدواوين تُحمَّل بلا شرط النطاق");
-assert.ok(page.includes("sunan-integrity.js"), "الصفحة لا تحمل بوابة السلامة");
-assert.ok(page.includes("parseBookChunks"), "الصفحة لا تستخدم تحليل البوابة");
-assert.ok(page.includes("assertBook"), "الصفحة لا تفرض بوابة السلامة");
-assert.ok(page.includes("editions/hafs.json"), "الصفحة لا تقرأ نص حفص");
+assert.ok(/if\(inQuran\)\{[\s\S]*?searchQuran/.test(page), "القرآن يُبحث بلا شرط النطاق");
+assert.ok(/if\(inSunnah\)\{[\s\S]*?searchSunnah/.test(page), "السنة تُبحث بلا شرط النطاق");
+assert.ok(page.includes("fast-search.js"), "الصفحة لا تحمل وحدة البحث السريع");
+assert.ok(page.includes("MishkatFastSearch"), "الصفحة لا تستخدم عامل البحث");
 assert.ok(!/حكم الحديث|درجة الحديث:/.test(page), "الصفحة تعرض درجة بلا مصدر");
 
 const norm = (s) => String(s || "")

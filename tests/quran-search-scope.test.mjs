@@ -23,10 +23,11 @@ assert.ok(app.includes("اختر البحث في القرآن أو السنة أ
 assert.ok(/if\(inQuran\)quranMatches=await renderQuranSearch/.test(app), "القرآن يُبحث بلا شرط النطاق");
 assert.ok(/if\(inSunnah\)\{\s*try\{perBook=await renderSunnahSearch/.test(app), "السنة تُبحث بلا شرط النطاق");
 
-// نتائج السنة من الدواوين التسعة عبر بوابة السلامة، موثقة بالكتاب والرقم.
-assert.ok(app.includes("../../sunan-integrity.js"), "صفحة القرآن لا تحمل بوابة سلامة السنن");
-assert.ok(app.includes("parseBookChunks") && app.includes("assertBook"), "بوابة السلامة غير مفروضة");
-assert.ok(app.includes("../../data/hadith/books/"), "مسار ملفات الدواوين ناقص");
+// نتائج السنة من فهرس الدواوين التسعة المضغوط عبر عامل يفرض بوابة
+// السلامة، موثقة بالكتاب والرقم، دون تحميل ملفات الدواوين.
+assert.ok(app.includes("../../fast-search.js"), "صفحة القرآن لا تحمل وحدة البحث السريع");
+assert.ok(app.includes("searchSunnah"), "بحث السنة لا يمر بالعامل");
+assert.ok(!app.includes("data/hadith/books"), "صفحة القرآن ما زالت تجلب ملفات الدواوين");
 assert.ok(app.includes('book.name+" · حديث "+hit.id'), "توثيق الحديث بالكتاب والرقم ناقص");
 assert.ok(!/حكم الحديث|درجة الحديث:/.test(app), "الصفحة تعرض درجة بلا مصدر");
 

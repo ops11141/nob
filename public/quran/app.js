@@ -364,6 +364,23 @@ async function renderQuranSearch(query,mode,rootEl){
       return showResults(groupGlobalWordIndexes(indexes,surahFilter),query,mode,sourceLabel,root);
     }catch(error){root.textContent=userError(error);return [];}
   }
+  if(currentKey==="hafs"&&["exact","contains","phrase","all"].includes(mode)){
+    try{
+      const fast=await loadFastSearch();
+      const workerMode=mode==="contains"?"root":mode;
+      const found=await fast.searchQuran(
+        {query,mode:workerMode,surah:surahFilter||undefined},
+        {channel:"quran-page-quran"});
+      const workerMatches=found.verses.map(v=>({
+        ayah:ayahRecord(mushaf,v.index),wordIndexes:v.wordIndexes
+      }));
+      return showResults(workerMatches,query,mode,
+        EDITIONS[currentKey].name+" · بحث في عامل خلفي",root);
+    }catch(error){
+      if(error.name==="AbortError"){root.textContent="أُلغي البحث.";return [];}
+      // عند تعذر العامل نكمل بالبحث المحلي أدناه.
+    }
+  }
   const matches=[];
   const terms=needle.split(/\s+/).filter(Boolean);
   for(let i=0;i<mushaf.ayah_starts.length;i++){
@@ -411,31 +428,18 @@ function textMatchesQuery(normText,terms,mode){
   if(mode==="all"||mode==="query")return terms.every(term=>normText.includes(term));
   return normText.includes(terms.join(""));
 }
-function loadSunnahGate(){
-  if(window.SunanIntegrity)return Promise.resolve(window.SunanIntegrity);
+function loadFastSearch(){
+  if(window.MishkatFastSearch)return Promise.resolve(window.MishkatFastSearch);
   if(!sunnahGateLoading){
     sunnahGateLoading=new Promise((resolve,reject)=>{
       const script=document.createElement("script");
-      script.src="../../sunan-integrity.js?v=20261226-1";
-      script.onload=()=>window.SunanIntegrity?resolve(window.SunanIntegrity):reject(new Error("تعذر تحميل بوابة سلامة بيانات السنن."));
-      script.onerror=()=>reject(new Error("تعذر تحميل بوابة سلامة بيانات السنن."));
+      script.src="../../fast-search.js?v=20261226-fast1";
+      script.onload=()=>window.MishkatFastSearch?resolve(window.MishkatFastSearch):reject(new Error("تعذر تحميل وحدة البحث السريع."));
+      script.onerror=()=>reject(new Error("تعذر تحميل وحدة البحث السريع."));
       document.head.append(script);
     });
   }
   return sunnahGateLoading;
-}
-async function loadSunnahBook(gate,book){
-  if(sunnahBookCache[book.id])return sunnahBookCache[book.id];
-  const texts=await Promise.all(book.files.map(async file=>{
-    const response=await fetch("../../data/hadith/books/"+file);
-    if(!response.ok)throw new Error("تعذر تحميل ملف "+file);
-    return response.text();
-  }));
-  const rows=gate.parseBookChunks(book,texts);
-  gate.assertBook(book,rows);
-  const prepared=rows.map(row=>({id:row.id,text:row.text,norm:sunnahKey(row.text)}));
-  sunnahBookCache[book.id]=prepared;
-  return prepared;
 }
 function appendPainted(parent,text,terms,mode){
   String(text).split(/(\s+)/).forEach(part=>{
@@ -455,16 +459,14 @@ function hadithSnippet(text,terms,mode){
 async function renderSunnahSearch(query,mode,rootEl,seq){
   const terms=queryTermsOf(query,mode);
   rootEl.replaceChildren();
-  const status=document.createElement("p");status.className="muted";status.textContent="جارٍ تحميل بوابة سلامة بيانات السنن…";rootEl.append(status);
-  const gate=await loadSunnahGate();
-  const perBook=[];
-  for(const book of gate.BOOKS){
-    if(seq!==searchSeq)return perBook;
-    status.textContent="أمرّر "+book.name+" على بوابة سلامة البيانات وأبحث فيه…";
-    const rows=await loadSunnahBook(gate,book);
-    const hits=rows.filter(row=>textMatchesQuery(row.norm,terms,mode));
-    perBook.push({book,hits});
-  }
+  const status=document.createElement("p");status.className="muted";status.textContent="أبحث في فهرس الدواوين التسعة المضغوط داخل عامل خلفي…";rootEl.append(status);
+  const fast=await loadFastSearch();
+  const workerMode=["exact","phrase","all","query"].includes(mode)?mode:"root";
+  const result=await fast.searchSunnah(
+    {query,terms,mode:workerMode},{channel:"quran-page-sunnah"});
+  const perBook=result.perBook.map(group=>({
+    book:{id:group.bookId,name:group.bookName},hits:group.hits
+  }));
   if(seq!==searchSeq)return perBook;
   rootEl.replaceChildren();
   const total=perBook.reduce((n,x)=>n+x.hits.length,0);
