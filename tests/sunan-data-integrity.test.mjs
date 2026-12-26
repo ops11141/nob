@@ -86,4 +86,15 @@ assert.match(sunan, /SunanIntegrity\.assertBook\(b,rows\)/,
 assert.doesNotMatch(sunan, /b\.id==='ahmad'/, "بقي فحص خاص بالمسند وحده");
 assert.doesNotMatch(sunan, /console\.warn\('تدقيق بيانات/, "بقي تحذير صامت بدل البوابة");
 
+// 5) المستكشف والعالم والمختبر يستخدمون البوابة نفسها،
+//    ولا يحلّل أيٌّ منها أجزاء البايت منفصلة (الخلل القديم).
+for (const page of ["smart.html", "world.html", "research.html"]) {
+  const html = read(page);
+  assert.match(html, /sunan-integrity\.js\?v=/, page + " لا تحمّل وحدة البوابة");
+  assert.match(html, /BOOKS=SunanIntegrity\.BOOKS/, page + " لا تستخدم فهرس البوابة");
+  assert.match(html, /SunanIntegrity\.parseBookChunks\(/, page + " لا تجمّع الأجزاء بطريقة البوابة");
+  assert.match(html, /SunanIntegrity\.assertBook\(/, page + " لا تفرض البوابة عند تحميل كل كتاب");
+  assert.doesNotMatch(html, /function parseCSV\(/, page + " بقي فيها محلل CSV محلي");
+}
+
 console.log("بوابة سلامة الدواوين التسعة: ناجحة (62,169 سجلًا)");

@@ -52,24 +52,14 @@
 </section>
 <footer class="footer">مشكاة · مختبر الباحث الحديثي · لا يُنشأ حكم علمي أو هوية راوٍ من التخمين، وتبقى النصوص الأصلية محفوظة.</footer>
 </div>
+<script src="./sunan-integrity.js?v=20261226-1"></script>
 <script>
 const ROOT='./data/hadith/books/';
-const BOOKS=[
-{id:'bukhari',name:'صحيح البخاري',files:['bukhari-01.csv','bukhari-02.csv','bukhari-03.csv','bukhari-04.csv','bukhari-05.csv','bukhari-06.csv']},
-{id:'muslim',name:'صحيح مسلم',files:['muslim-01.csv','muslim-02.csv','muslim-03.csv','muslim-04.csv','muslim-05.csv','muslim-06.csv']},
-{id:'abudawud',name:'سنن أبي داود',files:['abudawud-01.csv','abudawud-02.csv','abudawud-03.csv','abudawud-04.csv']},
-{id:'tirmidhi',name:'جامع الترمذي',files:['tirmidhi-01.csv','tirmidhi-02.csv','tirmidhi-03.csv','tirmidhi-04.csv','tirmidhi-05.csv']},
-{id:'nasai',name:'سنن النسائي',files:['nasai-01.csv','nasai-02.csv','nasai-03.csv','nasai-04.csv']},
-{id:'ibnmajah',name:'سنن ابن ماجه',files:['ibnmajah-01.csv','ibnmajah-02.csv','ibnmajah-03.csv']},
-{id:'malik',name:'موطأ مالك',files:['malik.csv']},
-{id:'darimi',name:'سنن الدارمي',files:['darimi.csv']},
-{id:'ahmad',name:'مسند الإمام أحمد',files:Array.from({length:27},(_,i)=>'ahmad-'+String(i+1).padStart(2,'0')+'.csv')}
-];
+const BOOKS=SunanIntegrity.BOOKS;
 const cache={};const $=id=>document.getElementById(id);
 function norm(s){return String(s).normalize('NFKD').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ـ/g,'').toLowerCase()}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function parseCSV(s){const out=[];let row=[],v='',quoted=false;for(let i=0;i<s.length;i++){const c=s[i];if(c==='"'){if(quoted&&s[i+1]==='"'){v+='"';i++}else quoted=!quoted}else if(c===','&&!quoted){row.push(v);v=''}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&s[i+1]==='\n')i++;row.push(v);if(row.length>1&&row[1]!=='')out.push({id:row[0],text:row.slice(1).join(',')});row=[];v=''}else v+=c}if(v!==''||row.length){row.push(v);if(row.length>1&&row[1]!=='')out.push({id:row[0],text:row.slice(1).join(',')})}return out}
-async function loadBook(book){if(cache[book.id])return cache[book.id];const rows=[];for(let i=0;i<book.files.length;i++){const file=book.files[i];setStatus('تحميل '+book.name+' · الملف '+(i+1)+' من '+book.files.length);const res=await fetch(ROOT+file);if(!res.ok)throw Error('تعذر تحميل '+file+' ('+res.status+')');rows.push(...parseCSV(await res.text()))}cache[book.id]=rows;return rows}
+async function loadBook(book){if(cache[book.id])return cache[book.id];const texts=[];for(let i=0;i<book.files.length;i++){const file=book.files[i];setStatus('تحميل '+book.name+' · الملف '+(i+1)+' من '+book.files.length);const res=await fetch(ROOT+file);if(!res.ok)throw Error('تعذر تحميل '+file);texts.push(await res.text())}const rows=SunanIntegrity.parseBookChunks(book,texts);SunanIntegrity.assertBook(book,rows);cache[book.id]=rows;return rows}
 function setStatus(s){$('searchStatus').textContent=s}
 function fillSelect(id,all){$(id).innerHTML=(all?'<option value="all">جميع الدواوين</option>':'')+BOOKS.map(b=>'<option value="'+b.id+'">'+b.name+'</option>').join('')}
 fillSelect('book',true);fillSelect('leftBook',false);fillSelect('rightBook',false);fillSelect('nameBook',false);fillSelect('statBook',true);
