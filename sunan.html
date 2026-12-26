@@ -28,7 +28,7 @@
 <div class="searchbar"><input id="query" type="search" placeholder="اكتب كلمة أو عبارة من الحديث…"><button class="primary" id="searchBtn">بحث في الكتاب</button><input class="jump" id="jumpNo" type="number" min="1" placeholder="رقم الحديث"><button class="secondary" id="jumpBtn">انتقال للرقم</button></div>
 <div class="reading-options"><div class="legend"><span><i class="swatch" style="background:#92d3c2"></i>ذكر النبي ﷺ</span><span><i class="swatch" style="background:#a7c9ed"></i>ألفاظ الإسناد</span><span><i class="swatch" style="background:#e65b5b"></i>كلمات البحث</span></div><span id="resultLabel">عرض جميع الأحاديث</span></div>
 <div class="notice">تلوين عبارات الصلاة على النبي وبعض صيغ الرواية تمييز بصري مساعد. أسماء الرواة لا تُلوَّن تلقائياً على أنها محددة علمياً؛ لأن قاعدة النص الحالية لا تفصل الرواة في حقول مستقلة. كما أن فهرس الأبواب يحتاج مصدراً منظماً مستقلاً قبل عرضه.</div>
-<div class="tts-bar" aria-label="الاستماع الصوتي للصفحة"><button id="ttsPlay" class="primary" type="button">🔊 استمع للصفحة</button><button id="ttsPause" type="button" disabled>إيقاف مؤقت</button><button id="ttsStop" type="button" disabled>إيقاف</button><label>الصوت <select id="ttsVoice" aria-label="اختر صوت القراءة"><option value="hamed" selected>الصوت الأول · حامد (رجالي طبيعي)</option><option value="kareem">الصوت الثاني · كريم (رجالي عربي أردني)</option></select></label><button id="ttsTry" type="button">جرّب الصوت</button><label>سرعة القراءة <select id="ttsRate" aria-label="سرعة القراءة"><option value="0.75">0.75× بطيئة جدًا</option><option value="0.9">0.9× هادئة</option><option value="1" selected>1× طبيعية</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><label><input id="ttsAutoNext" type="checkbox" checked> الانتقال التلقائي للصفحة التالية</label><span id="ttsStatus" class="tts-status" aria-live="polite"></span></div>
+<div class="tts-bar" aria-label="الاستماع الصوتي للصفحة"><button id="ttsPlay" class="primary" type="button">🔊 استمع للصفحة</button><button id="ttsPause" type="button" disabled>إيقاف مؤقت</button><button id="ttsStop" type="button" disabled>إيقاف</button><label>الصوت <select id="ttsVoice" aria-label="اختر صوت القراءة"><option value="hamed" selected>الصوت الأول · حامد (رجالي طبيعي)</option><option value="kareem">الصوت الثاني · كريم (رجالي عربي أردني)</option></select></label><button id="ttsTry" type="button">جرّب الصوت</button><label>سرعة القراءة <select id="ttsRate" aria-label="سرعة القراءة"><option value="0.75">0.75× بطيئة جدًا</option><option value="0.9" selected>0.9× سرد هادئ</option><option value="1">1× طبيعية</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><label><input id="ttsAutoNext" type="checkbox" checked> الانتقال التلقائي للصفحة التالية</label><span id="ttsStatus" class="tts-status" aria-live="polite"></span></div>
 <div class="notice">يتوفر صوتان رجاليان للاختيار: الصوت الأول حامد الطبيعي يُولَّد عند الطلب عبر عامل مِشكاة بلا تنزيل نموذج داخل الجوال؛ والصوت الثاني كريم من Piper بترخيص MIT يعمل بمحرك Nutuq داخل المتصفح ويُحمَّل عند أول استخدام. زر «استمع من هنا» يبدأ من الحديث المحدد ويواصل بقية أحاديث الصفحة، ويمكن متابعة الصفحات التالية تلقائيًا.</div>
 <div class="reader" id="reader"><div class="empty">اختر كتاباً لعرض أحاديثه.</div></div><div class="pager"><button id="prev" disabled>السابق</button><div id="pageNumbers" class="page-numbers" aria-label="أرقام الصفحات"></div><span id="pageLabel">—</span><button id="next" disabled>التالي</button></div></section>
 <footer class="footer"><span>مشكاة · المكتبة السنية</span><span>قاعدة البيانات: Open-Hadith-Data · مع حفظ الإسناد للمصدر الأصلي</span><a href="./public/quran/">المكتبة القرآنية ←</a></footer>
@@ -122,24 +122,27 @@ function ttsPrepare(text){
   return t;
 }
 function ttsSplit(text){
-  // النقطة عند حامد صمت ميت نحو ثانية يقطّع القراءة ويبدو آليًا،
-  // فتُستبدل علامات انتهاء الجملة بفاصلة: وقفة طبيعية قصيرة متصلة.
-  const clean=ttsPrepare(text)
-    .replace(/[«»"“”]/g,'').replace(/\s+/g,' ')
-    .replace(/\s*[.؟!؛]+\s*/g,'، ').replace(/،\s*،/g,'،').trim()
-    .replace(/،$/,'');
-  const parts=clean.split(/(?<=،)\s*/).filter(Boolean);
-  const chunks=[];let cur='';
-  for(const part of parts){
-    let rest=part.trim();
-    while(rest.length>300){let cut=rest.lastIndexOf('،',300);if(cut<120)cut=rest.lastIndexOf(' ',300);if(cut<120)cut=300;
-      const piece=rest.slice(0,cut+1).trim();rest=rest.slice(cut+1).trim();
-      if(cur){chunks.push(cur);cur=''}chunks.push(piece);}
-    if(!rest)continue;
-    if(cur&&cur.length+rest.length+1>300){chunks.push(cur);cur=rest}else cur=cur?cur+' '+rest:rest;
+  // سرد قصصي هادئ: عبارات قصيرة ووقفة طبيعية بعد كل جملة، لا قراءة راكضة متواصلة.
+  const clean=ttsPrepare(text).replace(/[«»"“”]/g,'').replace(/\s+/g,' ').trim();
+  const sentences=clean.split(/(?<=[.؟!؛])\s*/).filter(Boolean);
+  const chunks=[];
+  for(const sentence of sentences){
+    let rest=sentence.trim();
+    while(rest.length>170){
+      let cut=rest.lastIndexOf('،',170);if(cut<70)cut=rest.lastIndexOf(' ',170);if(cut<70)cut=170;
+      chunks.push(rest.slice(0,cut+1).trim());rest=rest.slice(cut+1).trim();
+    }
+    if(rest)chunks.push(rest);
   }
-  if(cur)chunks.push(cur);
   return chunks.filter(Boolean);
+}
+async function ttsPauseMs(token,ms){
+  let left=ms;
+  while(token===ttsToken&&left>0){
+    if(ttsState==='paused'){await new Promise(r=>setTimeout(r,100));continue}
+    const step=Math.min(60,left);await new Promise(r=>setTimeout(r,step));left-=step;
+  }
+  return token===ttsToken;
 }
 function ttsStopAudio(){if(ttsSource){try{ttsSource.onended=null;ttsSource.stop()}catch(e){}ttsSource=null}
   if(ttsAudio){try{ttsAudio.pause()}catch(e){}}
@@ -151,10 +154,7 @@ function ttsUnlockAudio(){
     if(ttsAudioCtx.state==='suspended')ttsAudioCtx.resume();
   }catch(e){}
   try{
-    if(!ttsAudio)ttsAudio=new Audio();
-    ttsAudio.muted=true;
-    const p=ttsAudio.play();if(p&&p.catch)p.catch(()=>{});
-    ttsAudio.pause();ttsAudio.muted=false;
+    if(ttsAudioCtx){const b=ttsAudioCtx.createBuffer(1,1,22050);const s=ttsAudioCtx.createBufferSource();s.buffer=b;s.connect(ttsAudioCtx.destination);s.start();}
   }catch(e){}
 }
 function ttsStop(silent){ttsToken++;ttsStopAudio();ttsState='idle';ttsQueue=[];ttsClearHighlight();ttsButtons();if(!silent)ttsSetStatus('توقفت القراءة.')}
@@ -183,16 +183,19 @@ async function ttsSynthesize(text,ratePct){
   ttsCache.set(key,blob);
   return blob;
 }
-function ttsPlayBlob(blob,token){
-  return new Promise((resolve,reject)=>{
-    if(token!==ttsToken){resolve(false);return}
-    ttsStopAudio();
-    ttsAudioUrl=URL.createObjectURL(blob);
-    if(!ttsAudio)ttsAudio=new Audio();
-    const audio=ttsAudio;audio.muted=false;audio.src=ttsAudioUrl;
-    audio.onended=()=>resolve(token===ttsToken);
-    audio.onerror=()=>reject(new Error('تعذّر تشغيل الصوت على هذا المتصفح'));
-    audio.play().catch(reject);
+async function ttsPlayBlob(blob,token){
+  if(token!==ttsToken)return false;
+  ttsStopAudio();
+  if(!ttsAudioCtx)ttsAudioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  const ctx=ttsAudioCtx;
+  const buffer=await ctx.decodeAudioData(await blob.arrayBuffer());
+  if(token!==ttsToken)return false;
+  return new Promise(resolve=>{
+    const src=ctx.createBufferSource();src.buffer=buffer;src.connect(ctx.destination);
+    ttsSource=src;
+    src.onended=()=>{if(ttsSource===src)ttsSource=null;resolve(token===ttsToken)};
+    if(ctx.state==='suspended'&&ttsState==='playing')ctx.resume();
+    src.start();
   });
 }
 async function ttsWaitWhilePaused(token){while(token===ttsToken&&ttsState==='paused')await new Promise(r=>setTimeout(r,200));return token===ttsToken}
@@ -201,7 +204,17 @@ async function ttsLoadKareemVoice(){
  ttsSetStatus('جارٍ تجهيز الصوت الثاني · كريم… قد يحتاج تنزيل النموذج أول مرة.');
  const mod=await import('https://cdn.jsdelivr.net/npm/nutuq@0.1.1/+esm');
  if(typeof mod.createVoice!=='function')throw new Error('تعذّر تحميل واجهة الصوت كريم');
- ttsKareemVoice=await mod.createVoice('kareem',{precision:'fp16',onProgress:p=>{if(p.stage==='download')ttsSetStatus('تحميل الصوت الثاني · كريم: '+(p.file||'ملفات الصوت')+(p.totalBytes?' · '+Math.round(100*(p.loaded||0)/p.totalBytes)+'٪':''));else if(p.stage==='session')ttsSetStatus('تهيئة الصوت الثاني · كريم…');}});
+ const onProgress=p=>{if(p.stage==='download')ttsSetStatus('تحميل الصوت الثاني · كريم: '+(p.file||'ملفات الصوت')+(p.totalBytes?' · '+Math.round(100*(p.loaded||0)/p.totalBytes)+'٪':''));else if(p.stage==='session')ttsSetStatus('تهيئة الصوت الثاني · كريم…');};
+ // كثير من الجوالات لا WebGPU فيها فعليًا، فنبدأ بـ WASM المضمون بدل الفشل
+ let device='wasm';
+ try{if(navigator.gpu&&await navigator.gpu.requestAdapter())device='webgpu';}catch(e){}
+ try{
+   ttsKareemVoice=await mod.createVoice('kareem',{device,precision:'fp16',onProgress});
+ }catch(e){
+   if(device==='wasm')throw e;
+   ttsSetStatus('تعذّر تسريع الرسوميات، يُشغَّل كريم بمحرك متوافق مع الجوال…');
+   ttsKareemVoice=await mod.createVoice('kareem',{device:'wasm',precision:'fp16',onProgress});
+ }
  return ttsKareemVoice;
 }
 async function ttsDiacritize(text){
@@ -255,6 +268,7 @@ async function ttsSpeakKareem(token,text,speed){
     const playing=ttsPlaySamples(audio,result.sampleRate||22050,token);
     if(i+1<chunks.length)pending=voice.synthesize(chunks[i+1],{speed}).catch(()=>null);
     if(!(await playing))return false;
+    if(i+1<chunks.length&&!(await ttsPauseMs(token,550)))return false;
   }
   return token===ttsToken;
 }
@@ -263,15 +277,20 @@ async function ttsSpeakText(token,text){
   if($('ttsVoice')?.value==='kareem')return ttsSpeakKareem(token,text,speed);
   const ratePct=Math.round((speed-1)*100)-5;
   const chunks=ttsSplit(text);
-  let pending=chunks.length?ttsSynthesize(chunks[0],ratePct):null;
+  const synthText=c=>c.replace(/[.؟!؛]+$/,'،');
+  let pending=chunks.length?ttsSynthesize(synthText(chunks[0]),ratePct):null;
   for(let i=0;i<chunks.length;i++){
     if(token!==ttsToken)return false;
     const blob=await pending;pending=null;
     if(token!==ttsToken)return false;
-    if(i+1<chunks.length)pending=ttsSynthesize(chunks[i+1],ratePct).catch(()=>null);
+    if(i+1<chunks.length)pending=ttsSynthesize(synthText(chunks[i+1]),ratePct).catch(()=>null);
     if(!(await ttsWaitWhilePaused(token)))return false;
-    // إن كان الإيقاف المؤقت أثناء التشغيل، ينتظر انتهاء المقطع الحالي ثم يقف قبل التالي
     if(!(await ttsPlayBlob(blob,token)))return false;
+    // وقفة سرد طبيعية: أطول بعد نهاية الجملة، وأقصر بعد الفاصلة
+    if(i+1<chunks.length){
+      const pause=/[.؟!؛]$/.test(chunks[i].trim())?650:350;
+      if(!(await ttsPauseMs(token,pause)))return false;
+    }
   }
   return token===ttsToken;
 }
@@ -283,7 +302,9 @@ async function ttsSpeakHadith(token){
   ttsSetStatus('يُقرأ الآن: '+(active?active.name+' · ':'')+'الحديث '+h.id+' ('+(ttsIndex+1)+' من '+ttsQueue.length+') بـ'+ttsSelectedVoiceName());
   try{
     if(!(await ttsSpeakText(token,'الحديث رقم '+h.id+'. '+h.text)))return;
-    ttsIndex++;ttsSpeakHadith(token);
+    ttsIndex++;
+    if(ttsIndex<ttsQueue.length&&!(await ttsPauseMs(token,1000)))return;
+    ttsSpeakHadith(token);
   }catch(e){
     if(token!==ttsToken)return;
     ttsStop(true);
@@ -318,11 +339,11 @@ $('ttsTry').onclick=()=>ttsTryVoice();
 $('ttsPause').onclick=()=>{
   if(ttsState==='playing'){
     if(ttsAudio)ttsAudio.pause();
-    if(ttsAudioCtx&&ttsSource)ttsAudioCtx.suspend();
+    if(ttsAudioCtx)ttsAudioCtx.suspend();
     ttsState='paused';ttsButtons();ttsSetStatus('القراءة متوقفة مؤقتًا.');
   }else if(ttsState==='paused'){
     ttsState='playing';ttsButtons();ttsSetStatus('استؤنفت القراءة.');
-    if(ttsAudioCtx&&ttsSource)ttsAudioCtx.resume();
+    if(ttsAudioCtx)ttsAudioCtx.resume();
     if(ttsAudio&&ttsAudio.src)ttsAudio.play().catch(()=>{});
   }
 };

@@ -34,12 +34,16 @@ const { ttsSplit, ttsPrepare } = new Function(`${splitSrc}; return { ttsSplit, t
 const chunks = ttsSplit('قال رسول الله ﷺ: إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى.');
 assert.ok(chunks.join(' ').includes('صَلَّى اللَّٰهُ عَلَيْهِ وَسَلَّمَ'), `salla expanded vocalized: ${chunks.join(' ')}`);
 assert.ok(!chunks.join(' ').includes('ﷺ'));
-assert.ok(chunks.every(c => c.length <= 320), 'chunks stay short for fast first audio');
-// النقطة صمت ميت نحو ثانية عند حامد يقطّع القراءة، فلا تبقى في نص القراءة
-const multi = ttsSplit('بسم الله الرحمن الرحيم. قال رسول الله ﷺ: إنما الأعمال بالنيات. رضي الله عنه. الله أكبر.');
-assert.ok(!/[.؟!؛]/.test(multi.join(' ')), `sentence punctuation must become short pauses: ${multi.join(' ')}`);
-assert.ok(multi.join(' ').includes('،'), 'short comma pauses remain');
-console.log('sunan tts split/salla expansion ok');
+assert.ok(chunks.every(c => c.length <= 190), 'narrative chunks stay short');
+// سرد قصصي هادئ: كل جملة مقطع مستقل ووقفة طبيعية بعدها، لا قراءة راكضة
+const multi = ttsSplit('بسم الله الرحمن الرحيم. قال رسول الله ﷺ: إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى. رضي الله عنه. الله أكبر.');
+assert.ok(multi.length >= 4, `sentences split for narrative pauses: ${multi.join(' | ')}`);
+assert.ok(html.includes('?650:350'), 'pause after sentence');
+assert.ok(html.includes('ttsPauseMs(token,1000)'), 'pause between hadiths');
+assert.ok(html.includes('0.9× سرد هادئ'), 'calm narrative default rate');
+assert.ok(html.includes("device:'wasm'") || html.includes("device='wasm'"), 'Kareem wasm fallback for phones without WebGPU');
+assert.ok(html.includes('decodeAudioData'), 'Hamed plays via WebAudio unlocked by tap');
+console.log('sunan tts narrative split/salla expansion ok');
 
 // لفظ الجلالة مفخّم وعليه شدّة وبرسم المصحف «اللَّٰه» لمدّ اللام وتغليظها كما
 // نطقها محمد، و«صلى» بصاد مفخّمة لا «سلى»، والترقيق بعد الكسرة يبقى: بِسْمِ اللَّهِ
