@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "../public/quran/recitation.js";
+import {FX_PRESETS,FX_DEFAULTS,PITCH_WORKLET_SOURCE} from "../public/quran/audio-fx.js";
 assert.equal(RECITERS.length,48);
 assert.equal(new Set(RECITERS.map(r=>r.id)).size,48,"no duplicate reciter ids");
 assert.equal(new Set(RECITERS.map(r=>r.name)).size,48,"no duplicate reciter names");
@@ -34,3 +35,14 @@ assert.ok(!rec.includes("CALM_PAUSE_MS")&&!rec.includes("calmBetweenAyahs"),"no 
 assert.ok(rec.includes("playFromAyah")&&rec.includes("continueToEnd:true"),"ayah button continues to end of surah");
 assert.ok(rec.includes("to:AYAH_COUNTS[surah-1]"),"continue queue ends at surah end");
 console.log("smooth ok");
+
+for(const id of ["natural","mosque","deep","soft","clarity"])assert.ok(FX_PRESETS[id],id);
+assert.equal(FX_DEFAULTS.speed,1);assert.equal(FX_DEFAULTS.reverb,0);
+assert.ok(PITCH_WORKLET_SOURCE.includes("mishkat-pitch"),"real pitch worklet");
+const fx=readFileSync(new URL("../public/quran/audio-fx.js",import.meta.url),"utf8");
+assert.ok(fx.includes('anchor.insertAdjacentElement("afterend",panel)'),"panel under reciter/listen row");
+assert.ok(fx.includes("reader-controls")&&fx.includes("ضبط الصوت")&&fx.includes("صدى مسجد")&&fx.includes("إعادة الضبط"));
+assert.ok(fx.includes("createConvolver")&&fx.includes("AudioWorkletNode")&&fx.includes("mishkat-audio-fx-v1"),"reverb, pitch, persistence");
+assert.ok(rec.includes('a.crossOrigin="anonymous"')&&rec.includes("audioFx.route"),"CORS routing for WebAudio");
+assert.ok(html.includes("recitation.js?v=20261227-audiofx1"),"cache-busting version");
+console.log("audio fx ok");

@@ -2,6 +2,7 @@
 // مصدر الصوت: EveryAyah ملف لكل آية مع تحميل مسبق للتالية، وmp3quran ملف سورة كامل يمشي متصلًا بتوقيت الآيات بلا قفز بينها.
 // الانتقال بين الآيات متصل بهدوء طبيعي: لا صمت مطبق مضاف ولا توقف مفاجئ.
 // قرّاء ملف لكل آية تُبدَّل آياتهم بتداخل صوتي قصير ناعم، وقرّاء ملف السورة يمشي ملفهم متصلًا كما هو.
+import {audioFx} from "./audio-fx.js?v=20261227-audiofx1";
 export const CROSSFADE_MS=320;
 export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
@@ -59,7 +60,7 @@ export function ayahAudioUrl(folder,surah,ayah){
  return `https://everyayah.com/data/${folder}/${s}${a}.mp3`;
 }
 const $=id=>document.getElementById(id);
-function makeAudio(){const a=typeof Audio!=="undefined"?new Audio():{addEventListener(){},pause(){},play:()=>Promise.resolve(),removeAttribute(){}};a.preload="auto";return a;}
+function makeAudio(){const a=typeof Audio!=="undefined"?new Audio():{addEventListener(){},pause(){},play:()=>Promise.resolve(),removeAttribute(){}};a.preload="auto";a.crossOrigin="anonymous";a.preservesPitch=true;a.mozPreservesPitch=true;a.webkitPreservesPitch=true;return a;}
 let audio=makeAudio();
 let nextAudio=null; // تحميل مسبق للآية التالية عند القرّاء بملف لكل آية
 let queue=null; // {surah,from,to,current,repeatLeft,pauseSec,single,fullSurah}
@@ -91,7 +92,8 @@ function announce(){
  highlight(queue.surah,queue.current);
  status(`يُقرأ الآن: سورة ${queue.surah} · الآية ${queue.current} بصوت ${reciter().name}`+(queue.single||queue.fullSurah||queue.continueToEnd?"":` · التكرار المتبقي: ${queue.repeatLeft===Infinity?"بلا نهاية":queue.repeatLeft}`));
 }
-function speed(){return Number($("recitation-speed")?.value||1);}
+function speed(){return audioFx.settings.speed||Number($("recitation-speed")?.value||1);}
+function applySpeedToPlayers(v){for(const el of [audio,fadingAudio,nextAudio])if(el)el.playbackRate=v;}
 function timingOf(ayah){return timing?.find(x=>x.ayah===ayah)||null;}
 // الآية التالية في الطابور، أو null عند انتهاء النطاق والتكرار
 function nextInQueue(){
@@ -111,7 +113,7 @@ function preloadNext(){
  if(!queue)return;
  const r=reciter();if(!r.folder)return;
  const nxt=nextInQueue();if(nxt===null)return;
- nextAudio=makeAudio();nextAudio.src=ayahAudioUrl(r.folder,queue.surah,nxt);nextAudio.load?.();
+ nextAudio=makeAudio();audioFx.route(nextAudio);nextAudio.src=ayahAudioUrl(r.folder,queue.surah,nxt);nextAudio.load?.();
 }
 async function playCurrent(){
  if(!queue)return;
@@ -120,10 +122,11 @@ async function playCurrent(){
  const {surah,current}=queue;
  const r=reciter();
  announce();
+ audioFx.ensure();audioFx.route(audio);
  audio.playbackRate=speed();
  if(r.folder){
   timing=null;stopTick();
-  audio.volume=1;
+  audioFx.setElementVolume(audio,1);
   audio.src=ayahAudioUrl(r.folder,surah,current);
   preloadNext();startFadeWatch();
   audio.play().catch(()=>{if(token===playToken)status("تعذر تشغيل الصوت، تحقق من الاتصال ثم جرّب مرة أخرى.");});
@@ -142,7 +145,7 @@ async function playCurrent(){
   timing=timingCache.get(key);
   const t=timingOf(current);
   if(!t)throw new Error("ayah timing");
-  stopFadeWatch();audio.volume=1;
+  stopFadeWatch();audioFx.setElementVolume(audio,1);
   const src=r.server+String(surah).padStart(3,"0")+".mp3";
   const seek=()=>{try{audio.currentTime=t.start_time/1000;}catch(e){}};
   if(audio.src!==src){audio.src=src;audio.addEventListener("loadedmetadata",seek,{once:true});}else seek();
@@ -172,7 +175,7 @@ function beginCrossfade(){
  const old=audio,ready=nextAudio;nextAudio=null;
  if(queue.current>=queue.to&&queue.repeatLeft!==Infinity)queue.repeatLeft--;
  queue.current=nxt;
- audio=ready;attach(audio);audio.playbackRate=speed();audio.volume=0;
+ audio=ready;attach(audio);audioFx.route(ready);audio.playbackRate=speed();audioFx.setElementVolume(ready,0);
  announce();preloadNext();
  ready.play().catch(()=>status("تعذر تشغيل الصوت، تحقق من الاتصال ثم جرّب مرة أخرى."));
  fadingAudio=old;
@@ -180,11 +183,12 @@ function beginCrossfade(){
  if(fadeTimer)clearInterval(fadeTimer);
  fadeTimer=setInterval(()=>{
   const p=Math.min(1,(performance.now()-t0)/CROSSFADE_MS);
-  ready.volume=p;old.volume=1-p;
-  if(p>=1){clearInterval(fadeTimer);fadeTimer=null;old.pause();old.volume=1;if(fadingAudio===old)fadingAudio=null;}
+  audioFx.setElementVolume(ready,p);audioFx.setElementVolume(old,1-p);
+  if(p>=1){clearInterval(fadeTimer);fadeTimer=null;old.pause();audioFx.setElementVolume(old,1);if(fadingAudio===old)fadingAudio=null;}
  },16);
 }
 function togglePause(){
+ audioFx.ensure();
  if(!queue)return;
  if(audio.paused){audio.play();if(fadingAudio&&!fadingAudio.ended)fadingAudio.play();}
  else{audio.pause();if(fadingAudio)fadingAudio.pause();}
@@ -247,7 +251,7 @@ function playNextFile(){
  if(nextAudio){
   // الآية التالية محمّلة مسبقًا: تبديل فوري بلا فاصل تحميل
   const ready=nextAudio;nextAudio=null;
-  audio=ready;attach(audio);audio.playbackRate=speed();audio.volume=1;announce();preloadNext();startFadeWatch();
+  audio=ready;attach(audio);audioFx.route(ready);audio.playbackRate=speed();audioFx.setElementVolume(ready,1);announce();preloadNext();startFadeWatch();
   audio.play().catch(()=>status("تعذر تشغيل الصوت، تحقق من الاتصال ثم جرّب مرة أخرى."));
  }else playCurrent();
 }
@@ -315,7 +319,8 @@ function init(){
  $("recitation-stop").addEventListener("click",()=>{stopAll();status("أُوقف الاستماع.");});
  $("recitation-next").addEventListener("click",()=>step(1));
  $("recitation-prev").addEventListener("click",()=>step(-1));
- $("recitation-speed").addEventListener("change",e=>{audio.playbackRate=Number(e.target.value);});
+ $("recitation-speed").addEventListener("change",e=>{audioFx.setSpeed(Number(e.target.value));});
+ audioFx.mountPanel(v=>applySpeedToPlayers(v));
  document.addEventListener("mishkat:listen-ayah",e=>playSingleAyah(e.detail.surah,e.detail.ayah));
 }
 if(typeof document!=="undefined")init();

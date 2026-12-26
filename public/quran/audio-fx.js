@@ -1,0 +1,222 @@
+// ضبط صوت التلاوة داخل المصحف — مِشكاة
+// صدى واتساع وتفخيم/تنحيف حقيقي لطبقة الصوت وسرعة ومستوى، تُطبَّق فورًا أثناء الاستماع.
+// مصدرا الصوت (EveryAyah وcdn.mp3quran.net) يرسلان Access-Control-Allow-Origin: *
+// فتمرّ التلاوة عبر WebAudio بأمان دون صمت، وتبقى السرعة مستقلة عن طبقة الصوت.
+export const FX_DEFAULTS={preset:"natural",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1,volume:100};
+export const FX_PRESETS={
+ natural:{label:"طبيعي",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0},
+ mosque:{label:"صدى مسجد",reverb:42,hall:68,pitch:-1,depth:3,presence:1,width:55},
+ deep:{label:"مفخّم",reverb:18,hall:40,pitch:-3,depth:6,presence:-1,width:30},
+ soft:{label:"ناعم",reverb:24,hall:45,pitch:2.5,depth:-4,presence:2,width:40},
+ clarity:{label:"وضوح",reverb:8,hall:30,pitch:0,depth:-2,presence:6,width:20},
+};
+const STORE_KEY="mishkat-audio-fx-v1";
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(v)?v:a));
+// معالج طبقة الصوت: خطا تأخير متعاكسان بتداخل ناعم (pitch shifting حقيقي مستقل عن السرعة)
+export const PITCH_WORKLET_SOURCE=`
+class MishkatPitch extends AudioWorkletProcessor{
+ constructor(){super();this.factor=1;this.target=1;this.phase=0;this.win=4096;this.size=1<<15;this.mask=this.size-1;
+  this.buf=[new Float32Array(this.size),new Float32Array(this.size)];this.w=0;
+  this.port.onmessage=e=>{if(e.data&&e.data.factor)this.target=Math.min(1.6,Math.max(0.6,e.data.factor));};}
+ process(inputs,outputs){
+  const inp=inputs[0],out=outputs[0];if(!inp.length)return true;
+  const frames=out[0].length;
+  for(let i=0;i<frames;i++){
+   this.factor+=(this.target-this.factor)*0.002;
+   const f=this.factor;
+   for(let ch=0;ch<2;ch++){const src=inp[Math.min(ch,inp.length-1)];this.buf[ch][this.w]=src?src[i]:0;}
+   this.phase+=((1-f)/this.win);
+   this.phase-=Math.floor(this.phase);
+   const mix=Math.min(1,Math.abs(Math.log2(f))*6); // قرب الطبقة الطبيعية يمرّ الصوت كما هو
+   for(let ch=0;ch<out.length;ch++){
+    const b=this.buf[Math.min(ch,1)];let wet=0;
+    for(let tap=0;tap<2;tap++){
+     const p=(this.phase+tap*0.5)%1;
+     const delay=160+p*this.win;
+     const pos=this.w-delay;const i0=Math.floor(pos);const frac=pos-i0;
+     const s0=b[i0&this.mask],s1=b[(i0+1)&this.mask];
+     const g=Math.sin(Math.PI*p);wet+=(s0+(s1-s0)*frac)*g*g;
+    }
+    const dry=inp[Math.min(ch,inp.length-1)]?inp[Math.min(ch,inp.length-1)][i]:0;
+    out[ch][i]=dry*(1-mix)+wet*mix;
+   }
+   this.w=(this.w+1)&this.mask;
+  }
+  return true;
+ }
+}
+registerProcessor("mishkat-pitch",MishkatPitch);`;
+function loadSettings(){
+ try{const raw=localStorage.getItem(STORE_KEY);if(raw)return sanitize(JSON.parse(raw));}catch(e){}
+ return {...FX_DEFAULTS};
+}
+function sanitize(s){
+ const o={...FX_DEFAULTS,...(s||{})};
+ o.reverb=clamp(o.reverb,0,100);o.hall=clamp(o.hall,0,100);o.pitch=clamp(o.pitch,-5,5);
+ o.depth=clamp(o.depth,-12,12);o.presence=clamp(o.presence,-12,12);o.width=clamp(o.width,0,100);
+ o.speed=clamp(o.speed,0.5,1.5);o.volume=clamp(o.volume,0,120);
+ if(!FX_PRESETS[o.preset])o.preset="custom";
+ return o;
+}
+class AudioFx{
+ constructor(){this.settings=loadSettings();this.ctx=null;this.routed=new WeakMap();this.onSpeed=null;this.pitchNode=null;this.pitchReady=false;this.impulseTimer=null;}
+ save(){try{localStorage.setItem(STORE_KEY,JSON.stringify(this.settings));}catch(e){}}
+ ensure(){
+  if(this.ctx){if(this.ctx.state==="suspended")this.ctx.resume().catch(()=>{});return true;}
+  const AC=typeof window!=="undefined"&&(window.AudioContext||window.webkitAudioContext);
+  if(!AC)return false;
+  try{
+   const ctx=this.ctx=new AC();
+   this.input=ctx.createGain();
+   this.depth=ctx.createBiquadFilter();this.depth.type="lowshelf";this.depth.frequency.value=180;
+   this.presence=ctx.createBiquadFilter();this.presence.type="peaking";this.presence.frequency.value=3200;this.presence.Q.value=0.8;
+   this.dry=ctx.createGain();this.wet=ctx.createGain();this.convolver=ctx.createConvolver();
+   this.mix=ctx.createGain();
+   // اتساع الستيريو بمصفوفة وسط/جانب تحفظ مستوى الصوت الأحادي كما هو
+   this.splitter=ctx.createChannelSplitter(2);this.merger=ctx.createChannelMerger(2);
+   this.wLL=ctx.createGain();this.wLR=ctx.createGain();this.wRL=ctx.createGain();this.wRR=ctx.createGain();
+   this.master=ctx.createGain();
+   this.comp=ctx.createDynamicsCompressor();
+   this.comp.threshold.value=-12;this.comp.knee.value=18;this.comp.ratio.value=4;this.comp.attack.value=0.004;this.comp.release.value=0.18;
+   this.analyser=ctx.createAnalyser();this.analyser.fftSize=2048;
+   this.input.connect(this.depth);this.depth.connect(this.presence);
+   this.presence.connect(this.dry);this.dry.connect(this.mix);
+   this.presence.connect(this.convolver);this.convolver.connect(this.wet);this.wet.connect(this.mix);
+   this.mix.connect(this.splitter);
+   this.splitter.connect(this.wLL,0);this.splitter.connect(this.wLR,1);
+   this.splitter.connect(this.wRL,0);this.splitter.connect(this.wRR,1);
+   this.wLL.connect(this.merger,0,0);this.wLR.connect(this.merger,0,0);
+   this.wRL.connect(this.merger,0,1);this.wRR.connect(this.merger,0,1);
+   this.merger.connect(this.master);this.master.connect(this.comp);this.comp.connect(this.analyser);this.analyser.connect(ctx.destination);
+   this.buildImpulse();this.apply();
+   if(ctx.audioWorklet&&typeof Blob!=="undefined"){
+    const url=URL.createObjectURL(new Blob([PITCH_WORKLET_SOURCE],{type:"application/javascript"}));
+    ctx.audioWorklet.addModule(url).then(()=>{
+     this.pitchNode=new AudioWorkletNode(ctx,"mishkat-pitch",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});
+     this.input.disconnect(this.depth);this.input.connect(this.pitchNode);this.pitchNode.connect(this.depth);
+     this.pitchReady=true;this.apply();
+    }).catch(()=>{this.pitchReady=false;this.markPitchUnavailable();});
+   }else this.markPitchUnavailable();
+   if(ctx.state==="suspended")ctx.resume().catch(()=>{});
+   return true;
+  }catch(e){this.ctx=null;return false;}
+ }
+ markPitchUnavailable(){const el=document.getElementById("fx-pitch");if(el){el.disabled=true;el.title="طبقة الصوت غير متاحة في هذا المتصفح";}const n=document.getElementById("fx-note");if(n)n.textContent="تنبيه: منزلق طبقة الصوت غير متاح في هذا المتصفح، وبقية المؤثرات تعمل.";}
+ buildImpulse(){
+  if(!this.ctx)return;
+  const ctx=this.ctx,seconds=0.4+(this.settings.hall/100)*3.4,len=Math.floor(ctx.sampleRate*seconds);
+  const buf=ctx.createBuffer(2,len,ctx.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let last=0;
+   for(let i=0;i<len;i++){const t=i/len;const noise=Math.random()*2-1;last=last*0.72+noise*0.28;d[i]=last*Math.pow(1-t,2.4)*1.6;}}
+  this.convolver.buffer=buf;
+ }
+ route(el){
+  if(!el||typeof el!=="object")return;
+  if(!this.ensure())return;
+  if(this.routed.has(el))return;
+  try{
+   const src=this.ctx.createMediaElementSource(el);
+   const g=this.ctx.createGain();src.connect(g);g.connect(this.input);
+   this.routed.set(el,g);
+  }catch(e){/* عنصر مربوط من قبل */}
+ }
+ setElementVolume(el,v){
+  const g=el&&this.routed.get(el);
+  if(g&&this.ctx)g.gain.setTargetAtTime(v,this.ctx.currentTime,0.03);
+  else if(el&&"volume" in el)try{el.volume=Math.min(1,v);}catch(e){}
+ }
+ apply(){
+  const s=this.settings;
+  if(this.ctx){
+   const t=this.ctx.currentTime,ramp=(p,v)=>p.setTargetAtTime(v,t,0.05);
+   ramp(this.depth.gain,s.depth);ramp(this.presence.gain,s.presence);
+   const wet=Math.pow(s.reverb/100,1.4)*0.95;
+   ramp(this.wet.gain,wet);ramp(this.dry.gain,1-0.32*(s.reverb/100));
+   const w=s.width/100;ramp(this.wLL.gain,1+0.5*w);ramp(this.wRR.gain,1+0.5*w);ramp(this.wLR.gain,-0.5*w);ramp(this.wRL.gain,-0.5*w);
+   ramp(this.master.gain,s.volume/100);
+   if(this.pitchNode)this.pitchNode.port.postMessage({factor:Math.pow(2,s.pitch/12)});
+  }
+  if(this.onSpeed)this.onSpeed(s.speed);
+ }
+ set(key,value,fromPreset){
+  this.settings=sanitize({...this.settings,[key]:value});
+  if(!fromPreset&&key!=="speed"&&key!=="volume")this.settings.preset="custom";
+  this.save();this.apply();this.syncPanel();
+  if(key==="hall"){clearTimeout(this.impulseTimer);this.impulseTimer=setTimeout(()=>this.buildImpulse(),180);}
+ }
+ setSpeed(v){this.set("speed",clamp(v,0.5,1.5));}
+ applyPreset(id){
+  const p=FX_PRESETS[id];if(!p)return;
+  this.settings=sanitize({...this.settings,...p,preset:id});
+  this.save();this.buildImpulse();this.apply();this.syncPanel();
+ }
+ reset(){this.settings={...FX_DEFAULTS};this.save();this.buildImpulse();this.apply();this.syncPanel();}
+ syncPanel(){
+  const s=this.settings;
+  for(const key of ["reverb","hall","pitch","depth","presence","width","speed","volume"]){
+   const el=document.getElementById("fx-"+key);if(el&&Number(el.value)!==s[key])el.value=s[key];
+   const lab=document.getElementById("fx-"+key+"-val");if(lab)lab.textContent=formatVal(key,s[key]);
+  }
+  document.querySelectorAll(".fx-preset").forEach(b=>b.classList.toggle("active",b.dataset.preset===s.preset));
+ }
+ mountPanel(onSpeed){
+  this.onSpeed=onSpeed;
+  if(typeof document==="undefined"||document.getElementById("audio-fx-panel")){this.syncPanel();return;}
+  const anchor=document.querySelector(".reader-controls");
+  if(!anchor)return;
+  const style=document.createElement("style");
+  style.textContent=`
+.audio-fx{margin-top:14px;border:1px solid #5a4b32;border-radius:14px;background:linear-gradient(150deg,#20271f,#171b16 62%);padding:14px 16px;color:#e8dfcc}
+.audio-fx-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.audio-fx-head b{color:#e4c77f;font-size:15px}
+.audio-fx-head small{color:#aaa28f;font-size:11px}
+.fx-presets{display:flex;gap:7px;flex-wrap:wrap;margin-inline-start:auto}
+.fx-preset,.fx-reset{border:1px solid #6f5d3c;border-radius:999px;padding:7px 14px;background:transparent;color:#d6c49b;font:700 12px "IBM Plex Sans Arabic",sans-serif;cursor:pointer;min-height:38px}
+.fx-preset.active{background:#a98b54;color:#171811;border-color:#a98b54}
+.fx-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin-top:13px}
+.fx-item{display:grid;gap:5px;font-size:12px;font-weight:700;color:#c6a86d}
+.fx-item .fx-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.fx-item output{color:#f0e9db;font-weight:600;font-size:12px;white-space:nowrap}
+.fx-item input[type=range]{width:100%;accent-color:#b99a5e;height:28px;cursor:pointer}
+.fx-ends{display:flex;justify-content:space-between;color:#8f897a;font-size:10px;font-weight:500}
+.audio-fx .fx-note{margin:10px 0 0;color:#8f897a;font-size:11px;line-height:1.8}
+@media(max-width:760px){.fx-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fx-presets{margin-inline-start:0;width:100%}.fx-preset{flex:1}}
+@media(max-width:420px){.audio-fx{padding:12px}.fx-grid{gap:10px 12px}}`;
+  document.head.appendChild(style);
+  const sliders=[
+   ["reverb","الصدى",0,100,1,"","قوي"],
+   ["hall","اتساع الصدى",0,100,1,"قاعة صغيرة","قاعة واسعة"],
+   ["pitch","طبقة الصوت",-5,5,0.5,"تفخيم","تنحيف"],
+   ["depth","العمق والدفء",-12,12,1,"أخف","أعمق"],
+   ["presence","الحضور والوضوح",-12,12,1,"أنعم","أوضح"],
+   ["width","اتساع الستيريو",0,100,1,"","واسع"],
+   ["speed","السرعة",0.5,1.5,0.05,"أبطأ","أسرع"],
+   ["volume","مستوى الصوت",0,120,1,"",""],
+  ];
+  const panel=document.createElement("section");
+  panel.id="audio-fx-panel";panel.className="audio-fx";panel.setAttribute("aria-label","ضبط صوت التلاوة");
+  panel.innerHTML=`<div class="audio-fx-head"><b>ضبط الصوت</b><small>عدّل صوت التلاوة أثناء الاستماع، وتُحفظ إعداداتك على جهازك</small>
+   <span class="fx-presets">${Object.entries(FX_PRESETS).map(([id,p])=>`<button type="button" class="fx-preset" data-preset="${id}">${p.label}</button>`).join("")}<button type="button" class="fx-reset" id="fx-reset">إعادة الضبط</button></span></div>
+   <div class="fx-grid">${sliders.map(([key,label,min,max,step,lo,hi])=>`
+    <label class="fx-item"><span class="fx-row"><span>${label}</span><output id="fx-${key}-val"></output></span>
+    <input id="fx-${key}" type="range" min="${min}" max="${max}" step="${step}" aria-label="${label}">
+    <span class="fx-ends"><span>${lo}</span><span>${hi}</span></span></label>`).join("")}</div>
+   <p class="fx-note" id="fx-note">التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p>`;
+  anchor.insertAdjacentElement("afterend",panel);
+  for(const [key] of sliders){
+   const el=document.getElementById("fx-"+key);
+   el.addEventListener("input",()=>{this.ensure();this.set(key,Number(el.value));});
+  }
+  panel.querySelectorAll(".fx-preset").forEach(b=>b.addEventListener("click",()=>{this.ensure();this.applyPreset(b.dataset.preset);}));
+  document.getElementById("fx-reset").addEventListener("click",()=>{this.ensure();this.reset();});
+  this.syncPanel();
+  if(typeof window!=="undefined")window.__mishkatAudioFx=this;
+ }
+}
+function formatVal(key,v){
+ if(key==="speed")return v.toFixed(2).replace(/0$/,"")+"×";
+ if(key==="pitch")return v===0?"طبيعية":(v<0?"أعمق ":"أرفع ")+Math.abs(v);
+ if(key==="depth"||key==="presence")return (v>0?"+":"")+v;
+ return Math.round(v)+"٪";
+}
+export const audioFx=new AudioFx();
