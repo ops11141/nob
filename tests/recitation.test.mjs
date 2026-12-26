@@ -17,7 +17,7 @@ const html=readFileSync(new URL("../public/quran/index.html",import.meta.url),"u
 for(const id of ["reciter-select","memorize-surah","memorize-from","memorize-to","memorize-repeat","memorize-pause","memorize-start","recitation-pause","recitation-stop","recitation-next","recitation-prev","recitation-speed","surah-reciter-select","surah-listen-start","surah-listen-pause","surah-listen-stop","surah-follow","recitation-follow"])assert.ok(html.includes(`id="${id}"`),id);
 const app=readFileSync(new URL("../public/quran/app.js",import.meta.url),"utf8");
 assert.ok(app.includes("ayah-listen")&&app.includes("mishkat:listen-ayah"));
-assert.ok(html.indexOf('id="surah-reciter-select"')<html.indexOf('reader-display-options'),"surah reciter list at top of reader");
+assert.ok(html.indexOf('id="surah-reciter-select"')<html.indexOf('id="reader-content"'),"surah reciter list at top of reader");
 assert.ok(html.includes("استمع للسورة كاملة"));
 const rec=readFileSync(new URL("../public/quran/recitation.js",import.meta.url),"utf8");
 assert.ok(rec.includes("startFullSurah")&&rec.includes("fullSurah:true"));
@@ -46,15 +46,15 @@ assert.ok(fx.includes('anchor.insertAdjacentElement("afterend",panel)'),"panel u
 assert.ok(fx.includes("reader-controls")&&fx.includes("ضبط الصوت")&&fx.includes("صدى مسجد")&&fx.includes("إعادة الضبط"));
 assert.ok(fx.includes("createConvolver")&&fx.includes("AudioWorkletNode")&&fx.includes("mishkat-audio-fx-v1"),"reverb, pitch, persistence");
 assert.ok(rec.includes('a.crossOrigin="anonymous"')&&rec.includes("audioFx.route"),"CORS routing for WebAudio");
-assert.ok(html.includes("recitation.js?v=20261227-voicechanger2"),"cache-busting version");
-assert.ok(fx.includes('["pitch","مغيّر الصوت · النغمة",-12,12,0.05,'),"voice changer step 0.05");
-assert.ok(html.includes('id="recitation-speed" type="range"')&&html.includes('step="0.05"'),"recitation speed step 0.05");
+assert.ok(html.includes("recitation.js?v=20261227-tidy1"),"cache-busting version");
+assert.ok(fx.includes('["pitch","مغيّر الصوت · النغمة",-12,12,0.01,'),"voice changer step 0.01");
+assert.ok(html.includes('id="recitation-speed" type="range"')&&html.includes('step="0.01"'),"recitation speed step 0.01");
 console.log("audio fx ok");
 
 assert.ok(!PITCH_WORKLET_SOURCE.includes("dry*(1-mix)"),"no dry/wet mix that sounds like two people");
 assert.ok(PITCH_WORKLET_SOURCE.includes("tap<4")&&PITCH_WORKLET_SOURCE.includes("wetTarget"),"four-tap wet-only voice changer");
 const sunan=readFileSync(new URL("../sunan.html",import.meta.url),"utf8");
-assert.ok(sunan.includes('id="ttsPitch" type="range" min="-12" max="12" step="0.05"'),"sunnah voice changer step 0.05");
+assert.ok(sunan.includes('id="ttsPitch" type="range" min="-12" max="12" step="0.01"'),"sunnah voice changer step 0.01");
 assert.ok(sunan.includes("ttsDestination(ctx)")&&sunan.includes("مغيّر الصوت"),"sunnah reading routed through voice changer");
 assert.ok(!sunan.includes("طبقة الصوت (السرعة)"),"speed no longer mislabeled as pitch");
 assert.ok(sunan.includes("ttsVoicePreset")&&sunan.includes("حزين")&&sunan.includes("مشرق")&&sunan.includes("ttsNoteName"),"sunnah distinct voice presets + notes");

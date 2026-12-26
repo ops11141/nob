@@ -135,12 +135,34 @@ async function ensureFullEdition(){
   if(!mushaf)await activateEdition();
   return mushaf;
 }
+// divine-name-highlight:start
+// تمييز ألفاظ تشير إلى الله جل جلاله فقط: الله والرحمن ورب وإله بمشتقاتها،
+// مع استثناء المواضع التي تشير لغيره (ربك عند الملك، إلهك العجل، إلهه هواه، إلهًا آخر...).
+function isDivineName(normalized,nextNormalized,surah,ayah){
+  const w=normalized,next=nextNormalized||"";
+  if(/^(?:[وفبتل]?الله|و?لله|اللهم|واللهم|فاللهم)$/.test(w))return true;
+  if(/^(?:[وفبل]?الرحمن|للرحمن)$/.test(w))return true;
+  if(/^[وف]?[بل]?رب(?:ك|كم|كما|كن|نا|ه|ها|هم|هما|هن|ي)?$/.test(w)){
+    if(surah===12&&(ayah===42||ayah===50))return false; // ربك: الملك في يوسف
+    if(surah===79&&ayah===24)return false; // ربكم الأعلى: قول فرعون
+    return true;
+  }
+  if(/^[وف]?[بل]?(?:ال)?اله(?:ك|كم|كما|كن|نا|ه|ها|هم|هما|هن|ي|ا)?$/.test(w)){
+    if(surah===20&&ayah===97)return false; // إلهك: العجل
+    if((surah===25&&ayah===43)||(surah===45&&ayah===23))return false; // إلهه هواه
+    if(surah===7&&ayah===138)return false; // اجعل لنا إلهًا كما لهم آلهة
+    if(["اخر","ءاخر","غير","غيره","من"].includes(next))return false; // إلهًا آخر / إله غيره / إلهًا من دون الله
+    return true;
+  }
+  return false;
+}
+// divine-name-highlight:end
 function readerSettings(){
   return {
     waqf:$("show-waqf")?.checked??true,
     sajdah:$("show-sajdah")?.checked??true,
     divisions:$("show-divisions")?.checked??true,
-    rubu:$("show-rubu")?.checked??false,
+    rubu:$("show-rubu")?.checked??true,
     highlightAllah:$("highlight-allah")?.checked??true,
     customWord:searchKey($("custom-highlight-word")?.value||""),
     customColor:$("custom-highlight-color")?.value||"#d8b66b"
@@ -212,7 +234,7 @@ function renderSurah(){
       for(const mark of marks)if(mark.side==="before")appendMark(p,mark);
       const span=document.createElement("span");span.className="reader-word";
       const normalized=searchKey(word),custom=settings.customWord||"";
-      if(settings.highlightAllah&&normalized.includes("الله"))span.classList.add("highlight-allah");
+      if(settings.highlightAllah&&isDivineName(normalized,searchKey(a.words[offset+1]||""),a.surah.number,a.number))span.classList.add("highlight-allah");
       if(custom&&normalized===custom){span.classList.add("highlight-custom");span.style.setProperty("--custom-highlight",settings.customColor);}
       span.textContent=word;p.append(span);
       for(const mark of marks)if(mark.side==="after")appendMark(p,mark);

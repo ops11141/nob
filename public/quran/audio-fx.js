@@ -176,7 +176,15 @@ class AudioFx{
   if(!anchor)return;
   const style=document.createElement("style");
   style.textContent=`
-.audio-fx{margin-top:14px;border:1px solid #5a4b32;border-radius:14px;background:linear-gradient(150deg,#20271f,#171b16 62%);padding:14px 16px;color:#e8dfcc}
+.audio-fx{margin-top:14px;}
+.audio-fx>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.audio-fx>summary::-webkit-details-marker{display:none}
+.audio-fx>summary b{color:#e4c77f;font-size:15px}
+.audio-fx>summary small{color:#aaa28f;font-size:11px}
+.audio-fx>summary .fx-chevron{margin-inline-start:auto;color:#e4c77f;transition:transform .2s}
+.audio-fx[open]>summary .fx-chevron{transform:rotate(180deg)}
+.audio-fx-body{margin-top:12px}
+.audio-fx{border:1px solid #5a4b32;border-radius:14px;background:linear-gradient(150deg,#20271f,#171b16 62%);padding:14px 16px;color:#e8dfcc}
 .audio-fx-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .audio-fx-head b{color:#e4c77f;font-size:15px}
 .audio-fx-head small{color:#aaa28f;font-size:11px}
@@ -207,15 +215,15 @@ class AudioFx{
    ["speed","السرعة",0.5,1.5,0.01,"أبطأ","أسرع"],
    ["volume","مستوى الصوت",0,120,0.1,"",""],
   ];
-  const panel=document.createElement("section");
-  panel.id="audio-fx-panel";panel.className="audio-fx";panel.setAttribute("aria-label","ضبط صوت التلاوة");
-  panel.innerHTML=`<div class="audio-fx-head"><b>ضبط الصوت</b><small>عدّل صوت التلاوة أثناء الاستماع، وتُحفظ إعداداتك على جهازك</small>
+  const panel=document.createElement("details");
+  panel.id="audio-fx-panel";panel.className="audio-fx";panel.setAttribute("aria-label","ضبط صوت التلاوة ومغيّر الصوت");
+  panel.innerHTML=`<summary><b>ضبط الصوت ومغيّر الصوت</b><small>قائمة اختيارية — افتحها متى أردت تعديل صوت التلاوة، وتُحفظ إعداداتك على جهازك</small><span class="fx-chevron" aria-hidden="true">▾</span></summary><div class="audio-fx-body"><div class="audio-fx-head">
    <span class="fx-presets">${Object.entries(FX_PRESETS).map(([id,p])=>`<button type="button" class="fx-preset" data-preset="${id}">${p.label}</button>`).join("")}<button type="button" class="fx-reset" id="fx-reset">إعادة الضبط</button></span></div>
    <div class="fx-grid">${sliders.map(([key,label,min,max,step,lo,hi])=>`
     <label class="fx-item"><span class="fx-row"><span>${label}</span><output id="fx-${key}-val"></output></span>
     <span class="fx-stepper"><button type="button" class="fx-step" data-fx-step="${key}" data-dir="-1" aria-label="تخفيض ${label} بدقة">−</button><input id="fx-${key}" type="range" min="${min}" max="${max}" step="${step}" aria-label="${label}"><button type="button" class="fx-step" data-fx-step="${key}" data-dir="1" aria-label="رفع ${label} بدقة">+</button></span>
     <span class="fx-ends"><span>${lo}</span><span>${hi}</span></span></label>`).join("")}</div>
-   <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.01 وبزري + و− دقيقين دون قفز ودون ازدواج، والأنماط فخم وحزين وهادئ ومشرق مميزة فعلًا بطبقتها وصداها وسرعتها. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p>`;
+   <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.01 وبزري + و− دقيقين دون قفز ودون ازدواج، والأنماط فخم وحزين وهادئ ومشرق مميزة فعلًا بطبقتها وصداها وسرعتها. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p></div>`;
   anchor.insertAdjacentElement("afterend",panel);
   for(const [key] of sliders){
    const el=document.getElementById("fx-"+key);
