@@ -28,7 +28,8 @@
 <div class="searchbar"><input id="query" type="search" placeholder="اكتب كلمة أو عبارة من الحديث…"><button class="primary" id="searchBtn">بحث في الكتاب</button><input class="jump" id="jumpNo" type="number" min="1" placeholder="رقم الحديث"><button class="secondary" id="jumpBtn">انتقال للرقم</button></div>
 <div class="reading-options"><div class="legend"><span><i class="swatch" style="background:#92d3c2"></i>ذكر النبي ﷺ</span><span><i class="swatch" style="background:#a7c9ed"></i>ألفاظ الإسناد</span><span><i class="swatch" style="background:#e65b5b"></i>كلمات البحث</span></div><span id="resultLabel">عرض جميع الأحاديث</span></div>
 <div class="notice">تلوين عبارات الصلاة على النبي وبعض صيغ الرواية تمييز بصري مساعد. أسماء الرواة لا تُلوَّن تلقائياً على أنها محددة علمياً؛ لأن قاعدة النص الحالية لا تفصل الرواة في حقول مستقلة. كما أن فهرس الأبواب يحتاج مصدراً منظماً مستقلاً قبل عرضه.</div>
-<div class="tts-bar" aria-label="الاستماع الصوتي للصفحة"><button id="ttsPlay" class="primary" type="button">🔊 استمع للصفحة</button><button id="ttsPause" type="button" disabled>إيقاف مؤقت</button><button id="ttsStop" type="button" disabled>إيقاف</button><label>سرعة القراءة <select id="ttsRate" aria-label="سرعة القراءة"><option value="0.75">بطيئة</option><option value="0.9">هادئة</option><option value="1" selected>عادية</option><option value="1.15">سريعة</option><option value="1.3">أسرع</option></select></label><label><input id="ttsAutoNext" type="checkbox" checked> الانتقال التلقائي للصفحة التالية</label><span id="ttsStatus" class="tts-status" aria-live="polite"></span></div>
+<div class="tts-bar" aria-label="الاستماع الصوتي للصفحة"><button id="ttsPlay" class="primary" type="button">🔊 استمع للصفحة</button><button id="ttsPause" type="button" disabled>إيقاف مؤقت</button><button id="ttsStop" type="button" disabled>إيقاف</button><label>الصوت <select id="ttsVoice" aria-label="اختيار الصوت العربي"><option value="kareem" selected>كريم (Piper) · رجل، يشكّل تلقائيًا</option><option value="nipponjo:0">متحدث nipponjo الأول</option><option value="nipponjo:1">متحدث nipponjo الثاني</option><option value="nipponjo:2">متحدث nipponjo الثالث</option><option value="nipponjo:3">متحدث nipponjo الرابع</option><option value="device">صوت الجهاز العربي</option></select></label><button id="ttsTry" type="button">جرّب الصوت</button><label>سرعة القراءة <select id="ttsRate" aria-label="سرعة القراءة"><option value="0.75">بطيئة</option><option value="0.9">هادئة</option><option value="1" selected>عادية</option><option value="1.15">سريعة</option><option value="1.3">أسرع</option></select></label><label><input id="ttsAutoNext" type="checkbox" checked> الانتقال التلقائي للصفحة التالية</label><span id="ttsStatus" class="tts-status" aria-live="polite"></span></div>
+<div class="notice">أصوات الموقع عربية مفتوحة تعمل داخل متصفحك دون اشتراك أو مفتاح: «كريم» من Piper ‏(ar_JO-kareem-medium، ترخيص MIT) ومتحدثو nipponjo الأربعة (ترخيص CC BY-NC 4.0 غير التجاري مع نسبة المصدر)، بمحرك «نُطق» المفتوح. يُنزَّل نموذج الصوت مرة واحدة (نحو ٣٧–٣٩ ميغا) ثم يُحفظ في متصفحك. الأصوات التجارية المشهورة مثل أصوات Microsoft وGoogle لا يمكن تضمينها قانونيًا مجانًا، فهذه أشهر البدائل العربية المفتوحة.</div>
 <div class="reader" id="reader"><div class="empty">اختر كتاباً لعرض أحاديثه.</div></div><div class="pager"><button id="prev" disabled>السابق</button><div id="pageNumbers" class="page-numbers" aria-label="أرقام الصفحات"></div><span id="pageLabel">—</span><button id="next" disabled>التالي</button></div></section>
 <footer class="footer"><span>مشكاة · المكتبة السنية</span><span>قاعدة البيانات: Open-Hadith-Data · مع حفظ الإسناد للمصدر الأصلي</span><a href="./public/quran/">المكتبة القرآنية ←</a></footer>
 </main></div>
@@ -70,20 +71,77 @@ async function search(){if(typeof ttsStop==='function')ttsStop(true);if(!active)
 function jump(){if(typeof ttsStop==='function')ttsStop(true);if(!active)return;const n=Number($('jumpNo').value);if(!Number.isInteger(n)||n<1||n>active.count){$('jumpNo').focus();return}onlySaved=false;$('query').value='';shown=allRows.slice();const index=shown.findIndex(x=>Number(x.id)===n);if(index<0)return;page=Math.floor(index/pageSize);draw();setTimeout(()=>{const target=[...document.querySelectorAll('.hadith')].find(x=>x.querySelector('.hadith-number')?.textContent.includes(' '+n));target?.scrollIntoView({behavior:'smooth',block:'start'})},40)}
 $('searchBtn').onclick=search;$('query').onkeydown=e=>{if(e.key==='Enter')search()};$('jumpBtn').onclick=jump;$('jumpNo').onkeydown=e=>{if(e.key==='Enter')jump()};$('prev').onclick=()=>{ttsStop(true);if(page){page--;draw();scrollTo({top:0,behavior:'smooth'})}};$('next').onclick=()=>{ttsStop(true);if((page+1)*pageSize<shown.length){page++;draw();scrollTo({top:0,behavior:'smooth'})}};$('fontDown').onclick=()=>{fontSize=Math.max(18,fontSize-2);draw()};$('fontUp').onclick=()=>{fontSize=Math.min(34,fontSize+2);draw()};$('fontReset').onclick=()=>{fontSize=24;draw()};$('savedOnly').onclick=()=>{onlySaved=!onlySaved;search()};$('savedBtn').onclick=()=>{if(!active){openBook('bukhari');setTimeout(()=>{$('savedOnly').click()},100)}else{$('savedOnly').click();$('bookView').scrollIntoView({behavior:'smooth'})}};$('homeBtn').onclick=()=>{ttsStop(true);$('bookView').classList.add('hide');$('homeView').classList.remove('hide');active=null;document.querySelectorAll('.bookbtn').forEach(x=>x.classList.remove('active'));scrollTo({top:0,behavior:'smooth'})};
 
-// قراءة الصفحة صوتًا بأصوات المتصفح العربية
+// قراءة الصفحة صوتًا: أصوات عربية مفتوحة داخل الموقع (نُطق) أو صوت الجهاز
+// كريم: Piper ar_JO-kareem-medium من rhasspy/piper-voices، ترخيص MIT للصوت (ومعالجة النص GPL-3.0)
+// متحدثو nipponjo الأربعة: nipponjo/tts_arabic، ترخيص CC BY-NC 4.0 (غير تجاري، مع نسبة المصدر)
+// المحرك: حزمة nutuq المفتوحة، النماذج تُنزَّل مرة واحدة من Hugging Face وتُحفظ في متصفح المستخدم
+const TTS_VOICES={
+ kareem:{engine:'kareem',name:'كريم (Piper)',size:'٣٧ ميغا'},
+ 'nipponjo:0':{engine:'nipponjo',speaker:0,name:'متحدث nipponjo الأول',size:'٣٩ ميغا'},
+ 'nipponjo:1':{engine:'nipponjo',speaker:1,name:'متحدث nipponjo الثاني',size:'٣٩ ميغا'},
+ 'nipponjo:2':{engine:'nipponjo',speaker:2,name:'متحدث nipponjo الثالث',size:'٣٩ ميغا'},
+ 'nipponjo:3':{engine:'nipponjo',speaker:3,name:'متحدث nipponjo الرابع',size:'٣٩ ميغا'},
+ device:{engine:'device',name:'صوت الجهاز العربي',size:''}
+};
 let ttsState='idle',ttsToken=0,ttsQueue=[],ttsIndex=0,ttsChunks=[],ttsChunkIndex=0,ttsVoice=null;
+let ttsAudioCtx=null,ttsSource=null,ttsLoadedVoices={};
 function ttsSetStatus(msg){const el=$('ttsStatus');if(el)el.textContent=msg||''}
 function ttsButtons(){$('ttsPlay').disabled=ttsState==='playing'||ttsState==='paused';$('ttsPause').disabled=ttsState==='idle';$('ttsPause').textContent=ttsState==='paused'?'استئناف':'إيقاف مؤقت';$('ttsStop').disabled=ttsState==='idle'}
 function ttsClearHighlight(){document.querySelectorAll('.hadith.speaking').forEach(x=>x.classList.remove('speaking'))}
 function ttsHighlight(id){ttsClearHighlight();const el=document.querySelector('.hadith[data-hadith-id="'+CSS.escape(String(id))+'"]');if(el){el.classList.add('speaking');el.scrollIntoView({behavior:'smooth',block:'center'})}}
 function ttsArabicVoice(){const voices=('speechSynthesis' in window)?speechSynthesis.getVoices():[];return voices.find(v=>/^ar([-_]|$)/i.test(v.lang||''))||null}
+function ttsChoice(){return TTS_VOICES[$('ttsVoice').value]||TTS_VOICES.kareem}
 function ttsSplit(text){const parts=String(text||'').replace(/\s+/g,' ').trim().split(/(?<=[.؟!؛:])\s+/);const chunks=[];for(const part of parts){let rest=part.trim();while(rest.length>180){let cut=rest.lastIndexOf(' ',180);if(cut<60)cut=180;chunks.push(rest.slice(0,cut).trim());rest=rest.slice(cut).trim()}if(rest)chunks.push(rest)}return chunks.filter(Boolean)}
-function ttsStop(silent){ttsToken++;if('speechSynthesis' in window)speechSynthesis.cancel();ttsState='idle';ttsQueue=[];ttsChunks=[];ttsClearHighlight();ttsButtons();if(!silent)ttsSetStatus('توقفت القراءة.')}
+function ttsStopAudio(){if(ttsSource){try{ttsSource.onended=null;ttsSource.stop()}catch(e){}ttsSource=null}}
+function ttsStop(silent){ttsToken++;if('speechSynthesis' in window)speechSynthesis.cancel();ttsStopAudio();if(ttsAudioCtx&&ttsAudioCtx.state==='suspended')ttsAudioCtx.resume();ttsState='idle';ttsQueue=[];ttsChunks=[];ttsClearHighlight();ttsButtons();if(!silent)ttsSetStatus('توقفت القراءة.')}
 function ttsFinishPage(token){
  if(token!==ttsToken)return;
  const hasNext=(page+1)*pageSize<shown.length;
  if($('ttsAutoNext').checked&&hasNext){page++;draw();ttsSetStatus('انتقلت تلقائيًا إلى الصفحة التالية…');setTimeout(()=>{if(token===ttsToken)ttsStart(true)},350);return}
  ttsStop(true);ttsSetStatus(hasNext?'انتهت قراءة الصفحة.':'انتهت قراءة الصفحة، ولا توجد صفحة تالية.');
+}
+async function ttsLoadEngine(choice){
+ if(ttsLoadedVoices[choice.engine])return ttsLoadedVoices[choice.engine];
+ ttsSetStatus('جارٍ تجهيز صوت '+choice.name+' داخل الموقع… يُنزَّل نموذجه مرة واحدة ('+choice.size+') ثم يُحفظ في متصفحك.');
+ const mod=await import('https://cdn.jsdelivr.net/npm/nutuq@0.1.1/src/index.js');
+ const voice=await mod.createVoice(choice.engine,{onProgress:p=>{
+   if(p.stage==='download'&&p.totalBytes)ttsSetStatus('تنزيل نموذج صوت '+choice.name+': '+Math.round(100*(p.loaded||0)/p.totalBytes)+'٪ (مرة واحدة ثم يُحفظ في متصفحك)');
+   else if(p.stage==='session')ttsSetStatus('جارٍ تشغيل محرك صوت '+choice.name+'…');
+ }});
+ ttsLoadedVoices[choice.engine]=voice;
+ return voice;
+}
+function ttsPlayAudio(audio,sampleRate,token){
+ return new Promise(resolve=>{
+   if(token!==ttsToken){resolve(false);return}
+   if(!ttsAudioCtx)ttsAudioCtx=new (window.AudioContext||window.webkitAudioContext)();
+   const ctx=ttsAudioCtx;
+   const buffer=ctx.createBuffer(1,audio.length,sampleRate);
+   buffer.copyToChannel(audio,0);
+   const src=ctx.createBufferSource();src.buffer=buffer;src.connect(ctx.destination);
+   ttsSource=src;
+   src.onended=()=>{if(ttsSource===src)ttsSource=null;resolve(token===ttsToken)};
+   if(ctx.state==='suspended'&&ttsState==='playing')ctx.resume();
+   src.start();
+ });
+}
+async function ttsWaitWhilePaused(token){while(token===ttsToken&&ttsState==='paused')await new Promise(r=>setTimeout(r,200));return token===ttsToken}
+async function ttsSpeakHadithNutuq(token,choice,voice){
+ const h=ttsQueue[ttsIndex];
+ const text='الحديث رقم '+h.id+'. '+h.text;
+ const options={speed:Number($('ttsRate').value)||1};
+ if(choice.speaker!==undefined)options.speaker=choice.speaker;
+ const iter=voice.stream(text,options)[Symbol.asyncIterator]();
+ let next=iter.next();
+ while(token===ttsToken){
+   const {value:part,done}=await next;
+   if(done||token!==ttsToken)break;
+   next=iter.next();
+   if(!(await ttsWaitWhilePaused(token)))return;
+   if(!(await ttsPlayAudio(part.audio,part.sampleRate,token)))return;
+ }
+ if(token!==ttsToken)return;
+ ttsIndex++;ttsSpeakHadith(token);
 }
 function ttsSpeakChunk(token){
  if(token!==ttsToken||ttsState!=='playing')return;
@@ -94,30 +152,87 @@ function ttsSpeakChunk(token){
  u.onerror=e=>{if(token!==ttsToken||e.error==='canceled'||e.error==='interrupted')return;ttsStop(true);ttsSetStatus('تعذرت القراءة الصوتية في هذا المتصفح.')};
  speechSynthesis.speak(u);
 }
-function ttsSpeakHadith(token){
+async function ttsSpeakHadith(token){
  if(token!==ttsToken)return;
  if(ttsIndex>=ttsQueue.length){ttsFinishPage(token);return}
  const h=ttsQueue[ttsIndex];
  ttsHighlight(h.id);
- ttsSetStatus('يُقرأ الآن: '+(active?active.name+' · ':'')+'الحديث '+h.id+' ('+(ttsIndex+1)+' من '+ttsQueue.length+')');
- ttsChunks=ttsSplit('الحديث رقم '+h.id+'. '+h.text);ttsChunkIndex=0;
- ttsSpeakChunk(token);
+ ttsSetStatus('يُقرأ الآن: '+(active?active.name+' · ':'')+'الحديث '+h.id+' ('+(ttsIndex+1)+' من '+ttsQueue.length+') بصوت '+ttsChoice().name);
+ if(ttsChoice().engine==='device'){
+   ttsChunks=ttsSplit('الحديث رقم '+h.id+'. '+h.text);ttsChunkIndex=0;
+   ttsSpeakChunk(token);
+ }else{
+   try{
+     const voice=await ttsLoadEngine(ttsChoice());
+     if(token!==ttsToken)return;
+     await ttsSpeakHadithNutuq(token,ttsChoice(),voice);
+   }catch(e){
+     if(token!==ttsToken)return;
+     ttsStop(true);
+     ttsSetStatus('تعذّر تشغيل صوت '+ttsChoice().name+' داخل الموقع ('+(e&&e.message?e.message:e)+'). جرّب «صوت الجهاز العربي» أو أعد المحاولة بشبكة أقوى.');
+   }
+ }
 }
 async function ttsStart(fromAuto){
  if(!active||!shown.length){ttsSetStatus('افتح كتابًا أولًا ثم اضغط «استمع للصفحة».');return}
- if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){ttsSetStatus('متصفحك لا يدعم القراءة الصوتية. جرّب متصفحًا حديثًا.');return}
- ttsVoice=ttsArabicVoice();
- if(!ttsVoice){await new Promise(r=>{let done=false;const finish=()=>{if(!done){done=true;r()}};speechSynthesis.onvoiceschanged=finish;setTimeout(finish,1200)});ttsVoice=ttsArabicVoice()}
- if(!ttsVoice){ttsSetStatus('لا يوجد صوت عربي مثبت في هذا الجهاز أو المتصفح، فلا أستطيع القراءة بالعربية. ثبّت صوتًا عربيًا من إعدادات الجهاز ثم أعد المحاولة.');return}
- const token=++ttsToken;speechSynthesis.cancel();
+ const choice=ttsChoice();
+ if(choice.engine==='device'){
+   if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){ttsSetStatus('متصفحك لا يدعم القراءة الصوتية. جرّب صوتًا من أصوات الموقع أو متصفحًا حديثًا.');return}
+   ttsVoice=ttsArabicVoice();
+   if(!ttsVoice){await new Promise(r=>{let done=false;const finish=()=>{if(!done){done=true;r()}};speechSynthesis.onvoiceschanged=finish;setTimeout(finish,1200)});ttsVoice=ttsArabicVoice()}
+   if(!ttsVoice){ttsSetStatus('لا يوجد صوت عربي مثبت في هذا الجهاز أو المتصفح. اختر صوتًا من أصوات الموقع مثل «كريم» فهو يعمل دون تثبيت.');return}
+ }
+ const token=++ttsToken;if('speechSynthesis' in window)speechSynthesis.cancel();ttsStopAudio();
  ttsQueue=shown.slice(page*pageSize,page*pageSize+pageSize);ttsIndex=0;ttsState='playing';ttsButtons();
- if(!fromAuto)ttsSetStatus('بدأت قراءة الصفحة بصوت: '+ttsVoice.name);
+ if(!fromAuto)ttsSetStatus('بدأت قراءة الصفحة بصوت: '+choice.name+(choice.engine==='device'?' ('+ttsVoice.name+')':''));
  ttsSpeakHadith(token);
 }
+async function ttsTryVoice(){
+ const choice=ttsChoice();
+ ttsStop(true);
+ const token=++ttsToken;ttsState='playing';ttsButtons();
+ const sample='السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ. هٰذَا صَوْتُ '+choice.name+' مِنْ مِشْكَاة.';
+ try{
+   if(choice.engine==='device'){
+     ttsVoice=ttsArabicVoice();
+     if(!ttsVoice){ttsStop(true);ttsSetStatus('لا يوجد صوت عربي مثبت في هذا الجهاز. اختر صوتًا من أصوات الموقع.');return}
+     const u=new SpeechSynthesisUtterance(sample);u.voice=ttsVoice;u.lang=ttsVoice.lang||'ar-SA';u.rate=Number($('ttsRate').value)||1;
+     u.onend=()=>{if(token===ttsToken){ttsStop(true);ttsSetStatus('هذه عيّنة صوت الجهاز العربي.')}};
+     speechSynthesis.speak(u);
+   }else{
+     const voice=await ttsLoadEngine(choice);
+     if(token!==ttsToken)return;
+     const options={speed:Number($('ttsRate').value)||1};
+     if(choice.speaker!==undefined)options.speaker=choice.speaker;
+     const {audio,sampleRate}=await voice.synthesize(sample,options);
+     if(token!==ttsToken)return;
+     ttsSetStatus('تُشغَّل عيّنة صوت '+choice.name+'…');
+     await ttsPlayAudio(audio,sampleRate,token);
+     if(token===ttsToken){ttsStop(true);ttsSetStatus('هذه عيّنة صوت '+choice.name+'. اضغط «استمع للصفحة» للقراءة الكاملة.')}
+   }
+ }catch(e){
+   if(token!==ttsToken)return;
+   ttsStop(true);
+   ttsSetStatus('تعذّر تشغيل عيّنة صوت '+choice.name+' ('+(e&&e.message?e.message:e)+').');
+ }
+}
 $('ttsPlay').onclick=()=>ttsStart(false);
-$('ttsPause').onclick=()=>{if(ttsState==='playing'){speechSynthesis.pause();ttsState='paused';ttsButtons();ttsSetStatus('القراءة متوقفة مؤقتًا.')}else if(ttsState==='paused'){speechSynthesis.resume();ttsState='playing';ttsButtons();ttsSetStatus('استؤنفت القراءة.')}};
+$('ttsTry').onclick=()=>ttsTryVoice();
+$('ttsPause').onclick=()=>{
+ if(ttsState==='playing'){
+   if(ttsChoice().engine==='device'&&'speechSynthesis' in window)speechSynthesis.pause();
+   else if(ttsAudioCtx)ttsAudioCtx.suspend();
+   ttsState='paused';ttsButtons();ttsSetStatus('القراءة متوقفة مؤقتًا.');
+ }else if(ttsState==='paused'){
+   if(ttsChoice().engine==='device'&&'speechSynthesis' in window)speechSynthesis.resume();
+   else if(ttsAudioCtx)ttsAudioCtx.resume();
+   ttsState='playing';ttsButtons();ttsSetStatus('استؤنفت القراءة.');
+ }
+};
 $('ttsStop').onclick=()=>ttsStop(false);
-$('ttsRate').onchange=()=>{if(ttsState==='playing'){const idx=ttsIndex;const token=++ttsToken;speechSynthesis.cancel();ttsIndex=idx;setTimeout(()=>{if(token===ttsToken&&ttsState==='playing')ttsSpeakHadith(token)},80)}};
+$('ttsVoice').onchange=()=>{try{localStorage.setItem('mishkat-tts-voice',$('ttsVoice').value)}catch(e){}if(ttsState!=='idle')ttsStop(true);ttsSetStatus('الصوت المختار: '+ttsChoice().name+(ttsChoice().size?' · يُنزَّل نموذجه مرة واحدة ('+ttsChoice().size+') ثم يُحفظ في متصفحك.':''))};
+$('ttsRate').onchange=()=>{if(ttsState==='playing'&&ttsQueue.length){const idx=ttsIndex;const token=++ttsToken;if('speechSynthesis' in window)speechSynthesis.cancel();ttsStopAudio();ttsIndex=idx;setTimeout(()=>{if(token===ttsToken&&ttsState==='playing')ttsSpeakHadith(token)},80)}};
+try{const savedVoice=localStorage.getItem('mishkat-tts-voice');if(savedVoice&&TTS_VOICES[savedVoice])$('ttsVoice').value=savedVoice}catch(e){}
 if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{ttsVoice=ttsArabicVoice()};
 ttsButtons();
 

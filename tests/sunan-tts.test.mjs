@@ -20,3 +20,9 @@ assert.ok(html.includes('sunan-integrity.js'), 'data gate must remain');
 assert.ok(html.includes('fast-search.js'), 'fast search must remain');
 
 console.log('sunan tts ok');
+
+// أصوات عربية مفتوحة داخل الموقع
+for (const marker of ['id="ttsVoice"', 'id="ttsTry"', 'كريم (Piper)', 'nipponjo:0', 'nipponjo:3', 'صوت الجهاز العربي', 'nutuq@0.1.1', 'CC BY-NC 4.0', 'ترخيص MIT']) {
+  assert.ok(html.includes(marker), `missing in-site voice marker ${marker}`);
+}
+console.log('sunan in-site voices ok');
