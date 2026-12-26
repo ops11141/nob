@@ -32,6 +32,10 @@ const chunks = ttsSplit('قال رسول الله ﷺ: إنما الأعمال �
 assert.ok(chunks.join(' ').includes('صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ'), `salla expanded vocalized: ${chunks.join(' ')}`);
 assert.ok(!chunks.join(' ').includes('ﷺ'));
 assert.ok(chunks.every(c => c.length <= 320), 'chunks stay short for fast first audio');
+// النقطة صمت ميت نحو ثانية عند حامد يقطّع القراءة، فلا تبقى في نص القراءة
+const multi = ttsSplit('بسم الله الرحمن الرحيم. قال رسول الله ﷺ: إنما الأعمال بالنيات. رضي الله عنه. الله أكبر.');
+assert.ok(!/[.؟!؛]/.test(multi.join(' ')), `sentence punctuation must become short pauses: ${multi.join(' ')}`);
+assert.ok(multi.join(' ').includes('،'), 'short comma pauses remain');
 console.log('sunan tts split/salla expansion ok');
 
 // لفظ الجلالة مفخّم وعليه شدّة، و«صلى» بصاد مفخّمة لا «سلى»، في كل المواضع
