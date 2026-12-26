@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const html = readFileSync(new URL('../sunan.html', import.meta.url), 'utf8');
+
+for (const id of ['ttsPlay', 'ttsPause', 'ttsStop', 'ttsRate', 'ttsAutoNext', 'ttsStatus']) {
+  assert.ok(html.includes(`id="${id}"`), `missing control ${id}`);
+}
+assert.ok(html.includes('استمع للصفحة'));
+assert.ok(html.includes('إيقاف مؤقت'));
+assert.ok(html.includes('الانتقال التلقائي للصفحة التالية'));
+assert.ok(html.includes('speechSynthesis'));
+assert.ok(html.includes('SpeechSynthesisUtterance'));
+assert.ok(/\/\^ar/.test(html), 'must select an Arabic voice');
+assert.ok(html.includes('لا يوجد صوت عربي مثبت'));
+assert.ok(html.includes('hadith speaking') || html.includes('.hadith.speaking'));
+assert.ok(html.includes("scrollIntoView({behavior:'smooth',block:'center'})"));
+assert.ok(html.includes('ttsAutoNext'));
+assert.ok(html.includes('sunan-integrity.js'), 'data gate must remain');
+assert.ok(html.includes('fast-search.js'), 'fast search must remain');
+
+console.log('sunan tts ok');
