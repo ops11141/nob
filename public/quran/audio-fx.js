@@ -11,10 +11,26 @@ export const FX_PRESETS={
  bright:{label:"مشرق",reverb:10,hall:32,pitch:4,depth:-6,presence:9,width:25,speed:1.04},
  mosque:{label:"صدى مسجد",reverb:65,hall:85,pitch:-3,depth:6,presence:0,width:60,speed:0.95},
 };
+// عشرة إعدادات مشهورة عالميًا بتأثيرات جميلة معدّلة مسبقًا، بأسماء عربية
+export const FX_WORLD_PRESETS={
+ haramHall:{label:"قاعة الحرم",reverb:72,hall:92,pitch:-2,depth:7,presence:1,width:65,speed:0.95},
+ radioStudio:{label:"استوديو إذاعي",reverb:6,hall:22,pitch:0,depth:4,presence:6,width:12,speed:1},
+ cinematic:{label:"صوت سينمائي",reverb:45,hall:70,pitch:-6,depth:11,presence:-3,width:80,speed:0.93},
+ nightWhisper:{label:"همس الليل",reverb:52,hall:64,pitch:-3,depth:2,presence:-8,width:55,speed:0.9},
+ calmDawn:{label:"فجر هادئ",reverb:34,hall:58,pitch:-1,depth:3,presence:-2,width:42,speed:0.94},
+ goldenDome:{label:"قبة ذهبية",reverb:62,hall:88,pitch:-4,depth:8,presence:2,width:70,speed:0.95},
+ deepValley:{label:"وادي عميق",reverb:82,hall:98,pitch:-7,depth:10,presence:-6,width:85,speed:0.91},
+ morningBreeze:{label:"نسيم الصباح",reverb:18,hall:40,pitch:2,depth:-3,presence:7,width:38,speed:1.02},
+ warmMajlis:{label:"مجلس دافئ",reverb:24,hall:46,pitch:-2,depth:8,presence:-1,width:30,speed:0.97},
+ pureLight:{label:"نور صافٍ",reverb:12,hall:34,pitch:3,depth:-5,presence:10,width:48,speed:1.03},
+};
+export const FX_ALL_PRESETS={...FX_PRESETS,...FX_WORLD_PRESETS};
 // النغمة الأصلية «صول»، وكل درجة نصف نغمة موسيقية تنقلها لاسمها التالي
 export const NOTE_NAMES=["دو","دو♯","ري","ري♯","مي","فا","فا♯","صول","صول♯","لا","لا♯","سي"];
 export function noteName(pitch){const i=((7+Math.round(pitch))%12+12)%12;const oct=Math.floor((7+Math.round(pitch))/12);return NOTE_NAMES[i]+(oct<0?" أعمق":oct>0?" أعلى":"");}
 const STORE_KEY="mishkat-audio-fx-v1";
+const SLOTS_KEY="mishkat-audio-fx-slots-v1";
+export const FX_SLOT_COUNT=5;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(v)?v:a));
 // مغيّر الصوت: أربعة خطوط تأخير متداخلة بتداخل ناعم (تغيير طبقة حقيقي مستقل عن السرعة).
 // لا يُخلط الصوت الأصلي بالمعدّل أبدًا أثناء التطبيق؛ الخلط كان يجعل الصوت كأنه شخصان
@@ -60,16 +76,24 @@ function loadSettings(){
  try{const raw=localStorage.getItem(STORE_KEY);if(raw)return sanitize(JSON.parse(raw));}catch(e){}
  return {...FX_DEFAULTS};
 }
+
+function loadSlots(){
+ try{const raw=localStorage.getItem(SLOTS_KEY);if(raw){const a=JSON.parse(raw);
+  if(Array.isArray(a))return Array.from({length:FX_SLOT_COUNT},(_,i)=>{
+   const it=a[i];if(!it||typeof it!=="object"||!it.settings)return null;
+   return {name:String(it.name||"").slice(0,40),settings:sanitize(it.settings),savedAt:it.savedAt||null};});}}catch(e){}
+ return Array.from({length:FX_SLOT_COUNT},()=>null);
+}
 function sanitize(s){
  const o={...FX_DEFAULTS,...(s||{})};
  o.reverb=clamp(o.reverb,0,100);o.hall=clamp(o.hall,0,100);o.pitch=clamp(o.pitch,-12,12);
  o.depth=clamp(o.depth,-12,12);o.presence=clamp(o.presence,-12,12);o.width=clamp(o.width,0,100);
  o.speed=clamp(o.speed,0.5,1.5);o.volume=clamp(o.volume,0,120);
- if(!FX_PRESETS[o.preset])o.preset="custom";
+ if(!FX_ALL_PRESETS[o.preset])o.preset="custom";
  return o;
 }
 class AudioFx{
- constructor(){this.settings=loadSettings();this.ctx=null;this.routed=new WeakMap();this.onSpeed=null;this.pitchNode=null;this.pitchReady=false;this.impulseTimer=null;}
+ constructor(){this.settings=loadSettings();this.slots=loadSlots();this.ctx=null;this.routed=new WeakMap();this.onSpeed=null;this.pitchNode=null;this.pitchReady=false;this.impulseTimer=null;}
  save(){try{localStorage.setItem(STORE_KEY,JSON.stringify(this.settings));}catch(e){}}
  ensure(){
   if(this.ctx){if(this.ctx.state==="suspended")this.ctx.resume().catch(()=>{});return true;}
@@ -175,18 +199,47 @@ class AudioFx{
  }
  setSpeed(v){this.set("speed",clamp(v,0.5,1.5));}
  applyPreset(id){
-  const p=FX_PRESETS[id];if(!p)return;
+  const p=FX_ALL_PRESETS[id];if(!p)return;
   this.settings=sanitize({...this.settings,...p,preset:id});
   this.save();this.buildImpulse();this.apply();this.syncPanel();
  }
+
+ saveSlots(){try{localStorage.setItem(SLOTS_KEY,JSON.stringify(this.slots));}catch(e){}}
+ saveSlot(i,name){
+  if(i<0||i>=FX_SLOT_COUNT)return false;
+  this.slots[i]={name:String(name||"").trim().slice(0,40),settings:{...this.settings},savedAt:new Date().toISOString()};
+  this.saveSlots();this.syncSlots();return true;
+ }
+ recallSlot(i){
+  const slot=this.slots[i];if(!slot)return false;
+  this.settings=sanitize({...slot.settings});this.save();this.buildImpulse();this.apply();this.syncPanel();return true;
+ }
+ deleteSlot(i){
+  if(i<0||i>=FX_SLOT_COUNT||!this.slots[i])return false;
+  this.slots[i]=null;this.saveSlots();this.syncSlots();return true;
+ }
+ syncSlots(){
+  if(typeof document==="undefined")return;
+  this.slots.forEach((slot,i)=>{
+   const st=document.getElementById("fx-slot-"+i+"-state");
+   if(st)st.textContent=slot?("محفوظة"+(slot.name?": "+slot.name:"")):"فارغة";
+   const name=document.getElementById("fx-slot-"+i+"-name");
+   if(name&&document.activeElement!==name)name.value=slot?slot.name:"";
+   const rec=document.getElementById("fx-slot-"+i+"-recall");if(rec)rec.disabled=!slot;
+   const del=document.getElementById("fx-slot-"+i+"-delete");if(del)del.disabled=!slot;
+  });
+ }
  reset(){this.settings={...FX_DEFAULTS};this.save();this.buildImpulse();this.apply();this.syncPanel();}
  syncPanel(){
+  if(typeof document==="undefined")return;
   const s=this.settings;
   for(const key of ["reverb","hall","pitch","depth","presence","width","speed","volume"]){
    const el=document.getElementById("fx-"+key);if(el&&Number(el.value)!==s[key])el.value=s[key];
    const lab=document.getElementById("fx-"+key+"-val");if(lab)lab.textContent=formatVal(key,s[key]);
   }
   document.querySelectorAll(".fx-preset").forEach(b=>b.classList.toggle("active",b.dataset.preset===s.preset));
+  const world=document.getElementById("fx-world-preset");if(world)world.value=FX_WORLD_PRESETS[s.preset]?s.preset:"";
+  this.syncSlots();
  }
  mountPanel(onSpeed){
   this.onSpeed=onSpeed;
@@ -221,6 +274,20 @@ class AudioFx{
 .fx-step:active{background:#a98b54;color:#171811}
 .fx-ends{display:flex;justify-content:space-between;color:#8f897a;font-size:10px;font-weight:500}
 .audio-fx .fx-note{margin:10px 0 0;color:#8f897a;font-size:11px;line-height:1.8}
+.fx-world{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:12px;font-weight:700;color:#c6a86d}
+.fx-world select{flex:1;min-width:180px;min-height:42px;border:1px solid #6f5d3c;border-radius:12px;background:#22281f;color:#f0e9db;font:700 13px "IBM Plex Sans Arabic",sans-serif;padding:8px 12px;cursor:pointer}
+.fx-slots{margin-top:14px;border-top:1px solid #4a3f2c;padding-top:12px}
+.fx-slots h3{margin:0 0 4px;color:#e4c77f;font-size:13px}
+.fx-slots p{margin:0 0 10px;color:#8f897a;font-size:11px;line-height:1.8}
+.fx-slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}
+.fx-slot{border:1px solid #55482f;border-radius:12px;padding:10px;background:rgba(0,0,0,.18);display:grid;gap:7px}
+.fx-slot b{color:#e8dfcc;font-size:12px}
+.fx-slot-state{color:#aaa28f;font-size:11px;min-height:15px}
+.fx-slot input{width:100%;box-sizing:border-box;min-height:36px;border:1px solid #55482f;border-radius:9px;background:#1c211a;color:#f0e9db;font:600 12px "IBM Plex Sans Arabic",sans-serif;padding:6px 9px}
+.fx-slot-btns{display:flex;gap:5px;flex-wrap:wrap}
+.fx-slot-btns button{flex:1;min-height:36px;border:1px solid #6f5d3c;border-radius:9px;background:transparent;color:#d6c49b;font:700 11px "IBM Plex Sans Arabic",sans-serif;cursor:pointer;padding:5px 6px}
+.fx-slot-btns button:disabled{opacity:.38;cursor:default}
+.fx-slot-btns .fx-slot-save{background:#a98b54;color:#171811;border-color:#a98b54}
 @media(max-width:760px){.fx-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fx-presets{margin-inline-start:0;width:100%}.fx-preset{flex:1}}
 @media(max-width:420px){.audio-fx{padding:12px}.fx-grid{gap:10px 12px}}`;
   document.head.appendChild(style);
@@ -238,10 +305,13 @@ class AudioFx{
   panel.id="audio-fx-panel";panel.className="audio-fx";panel.setAttribute("aria-label","ضبط صوت التلاوة ومغيّر الصوت");
   panel.innerHTML=`<summary><b>ضبط الصوت ومغيّر الصوت</b><small>قائمة اختيارية — افتحها متى أردت تعديل صوت التلاوة، وتُحفظ إعداداتك على جهازك</small><span class="fx-chevron" aria-hidden="true">▾</span></summary><div class="audio-fx-body"><div class="audio-fx-head">
    <span class="fx-presets">${Object.entries(FX_PRESETS).map(([id,p])=>`<button type="button" class="fx-preset" data-preset="${id}">${p.label}</button>`).join("")}<button type="button" class="fx-reset" id="fx-reset">إعادة الضبط</button></span></div>
+   <label class="fx-world"><span>إعدادات مشهورة عالميًا</span><select id="fx-world-preset" aria-label="إعدادات مشهورة عالميًا"><option value="">اختر تأثيرًا جاهزًا…</option>${Object.entries(FX_WORLD_PRESETS).map(([id,p])=>`<option value="${id}">${p.label}</option>`).join("")}</select></label>
    <div class="fx-grid">${sliders.map(([key,label,min,max,step,lo,hi])=>`
     <label class="fx-item"><span class="fx-row"><span>${label}</span><output id="fx-${key}-val"></output></span>
     <span class="fx-stepper"><button type="button" class="fx-step" data-fx-step="${key}" data-dir="-1" aria-label="تخفيض ${label} بدقة">−</button><input id="fx-${key}" type="range" min="${min}" max="${max}" step="${step}" aria-label="${label}"><button type="button" class="fx-step" data-fx-step="${key}" data-dir="1" aria-label="رفع ${label} بدقة">+</button></span>
     <span class="fx-ends"><span>${lo}</span><span>${hi}</span></span></label>`).join("")}</div>
+   <div class="fx-slots"><h3>إعداداتي المحفوظة</h3><p>خمس خانات فارغة لحفظ إعداداتك الحالية على جهازك: اضبط الصوت كما يعجبك، ثم «احفظ الحالي» في أي خانة، و«استدعاء» يرجعها متى شئت، و«حذف» يفرّغ الخانة.</p>
+    <div class="fx-slot-grid">${Array.from({length:FX_SLOT_COUNT},(_,i)=>`<div class="fx-slot"><b>خانة ${i+1}</b><span class="fx-slot-state" id="fx-slot-${i}-state">فارغة</span><input id="fx-slot-${i}-name" type="text" maxlength="40" placeholder="اسم اختياري" aria-label="اسم خانة ${i+1}"><span class="fx-slot-btns"><button type="button" class="fx-slot-save" id="fx-slot-${i}-save">احفظ الحالي</button><button type="button" id="fx-slot-${i}-recall">استدعاء</button><button type="button" id="fx-slot-${i}-delete">حذف</button></span></div>`).join("")}</div></div>
    <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.01 وبزري + و− دقيقين دون قفز ودون ازدواج، والأنماط فخم وحزين وهادئ ومشرق مميزة فعلًا بطبقتها وصداها وسرعتها. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p></div>`;
   anchor.insertAdjacentElement("afterend",panel);
   for(const [key] of sliders){
@@ -259,6 +329,14 @@ class AudioFx{
   });
   panel.querySelectorAll(".fx-preset").forEach(b=>b.addEventListener("click",()=>{this.ensure();this.applyPreset(b.dataset.preset);}));
   document.getElementById("fx-reset").addEventListener("click",()=>{this.ensure();this.reset();});
+  const worldSel=document.getElementById("fx-world-preset");
+  if(worldSel)worldSel.addEventListener("change",()=>{if(worldSel.value){this.ensure();this.applyPreset(worldSel.value);}});
+  for(let i=0;i<FX_SLOT_COUNT;i++){
+   const nameEl=document.getElementById("fx-slot-"+i+"-name");
+   document.getElementById("fx-slot-"+i+"-save").addEventListener("click",()=>{this.saveSlot(i,nameEl?nameEl.value:"");});
+   document.getElementById("fx-slot-"+i+"-recall").addEventListener("click",()=>{this.ensure();this.recallSlot(i);});
+   document.getElementById("fx-slot-"+i+"-delete").addEventListener("click",()=>{this.deleteSlot(i);});
+  }
   this.syncPanel();
   if(typeof window!=="undefined")window.__mishkatAudioFx=this;
  }
