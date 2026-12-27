@@ -75,7 +75,16 @@ assert.equal(recordingComplete(100+10.545+0.4,100,10.545,true),true);
 assert.equal(recordingComplete(100+10.545+0.4,100,10.545,false),false); // المصدر لم ينتهِ بعد
 assert.equal(recordingComplete(100+10.545+2.1,100,10.545,false),true); // احتياط ضياع حدث الانتهاء
 
-console.log("ayah-video ok: 400 backgrounds, wrap, mime, segments, qualities 320/460/720/1080, audio-clock end");
+// الصور الواقعية 200: 100 مطر ليلي و100 مشمسة في 8 دفعات
+const photoBgs=BACKGROUNDS.filter(b=>b.photo);
+assert.equal(photoBgs.length,200);
+assert.equal(new Set(photoBgs.map(b=>b.chunk)).size,8);
+for(const chunk of [...new Set(photoBgs.map(b=>b.chunk))]){
+ const m=await import(`../public/quran/photos-${chunk}.js`);
+ assert.equal(m.PHOTOS.length,25,chunk);
+ for(const u of m.PHOTOS)assert.ok(u.startsWith("data:image/jpeg;base64,/9j/"),chunk);
+}
+console.log("ayah-video ok: 400 backgrounds (200 realistic photos), wrap, mime, segments, qualities 320/460/720/1080, audio-clock end");
 
 // تطبيع بيانات مدة MP4: فيديو محمد الزخرف 1-5 كامل 34.75 ثانية بمقياس
 // 240000 ظهر في حالة واتساب 7 ثوانٍ، فيصير mvhd بمقياس 1000 ومدة مللي ثانية

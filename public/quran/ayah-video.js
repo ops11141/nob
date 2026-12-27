@@ -1,5 +1,5 @@
 // أداة تحويل الآيات لفيديو للمشاركة — مِشكاة
-// مكتبة 400 خلفية مرسومة داخل الموقع (طبيعة ودينية وألوان وصحراوية وبحرية وسماوية وزخرفية وهادئة ومطر ليلي 100 ومشمسة 100 سماء وبحر ونهر) محترمة لائقة بالقرآن بلا أشخاص ولا طابع سيئ بلا صور خارجية ولا حقوق،
+// مكتبة 400 خلفية: 200 مرسومة و200 صورة واقعية (مطر ليلي 100 ومشمسة 100 سماء وبحر ونهر) بنفس أسلوب المعاينة، محترمة لائقة بالقرآن، تُحمَّل دفعات عند الحاجة،
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
@@ -28,7 +28,7 @@ const NAMES={nature:NATURE_NAMES,religious:RELIGIOUS_NAMES,colors:COLOR_NAMES,de
 export const BACKGROUNDS=[];
 for(const [cat,label,count] of CATS){
  const names=NAMES[cat];
- for(let i=0;i<count;i++)BACKGROUNDS.push({id:BACKGROUNDS.length,cat,catLabel:label,name:names[i%names.length]+" "+(Math.floor(i/names.length)+1),seed:1000+BACKGROUNDS.length*137,idx:i});
+ for(let i=0;i<count;i++){const photo=(cat==='rainnight'||cat==='sunny');BACKGROUNDS.push({id:BACKGROUNDS.length,cat,catLabel:label,name:names[i%names.length]+' '+(Math.floor(i/names.length)+1),seed:1000+BACKGROUNDS.length*137,idx:i,photo,chunk:photo?(cat==='rainnight'?'rain':'sunny')+(Math.floor(i/25)+1):null,photoIndex:i%25});}
 }
 const PALETTES=[
  ["#0b2e4f","#f2a65a","#ffd9a0"],["#123332","#2e8b74","#d9f2e4"],["#1b1035","#7b5ea7","#e6d7ff"],
@@ -508,12 +508,35 @@ function drawSunny(ctx,bg,r){
  ctx.fillStyle=cg;ctx.fillRect(0,0,720,1280);
  frame2(ctx,"#ffffff");
 }
+
+// ===== الصور الواقعية 200: تُحمَّل دفعات 25 عند الحاجة فقط =====
+const photoChunks={},photoImages={};
+export async function loadPhotoChunk(chunk){
+ if(!photoChunks[chunk])photoChunks[chunk]=import(`./photos-${chunk}.js?v=20261227-real200`).then(m=>m.PHOTOS);
+ return photoChunks[chunk];
+}
+export async function photoDataUrl(bg){
+ if(!bg.photo)return null;
+ const photos=await loadPhotoChunk(bg.chunk);
+ return photos[bg.photoIndex];
+}
+export async function ensurePhoto(bg){
+ if(!bg.photo)return null;
+ if(photoImages[bg.id])return photoImages[bg.id];
+ const url=await photoDataUrl(bg);
+ const img=new Image();
+ await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url;});
+ photoImages[bg.id]=img;return img;
+}
 export function drawBackground(ctx,w,h,bg){
  const r=rng(bg.seed),pal=PALETTES[bg.seed%PALETTES.length];
- if(bg.cat==="rainnight"||bg.cat==="sunny"){
-  ctx.save();ctx.scale(w/720,h/1280);
-  if(bg.cat==="rainnight")drawNight(ctx,bg,r);else drawSunny(ctx,bg,r);
-  ctx.restore();
+ if(bg.photo){
+  const img=photoImages[bg.id];
+  if(img){ // قصّ جميل يملأ الإطار كاملًا بلا تشويه
+   const scale=Math.max(w/img.width,h/img.height),dw=img.width*scale,dh=img.height*scale;
+   ctx.drawImage(img,(w-dw)/2,(h-dh)/2,dw,dh);
+  }else{ctx.fillStyle=bg.cat==="rainnight"?"#0a1a2c":"#7ec8f2";ctx.fillRect(0,0,w,h);}
+
   const shade=ctx.createLinearGradient(0,0,0,h);
   shade.addColorStop(0,"rgba(0,0,0,.34)");shade.addColorStop(.3,"rgba(0,0,0,.05)");
   shade.addColorStop(.74,"rgba(0,0,0,.06)");shade.addColorStop(1,"rgba(0,0,0,.46)");
@@ -714,6 +737,7 @@ async function drawPreview(){
  const {surah,from}=selection();const rec=currentReciter();
  let text="﴿ آيَةٌ مِن كِتَابِ ٱللَّهِ ﴾",label="سورة "+surah,ayahLabel="الآية "+from;
  try{const data=await loadMushaf();text=ayahText(data,surah,from);label="سورة "+surahName(data,surah);}catch(e){}
+ try{await ensurePhoto(selectedBg);}catch(e){}
  try{await document.fonts.load("400 58px Amiri");await document.fonts.load("700 44px 'IBM Plex Sans Arabic'");}catch(e){}
  drawFrame(canvas.getContext("2d"),{bg:selectedBg,surahLabel:label,ayah:text,ayahLabel,reciterName:rec.name,progress:0});
  const info=$("video-reciter-info");
@@ -865,6 +889,7 @@ async function createVideo(){
   const stopped=new Promise(r=>recorder.onstop=r);
   // تشغيل الصوت عبر مضبط الصوت نفسه فيُسجَّل بالتعديلات المفعلة
   const gain=audioFx.context.createGain();audioFx.connectSource(gain);
+  try{await ensurePhoto(selectedBg);}catch(e){throw new Error('تعذر تحميل صورة الخلفية، جرّب صورة أخرى.');}
   // إطارات الآيات مرسومة مسبقًا مرة واحدة، فلا إعادة رسم للخلفية كل إطار
   const frameCache=prep.segments.map(seg=>{
    const c=document.createElement("canvas");c.width=dims.width;c.height=dims.height;
@@ -1041,15 +1066,28 @@ function mount(){
   </div>
  </div>`;
  anchor.insertAdjacentElement("afterend",tool);
- // مكتبة الصور: 400 مصغرة مرسومة
+ // مكتبة الصور: 400 مصغرة، الواقعية تُحمَّل عند ظهورها
  const lib=$("video-library");
+ const thumbObserver=new IntersectionObserver(entries=>{
+  for(const en of entries){if(!en.isIntersecting)continue;thumbObserver.unobserve(en.target);
+   const bg=BACKGROUNDS[Number(en.target.dataset.bgId)],img=en.target.querySelector("img");
+   if(bg&&img)photoDataUrl(bg).then(url=>{if(url)img.src=url;}).catch(()=>{});
+  }
+ },{rootMargin:"600px"});
  for(const bg of BACKGROUNDS){
   const btn=document.createElement("button");
   btn.type="button";btn.className="video-thumb"+(bg.id===selectedBg.id?" active":"");
-  btn.dataset.cat=bg.cat;btn.title=bg.name+" · "+bg.catLabel;btn.setAttribute("aria-label","خلفية "+bg.name);
-  const c=document.createElement("canvas");c.width=180;c.height=320;
-  drawBackground(c.getContext("2d"),180,320,bg);
-  btn.appendChild(c);
+  btn.dataset.cat=bg.cat;btn.dataset.bgId=bg.id;btn.title=bg.name+" · "+bg.catLabel;btn.setAttribute("aria-label","خلفية "+bg.name);
+  if(bg.photo){
+   const img=document.createElement("img");img.alt=bg.name;img.loading="lazy";
+   img.style.cssText="width:100%;aspect-ratio:9/16;object-fit:cover;display:block;background:"+(bg.cat==="rainnight"?"#0a1a2c":"#7ec8f2");
+   btn.appendChild(img);
+   thumbObserver.observe(btn);
+  }else{
+   const c=document.createElement("canvas");c.width=180;c.height=320;
+   drawBackground(c.getContext("2d"),180,320,bg);
+   btn.appendChild(c);
+  }
   btn.addEventListener("click",()=>{
    selectedBg=bg;
    lib.querySelectorAll(".video-thumb").forEach(b=>b.classList.toggle("active",b===btn));
