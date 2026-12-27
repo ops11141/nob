@@ -3,8 +3,8 @@
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
-import {audioFx} from "./audio-fx.js?v=20261227-video5";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "./recitation.js?v=20261227-video5";
+import {audioFx} from "./audio-fx.js?v=20261227-video8";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl,stopAll as stopRecitation} from "./recitation.js?v=20261227-video8";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];
@@ -208,9 +208,58 @@ export function pickMimeType(isSupported){
 }
 // نوع ملف نظيف بلا ترميز معقد: الهاتف يرفض مشاركة ملف نوعه video/mp4;codecs=...
 export function normalizeMime(mime){return String(mime||"").includes("mp4")?"video/mp4":"video/webm";}
-export function videoFileName(surah,from,to,mime){
+export function videoFileName(surah,from,to,mime,stamp=Date.now()){
  const ext=mime.includes("mp4")?"mp4":"webm";
- return `mishkat-surah${surah}-ayah${from}-${to}.${ext}`;
+ // اسم فريد كل إنشاء: الاسم نفسه كل مرة يجعل مكتبة الجوال وحالة واتساب
+ // تعرضان النسخة القديمة المقصوصة بجانب الجديدة فتُلتقط القديمة
+ return `mishkat-surah${surah}-ayah${from}-${to}-${stamp}.${ext}`;
+}
+// تطبيع بيانات مدة MP4: مسجّل متصفح الجوال يكتب مقياس زمن الفيلم 240000،
+// وواتساب الحالة وأندرويد يقرآن المدة منه قراءة خاطئة فيظهر الفيديو الكامل
+// 7 ثوانٍ فقط (فيديو محمد الزخرف 1-5 كامل 34.7 ثانية وظهر في الحالة 7).
+// نعيد كتابة mvhd بمقياس 1000 ومدة بالمللي ثانية وtkhd لكل مسار بالمدة
+// نفسها كما تفعل الملفات القياسية، دون لمس الصوت أو الصورة أو mdhd.
+export function normalizeMp4Duration(bytes,durationSec){
+ const out=new Uint8Array(bytes);const dv=new DataView(out.buffer,out.byteOffset,out.byteLength);
+ const typeAt=i=>String.fromCharCode(out[i],out[i+1],out[i+2],out[i+3]);
+ let mvhd=null;const tkhds=[];
+ const walk=(start,end)=>{
+  let i=start;
+  while(i+8<=end){
+   let size=dv.getUint32(i);const type=typeAt(i+4);
+   if(size===1)size=Number(dv.getBigUint64(i+8));
+   if(size<8||i+size>end)break;
+   if(type==="mvhd")mvhd=i;
+   else if(type==="tkhd")tkhds.push(i);
+   else if(type==="moov"||type==="trak")walk(i+8,i+size);
+   i+=size;
+  }
+ };
+ walk(0,out.length);
+ if(mvhd===null)return out;
+ const ver=out[mvhd+8];
+ let existing=0;
+ if(ver===0){const ts=dv.getUint32(mvhd+20);if(ts)existing=dv.getUint32(mvhd+24)/ts;}
+ else if(ver===1){const ts=dv.getUint32(mvhd+28);if(ts)existing=Number(dv.getBigUint64(mvhd+32))/ts;}
+ const sec=existing>0?existing:(durationSec>0?durationSec:0);
+ if(!sec)return out;
+ const ms=Math.round(sec*1000);
+ if(ver===0){dv.setUint32(mvhd+20,1000);dv.setUint32(mvhd+24,ms);}
+ else if(ver===1){dv.setUint32(mvhd+28,1000);dv.setBigUint64(mvhd+32,BigInt(ms));}
+ for(const t of tkhds){
+  const v=out[t+8];
+  if(v===0)dv.setUint32(t+28,ms);
+  else if(v===1)dv.setBigUint64(t+36,BigInt(ms));
+ }
+ return out;
+}
+// إيقاف جميع الأصوات قبل التحويل: صوت المصحف الجاري يمر عبر مضبط الصوت
+// نفسه فيدخل التسجيل صوتًا ثانيًا متداخلًا إن لم يوقف، وكذلك أي عنصر صوت
+// أو فيديو في الصفحة وقراءة المتصفح الصوتية
+export function stopAllSounds(doc=document,win=globalThis){
+ try{stopRecitation();}catch(e){}
+ try{for(const el of doc.querySelectorAll("audio,video")){try{el.pause();}catch(e){}}}catch(e){}
+ try{win.speechSynthesis?.cancel();}catch(e){}
 }
 // تحويل بايتات الفيديو إلى Base64 على دفعات صغيرة لجسر تطبيق أندرويد الأصلي
 export function bytesToBase64(bytes){
@@ -427,6 +476,8 @@ async function createVideo(){
  const rec=currentReciter();
  const createBtn=$("video-create"),cancelBtn=$("video-cancel");
  creating={cancelled:false,sources:[]};
+ globalThis.__mishkatVideoCreating=true;
+ stopAllSounds();
  createBtn.disabled=true;cancelBtn.hidden=false;
  $("video-result").hidden=true;
  try{
@@ -515,7 +566,12 @@ async function createVideo(){
   await stopped;
   if(creating.cancelled){status("أُلغي إنشاء الفيديو.");return;}
   const type=normalizeMime(mime||recorder.mimeType||"video/webm");
-  lastBlob=new Blob(chunks,{type});
+  let blob=new Blob(chunks,{type});
+  if(type.includes("mp4")){
+   const bytes=new Uint8Array(await blob.arrayBuffer());
+   blob=new Blob([normalizeMp4Duration(bytes,totalSec+0.45)],{type});
+  }
+  lastBlob=blob;
   lastFile=new File([lastBlob],videoFileName(surah,from,to,type),{type});
   if(lastUrl)URL.revokeObjectURL(lastUrl);
   lastUrl=URL.createObjectURL(lastBlob);
@@ -533,6 +589,7 @@ async function createVideo(){
   else status(/[\u0600-\u06FF]/.test(e.message)?e.message:"تعذر إنشاء الفيديو، تحقق من الاتصال وجرّب نطاق آيات أقصر أو قارئًا آخر. ("+(e.name||"")+": "+e.message+")");
  }finally{
   audioFx.setRecordingMute(false);
+  globalThis.__mishkatVideoCreating=false;
   creating=null;createBtn.disabled=false;cancelBtn.hidden=true;
   const bar=$("video-progress");if(bar)bar.value=0;
  }

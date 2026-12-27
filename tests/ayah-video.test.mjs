@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,solidColor,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES,sliceRange,bytesToBase64,nativeVideoBridge,isOldAndroidWebView,recordingComplete} from "../public/quran/ayah-video.js";
+import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,solidColor,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES,sliceRange,bytesToBase64,nativeVideoBridge,isOldAndroidWebView,recordingComplete,normalizeMp4Duration,stopAllSounds} from "../public/quran/ayah-video.js";
 
 // مكتبة 200 صورة محترمة: 40 طبيعة و30 دينية و30 ألوان و20 لكل من الصحراوية والبحرية والسماوية والزخرفية والهادئة
 assert.equal(BACKGROUNDS.length,300);
@@ -33,8 +33,9 @@ assert.ok(lines.length>1);
 assert.ok(pickMimeType(c=>c==="video/mp4").includes("mp4"));
 assert.ok(pickMimeType(c=>c.includes("webm")).includes("webm"));
 assert.equal(pickMimeType(()=>false),"");
-assert.equal(videoFileName(38,1,10,"video/mp4"),"mishkat-surah38-ayah1-10.mp4");
-assert.equal(videoFileName(38,1,10,"video/webm"),"mishkat-surah38-ayah1-10.webm");
+assert.equal(videoFileName(38,1,10,"video/mp4",123),"mishkat-surah38-ayah1-10-123.mp4");
+assert.equal(videoFileName(38,1,10,"video/webm",123),"mishkat-surah38-ayah1-10-123.webm");
+assert.notEqual(videoFileName(43,1,5,"video/mp4",1),videoFileName(43,1,5,"video/mp4",2));
 assert.equal(normalizeMime("video/mp4;codecs=avc1.640028,mp4a.40.2"),"video/mp4");
 assert.equal(normalizeMime("video/webm;codecs=vp9,opus"),"video/webm");
 
@@ -75,3 +76,24 @@ assert.equal(recordingComplete(100+10.545+0.4,100,10.545,false),false); // ال�
 assert.equal(recordingComplete(100+10.545+2.1,100,10.545,false),true); // احتياط ضياع حدث الانتهاء
 
 console.log("ayah-video ok: 300 backgrounds, wrap, mime, segments, qualities 320/460/720/1080, audio-clock end");
+
+// تطبيع بيانات مدة MP4: فيديو محمد الزخرف 1-5 كامل 34.75 ثانية بمقياس
+// 240000 ظهر في حالة واتساب 7 ثوانٍ، فيصير mvhd بمقياس 1000 ومدة مللي ثانية
+function box(type,payload){const b=new Uint8Array(8+payload.length);const dv=new DataView(b.buffer);dv.setUint32(0,b.length);b.set([...type].map(c=>c.charCodeAt(0)),4);b.set(payload,8);return b;}
+function cat(...parts){const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let o=0;for(const p of parts){out.set(p,o);o+=p.length;}return out;}
+const mvhdPayload=new Uint8Array(100);{const dv=new DataView(mvhdPayload.buffer);dv.setUint32(12,240000);dv.setUint32(16,8339915);}
+const tkhdPayload=new Uint8Array(84);{const dv=new DataView(tkhdPayload.buffer);dv.setUint32(20,8168056);}
+const mp4=cat(box("ftyp",new Uint8Array(16)),box("moov",cat(box("mvhd",mvhdPayload),box("trak",box("tkhd",tkhdPayload)))));
+const fixed=normalizeMp4Duration(mp4,34.75);
+{const dv=new DataView(fixed.buffer);const moov=24;const mv=moov+8;
+ assert.equal(dv.getUint32(mv+20),1000);
+ assert.equal(dv.getUint32(mv+24),34750);
+ const tk=mv+108+8;
+ assert.equal(dv.getUint32(tk+28),34750);}
+assert.equal(normalizeMp4Duration(new Uint8Array([1,2,3]),5).length,3);
+
+// إيقاف جميع الأصوات: عناصر الصوت والفيديو في الصفحة وقراءة المتصفح
+let paused=0,cancelled=0;
+stopAllSounds({querySelectorAll:()=>[ {pause(){paused++;}}, {pause(){paused++;}} ]},
+ {speechSynthesis:{cancel(){cancelled++;}}});
+assert.equal(paused,2);assert.equal(cancelled,1);

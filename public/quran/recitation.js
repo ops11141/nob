@@ -2,7 +2,7 @@
 // مصدر الصوت: EveryAyah ملف لكل آية مع تحميل مسبق للتالية، وmp3quran ملف سورة كامل يمشي متصلًا بتوقيت الآيات بلا قفز بينها.
 // الانتقال بين الآيات متصل بهدوء طبيعي: لا صمت مطبق مضاف ولا توقف مفاجئ.
 // قرّاء ملف لكل آية تُبدَّل آياتهم بتداخل صوتي قصير ناعم، وقرّاء ملف السورة يمشي ملفهم متصلًا كما هو.
-import {audioFx} from "./audio-fx.js?v=20261227-video5";
+import {audioFx} from "./audio-fx.js?v=20261227-video8";
 export const CROSSFADE_MS=320;
 export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
@@ -261,9 +261,9 @@ function attach(el){
 }
 attach(audio);
 // زر استماع الآية يبدأ منها ويستمر بالتلاوة لما بعدها حتى نهاية السورة، لا يقف عندها
-export function playFromAyah(surah,ayah){stopAll();queue={surah,from:ayah,to:AYAH_COUNTS[surah-1],current:ayah,repeatLeft:1,pauseSec:0,single:false,continueToEnd:true,fullSurah:true};playCurrent();updateSurahButtons();}
+export function playFromAyah(surah,ayah){if(globalThis.__mishkatVideoCreating)return;stopAll();queue={surah,from:ayah,to:AYAH_COUNTS[surah-1],current:ayah,repeatLeft:1,pauseSec:0,single:false,continueToEnd:true,fullSurah:true};playCurrent();updateSurahButtons();}
 export function playSingleAyah(surah,ayah){playFromAyah(surah,ayah);}
-export function startMemorize(){
+export function startMemorize(){if(globalThis.__mishkatVideoCreating)return;
  stopAll();
  const surah=Number($("memorize-surah").value);
  const max=AYAH_COUNTS[surah-1];
@@ -277,7 +277,7 @@ export function startMemorize(){
  playCurrent();
 }
 export function stopAll(){playToken++;if(pauseTimer)clearTimeout(pauseTimer);pauseTimer=null;stopFadeWatch();clearFade();stopTick();timing=null;audio.pause();audio.removeAttribute("src");if(nextAudio){nextAudio.pause();nextAudio.removeAttribute("src");nextAudio=null;}queue=null;clearHighlight();updateSurahButtons();}
-export function startFullSurah(){
+export function startFullSurah(){if(globalThis.__mishkatVideoCreating)return;
  stopAll();
  const surah=Number($("surah-select")?.value)||1;
  queue={surah,from:1,to:AYAH_COUNTS[surah-1],current:1,repeatLeft:1,pauseSec:0,single:false,fullSurah:true};
