@@ -5,24 +5,24 @@
 export const FX_DEFAULTS={preset:"natural",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1,volume:100};
 export const FX_PRESETS={
  natural:{label:"طبيعي",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1},
- grand:{label:"فخم",reverb:28,hall:55,pitch:-5,depth:9,presence:-2,width:45,speed:0.96},
- sad:{label:"حزين",reverb:58,hall:80,pitch:-4,depth:5,presence:-7,width:35,speed:0.88},
- calm:{label:"هادئ",reverb:38,hall:60,pitch:-2,depth:3,presence:-4,width:40,speed:0.92},
- bright:{label:"مشرق",reverb:10,hall:32,pitch:4,depth:-6,presence:9,width:25,speed:1.04},
- mosque:{label:"صدى مسجد",reverb:65,hall:85,pitch:-3,depth:6,presence:0,width:60,speed:0.95},
+ grand:{label:"فخم",reverb:28,hall:55,pitch:0,depth:9,presence:-2,width:45,speed:0.96},
+ sad:{label:"حزين",reverb:58,hall:80,pitch:0,depth:5,presence:-7,width:35,speed:0.88},
+ calm:{label:"هادئ",reverb:38,hall:60,pitch:0,depth:3,presence:-4,width:40,speed:0.92},
+ bright:{label:"مشرق",reverb:10,hall:32,pitch:0,depth:-6,presence:9,width:25,speed:1.04},
+ mosque:{label:"صدى مسجد",reverb:65,hall:85,pitch:0,depth:6,presence:0,width:60,speed:0.95},
 };
 // عشرة إعدادات مشهورة عالميًا بتأثيرات جميلة معدّلة مسبقًا، بأسماء عربية
 export const FX_WORLD_PRESETS={
- haramHall:{label:"قاعة الحرم",reverb:72,hall:92,pitch:-2,depth:7,presence:1,width:65,speed:0.95},
+ haramHall:{label:"قاعة الحرم",reverb:72,hall:92,pitch:0,depth:7,presence:1,width:65,speed:0.95},
  radioStudio:{label:"استوديو إذاعي",reverb:6,hall:22,pitch:0,depth:4,presence:6,width:12,speed:1},
- cinematic:{label:"صوت سينمائي",reverb:45,hall:70,pitch:-6,depth:11,presence:-3,width:80,speed:0.93},
- nightWhisper:{label:"همس الليل",reverb:52,hall:64,pitch:-3,depth:2,presence:-8,width:55,speed:0.9},
- calmDawn:{label:"فجر هادئ",reverb:34,hall:58,pitch:-1,depth:3,presence:-2,width:42,speed:0.94},
- goldenDome:{label:"قبة ذهبية",reverb:62,hall:88,pitch:-4,depth:8,presence:2,width:70,speed:0.95},
- deepValley:{label:"وادي عميق",reverb:82,hall:98,pitch:-7,depth:10,presence:-6,width:85,speed:0.91},
- morningBreeze:{label:"نسيم الصباح",reverb:18,hall:40,pitch:2,depth:-3,presence:7,width:38,speed:1.02},
- warmMajlis:{label:"مجلس دافئ",reverb:24,hall:46,pitch:-2,depth:8,presence:-1,width:30,speed:0.97},
- pureLight:{label:"نور صافٍ",reverb:12,hall:34,pitch:3,depth:-5,presence:10,width:48,speed:1.03},
+ cinematic:{label:"صوت سينمائي",reverb:45,hall:70,pitch:0,depth:11,presence:-3,width:80,speed:0.93},
+ nightWhisper:{label:"همس الليل",reverb:52,hall:64,pitch:0,depth:2,presence:-8,width:55,speed:0.9},
+ calmDawn:{label:"فجر هادئ",reverb:34,hall:58,pitch:0,depth:3,presence:-2,width:42,speed:0.94},
+ goldenDome:{label:"قبة ذهبية",reverb:62,hall:88,pitch:0,depth:8,presence:2,width:70,speed:0.95},
+ deepValley:{label:"وادي عميق",reverb:82,hall:98,pitch:0,depth:10,presence:-6,width:85,speed:0.91},
+ morningBreeze:{label:"نسيم الصباح",reverb:18,hall:40,pitch:0,depth:-3,presence:7,width:38,speed:1.02},
+ warmMajlis:{label:"مجلس دافئ",reverb:24,hall:46,pitch:0,depth:8,presence:-1,width:30,speed:0.97},
+ pureLight:{label:"نور صافٍ",reverb:12,hall:34,pitch:0,depth:-5,presence:10,width:48,speed:1.03},
 };
 export const FX_ALL_PRESETS={...FX_PRESETS,...FX_WORLD_PRESETS};
 // النغمة الأصلية «صول»، وكل درجة نصف نغمة موسيقية تنقلها لاسمها التالي
