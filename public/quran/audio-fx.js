@@ -50,7 +50,7 @@ class MishkatPitch extends AudioWorkletProcessor{
   for(let i=0;i<this.N;i++){let r=0,x=i;for(let b=0;b<11;b++){r=(r<<1)|(x&1);x>>=1;}this.rev[i]=r;}
   this.cosT=new Float32Array(this.half);this.sinT=new Float32Array(this.half);
   for(let i=0;i<this.half;i++){this.cosT[i]=Math.cos(2*Math.PI*i/this.N);this.sinT[i]=Math.sin(2*Math.PI*i/this.N);}
-  this.ring=1<<15;this.mask=this.ring-1;
+  this.ring=1<<15;this.mask=this.ring-1;this.dryL=new Float32Array(this.ring);
   this.ch=[0,1].map(()=>({
    inBuf:new Float32Array(this.ring),outBuf:new Float32Array(this.ring),norm:new Float32Array(this.ring),
    re:new Float32Array(this.N),im:new Float32Array(this.N),
@@ -156,10 +156,11 @@ class MishkatPitch extends AudioWorkletProcessor{
   this.mono=mono;
   const fadeStep=1/(0.04*sr);
   for(let i=0;i<frames;i++){
-   for(let ch=0;ch<2;ch++){
-    const src=inp[Math.min(ch,inp.length-1)];
-    this.ch[ch].inBuf[this.total&this.mask]=src?src[i]:0;
-   }
+   // قناة معالجة واحدة من مزج القناتين: معالجة كل قناة وحدها تفرّق طوريهما
+   // فيُسمع الصوت مكررًا واسعًا، والمزج يعطي صوتًا واحدًا متماسكًا في القناتين
+   {const l=inp[0]?inp[0][i]:0,r=inp.length>1&&inp[1]?inp[1][i]:l;
+    this.ch[0].inBuf[this.total&this.mask]=(l+r)/2;
+    this.ch[1].inBuf[this.total&this.mask]=r;this.dryL[this.total&this.mask]=l;}
    this.total++;
    if(this.active){
     while(this.frameEnd<=this.total){
@@ -167,7 +168,6 @@ class MishkatPitch extends AudioWorkletProcessor{
      if(Math.abs(this.target-this.factor)<0.0002)this.factor=this.target;
      const frameStart=this.frameEnd-this.N;
      this.processFrame(this.ch[0],frameStart);
-     if(!mono)this.processFrame(this.ch[1],frameStart);
      this.frameEnd+=this.hop;
     }
    }
@@ -176,16 +176,18 @@ class MishkatPitch extends AudioWorkletProcessor{
    if(this.wet===0&&this.wetTarget===0)this.active=false;
    const readPos=this.total-this.N;
    for(let ch=0;ch<out.length;ch++){
-    const c=this.ch[mono?0:Math.min(ch,1)],p=readPos&this.mask;
-    const dry=c.inBuf[p];
+    const c=this.ch[0],p=readPos&this.mask;
+    const dry=ch===0?this.dryL[p]:this.ch[1].inBuf[p];
     let wetSig=dry;
     if(this.active||this.wet>0){
      const n=c.norm[p];
      wetSig=n>0.05?c.outBuf[p]/n*1.28:dry;
     }
     out[ch][i]=this.wet>=1?wetSig:dry*(1-this.wet)+wetSig*this.wet;
-    if(ch===0){c.outBuf[p]=0;c.norm[p]=0;if(!mono&&out.length>1){this.ch[1].outBuf[p]=0;this.ch[1].norm[p]=0;}}
    }
+   // المسح بعد قراءة القناتين معًا: مسح اليمنى أثناء قراءة اليسرى كان يجعل
+   // اليمنى ترجع للصوت الأصلي، فيُسمع صوتان متكرران (معدّل يسارًا وأصلي يمينًا)
+   {const p=readPos&this.mask;this.ch[0].outBuf[p]=0;this.ch[0].norm[p]=0;this.ch[1].outBuf[p]=0;this.ch[1].norm[p]=0;}
   }
   return true;
  }
