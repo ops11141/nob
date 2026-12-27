@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,solidColor,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES,sliceRange,bytesToBase64,nativeVideoBridge,isOldAndroidWebView} from "../public/quran/ayah-video.js";
+import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,solidColor,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES,sliceRange,bytesToBase64,nativeVideoBridge,isOldAndroidWebView,recordingComplete} from "../public/quran/ayah-video.js";
 
 // مكتبة 200 صورة محترمة: 40 طبيعة و30 دينية و30 ألوان و20 لكل من الصحراوية والبحرية والسماوية والزخرفية والهادئة
 assert.equal(BACKGROUNDS.length,300);
@@ -66,4 +66,12 @@ assert.equal(isOldAndroidWebView("Mozilla/5.0 (Linux; Android 13; TECNO; wv) App
 assert.equal(isOldAndroidWebView("Mozilla/5.0 (Linux; Android 13; TECNO; wv) AppleWebKit",bridge),false);
 assert.equal(isOldAndroidWebView("Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile",null),false);
 
-console.log("ayah-video ok: 300 backgrounds, wrap, mime, segments, qualities 320/460/720/1080");
+// إنهاء التسجيل بساعة الصوت: بسملة وآية 1 من سورة محمد عند الدوسري 10.545 ثانية
+// لا ينتهي عند 6.9 ثانية من ساعة الصوت ولو مرّ زمن الحائط كله، وينتهي بعد اكتمالها
+assert.equal(recordingComplete(100+6.9,100,10.545,false),false);
+assert.equal(recordingComplete(100+10.545,100,10.545,true),false); // ذيل قصير بعد النهاية
+assert.equal(recordingComplete(100+10.545+0.4,100,10.545,true),true);
+assert.equal(recordingComplete(100+10.545+0.4,100,10.545,false),false); // المصدر لم ينتهِ بعد
+assert.equal(recordingComplete(100+10.545+2.1,100,10.545,false),true); // احتياط ضياع حدث الانتهاء
+
+console.log("ayah-video ok: 300 backgrounds, wrap, mime, segments, qualities 320/460/720/1080, audio-clock end");

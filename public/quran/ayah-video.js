@@ -231,6 +231,14 @@ export function isOldAndroidWebView(ua,bridge){
 export function buildSegments(durations,from){
  let t=0;return durations.map((d,i)=>{const seg={ayah:from+i,start:t,end:t+d};t+=d;return seg;});
 }
+// إنهاء التسجيل بساعة الصوت نفسها لا بساعة الحائط: على جوال ضعيف تتأخر ساعة
+// الصوت عن زمن الحائط، فالإنهاء بالحائط يقصّ الفيديو قبل اكتمال الآيات
+// (حادثة محمد: بسملة وآية 1 من سورة محمد مدتها 10.5 ثانية حُفظت 6.9 فقط)
+export function recordingComplete(audioNow,t0,totalSec,sourcesEnded){
+ const elapsed=audioNow-t0;
+ if(elapsed>=totalSec+2)return true; // احتياط إن ضاع حدث انتهاء المصدر
+ return sourcesEnded&&elapsed>=totalSec+0.35;
+}
 
 const $=id=>document.getElementById(id);
 let selectedBg=BACKGROUNDS[7];
@@ -396,6 +404,22 @@ export async function prepareAudio(rec,surah,from,to,onProgress){
  const buffer=await ctx.decodeAudioData(buf);
  return {buffers:[buffer],segments,total,offset};
 }
+// مدة ملف الفيديو الناتج من بياناته الوصفية، بصفر إن تعذر القياس
+function measureBlobDuration(url){
+ return new Promise(resolve=>{
+  const v=document.createElement("video");let done=false;
+  const finish=d=>{if(done)return;done=true;v.removeAttribute("src");resolve(d);};
+  const timer=setTimeout(()=>finish(0),4000);
+  v.preload="metadata";v.muted=true;
+  v.onloadedmetadata=()=>{
+   if(isFinite(v.duration)&&v.duration>0){clearTimeout(timer);finish(v.duration);return;}
+   v.ondurationchange=()=>{if(isFinite(v.duration)&&v.duration>0){clearTimeout(timer);finish(v.duration);}};
+   try{v.currentTime=1e7;}catch(e){clearTimeout(timer);finish(0);}
+  };
+  v.onerror=()=>{clearTimeout(timer);finish(0);};
+  v.src=url;
+ });
+}
 async function createVideo(){
  if(creating)return;
  const {surah,from,to}=selection();
@@ -442,36 +466,49 @@ async function createVideo(){
    return c;
   });
   audioFx.setRecordingMute(true); // لا صوت في الخلفية أثناء الإنشاء
+  // إبقاء الشاشة مستيقظة حتى لا يتوقف الصوت أو الرسم أثناء الإنشاء
+  let wakeLock=null;
+  try{wakeLock=await navigator.wakeLock?.request("screen");}catch(e){}
   const t0=audioFx.context.currentTime+0.1;
+  let endedCount=0;
+  const trackEnded=src=>{src.onended=()=>{endedCount++;};};
   if(rec.folder){
    prep.buffers.forEach((buf,i)=>{
     const src=audioFx.context.createBufferSource();src.buffer=buf;src.playbackRate.value=speed;
-    src.connect(gain);src.start(t0+prep.segments[i].start/speed);creating.sources.push(src);
+    src.connect(gain);trackEnded(src);src.start(t0+prep.segments[i].start/speed);creating.sources.push(src);
    });
   }else{
    const src=audioFx.context.createBufferSource();src.buffer=prep.buffers[0];src.playbackRate.value=speed;
-   src.connect(gain);src.start(t0,prep.offset,prep.total);creating.sources.push(src);
+   src.connect(gain);trackEnded(src);src.start(t0,prep.offset,prep.total);creating.sources.push(src);
   }
   recorder.start(250);
-  const startedAt=performance.now();
+  // التقدم والإنهاء بساعة الصوت نفسها: إن تأخرت عن زمن الحائط على جوال ضعيف
+  // يمتد التسجيل حتى تكتمل الآيات كلها، ولا يُقصّ عند 6 ثوانٍ أو غيرها
   await new Promise(resolve=>{
+   let done=false;
+   const finish=()=>{if(done)return;done=true;clearInterval(timer);resolve();};
    const draw=()=>{
-    if(creating.cancelled){resolve();return;}
-    const elapsed=(performance.now()-startedAt)/1000-0.1;
-    const pos=Math.max(0,elapsed*speed);
+    if(done)return;
+    if(creating.cancelled){finish();return;}
+    if(audioFx.context.state==="suspended")audioFx.context.resume().catch(()=>{});
+    const elapsed=audioFx.context.currentTime-t0;
+    const pos=Math.max(0,Math.min(prep.total,elapsed*speed));
     const seg=prep.segments.find(s=>pos>=s.start&&pos<s.end)||prep.segments[prep.segments.length-1];
     const isBasmala=seg.ayah===0;
     ctx2d.drawImage(frameCache[prep.segments.indexOf(seg)],0,0);
     const kk=dims.width/720;
     ctx2d.fillStyle="#e4c77f";ctx2d.fillRect(0,dims.height-10*kk,dims.width*Math.min(1,pos/prep.total),10*kk);
-    const pct=Math.min(100,Math.round(elapsed/totalSec*100));
+    const pct=Math.min(100,Math.round(Math.max(0,elapsed)/totalSec*100));
     status(`جارٍ إنشاء الفيديو بصمت… ${pct}٪ · الآية ${isBasmala?"البسملة":seg.ayah} · الصوت يُسجَّل داخل الفيديو ولا يعمل في الخلفية · أبقِ الصفحة مفتوحة حتى ينتهي.`);
     const bar=$("video-progress");if(bar)bar.value=pct;
-    if(elapsed>=totalSec+0.15){resolve();return;}
+    if(recordingComplete(audioFx.context.currentTime,t0,totalSec,endedCount>=creating.sources.length)){finish();return;}
     requestAnimationFrame(draw);
    };
+   // مؤقّت احتياطي: إن توقف requestAnimationFrame (صفحة مخفية) يبقى فحص ساعة الصوت ماشيًا
+   const timer=setInterval(draw,250);
    draw();
   });
+  try{await wakeLock?.release();}catch(e){}
   for(const src of creating.sources)try{src.stop();}catch(e){}
   try{gain.disconnect();}catch(e){}
   if(recorder.state!=="inactive")recorder.stop();
@@ -486,7 +523,11 @@ async function createVideo(){
   $("video-result").hidden=false;
   const shareBtn=$("video-share");
   shareBtn.hidden=false;
-  status(`تم إنشاء الفيديو بجودة ${quality} (${dims.width}×${dims.height}): ${label} من الآية ${from} إلى ${to} بصوت ${rec.name} · الحجم ${(lastBlob.size/1048576).toFixed(1)} ميغا · الصيغة ${type.includes("mp4")?"MP4":"WebM"}. احفظه في هاتفك أو شاركه.`);
+  // قياس مدة الملف الناتج فعليًا قبل إعلان النجاح، حتى لا يُحفظ مقصوص بصمت
+  const measured=await measureBlobDuration(lastUrl);
+  const durText=measured?` · مدته ${measured.toFixed(1)} ثانية`:"";
+  const shortWarn=measured&&measured<totalSec*0.85?" تنبيه: المدة أقصر من الآيات المختارة، أعد الإنشاء وأبقِ الصفحة مفتوحة.":"";
+  status(`تم إنشاء الفيديو بجودة ${quality} (${dims.width}×${dims.height}): ${label} من الآية ${from} إلى ${to} بصوت ${rec.name} · الحجم ${(lastBlob.size/1048576).toFixed(1)} ميغا · الصيغة ${type.includes("mp4")?"MP4":"WebM"}${durText}. احفظه في هاتفك أو شاركه.${shortWarn}`);
  }catch(e){
   if(e.message==="cancelled")status("أُلغي إنشاء الفيديو.");
   else status(/[\u0600-\u06FF]/.test(e.message)?e.message:"تعذر إنشاء الفيديو، تحقق من الاتصال وجرّب نطاق آيات أقصر أو قارئًا آخر. ("+(e.name||"")+": "+e.message+")");
