@@ -42,12 +42,13 @@ export const PITCH_WORKLET_SOURCE=`// مغيّر صوت احترافي منقّ�
 class MishkatPitch extends AudioWorkletProcessor{
  constructor(){
   super();
-  this.N=2048;this.hop=256;this.half=this.N/2;
+  this.N=1024;this.hop=256;this.half=this.N/2;
   this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.active=false;
   this.win=new Float32Array(this.N);
   for(let i=0;i<this.N;i++)this.win[i]=0.5-0.5*Math.cos(2*Math.PI*i/this.N);
   this.rev=new Int32Array(this.N);
-  for(let i=0;i<this.N;i++){let r=0,x=i;for(let b=0;b<11;b++){r=(r<<1)|(x&1);x>>=1;}this.rev[i]=r;}
+  const bits=Math.round(Math.log2(this.N));
+  for(let i=0;i<this.N;i++){let r=0,x=i;for(let b=0;b<bits;b++){r=(r<<1)|(x&1);x>>=1;}this.rev[i]=r;}
   this.cosT=new Float32Array(this.half);this.sinT=new Float32Array(this.half);
   for(let i=0;i<this.half;i++){this.cosT[i]=Math.cos(2*Math.PI*i/this.N);this.sinT[i]=Math.sin(2*Math.PI*i/this.N);}
   this.ring=1<<15;this.mask=this.ring-1;this.dryL=new Float32Array(this.ring);
@@ -58,7 +59,7 @@ class MishkatPitch extends AudioWorkletProcessor{
    anaMag:new Float32Array(this.half+1),anaFreq:new Float32Array(this.half+1),anaPhase:new Float32Array(this.half+1),
    synSrc:new Int32Array(this.half+1),peakOf:new Int32Array(this.half+1),peakList:new Int32Array(this.half+1),
    synMag:new Float32Array(this.half+1),synPow:new Float32Array(this.half+1),synFreq:new Float32Array(this.half+1),synBest:new Float32Array(this.half+1),
-   logMag:new Float32Array(this.half+1),prevMag:new Float32Array(this.half+1),env:new Float32Array(this.half+1),prefix:new Float64Array(this.half+2),
+   logMag:new Float32Array(this.half+1),prevMag:new Float32Array(this.half+1),env:new Float32Array(this.half+1),prevEnv:new Float32Array(this.half+1),prefix:new Float64Array(this.half+2),
    primed:false,fluxAvg:0,gain:1,prevEnergy:0
   }));
   this.total=0;this.frameEnd=this.N;this.mono=true;
@@ -67,7 +68,7 @@ class MishkatPitch extends AudioWorkletProcessor{
     this.target=Math.min(2,Math.max(0.5,e.data.factor));
     this.wetTarget=Math.abs(this.target-1)<0.0005?0:1;
     if(this.wetTarget===1&&!this.active){this.active=true;this.frameEnd=this.total+this.hop;
-     for(const c of this.ch){c.primed=false;c.outBuf.fill(0);c.norm.fill(0);c.gain=1;}}
+     for(const c of this.ch){c.primed=false;c.outBuf.fill(0);c.norm.fill(0);c.gain=1;c.prevEnv.fill(0);}}
    }};
  }
  fft(re,im,inverse){
@@ -114,7 +115,7 @@ class MishkatPitch extends AudioWorkletProcessor{
   // كشف هجمة حرف: قفزة طيفية مفاجئة، عندها تُعاد الأطوار لهوية التحليل
   // حتى تبقى بداية الحرف حادة طبيعية لا ممسوحة مموّهة
   const fluxNorm=fluxCount?flux/fluxCount:0;
-  const transient=wasPrimed&&fluxNorm>Math.max(0.22,c.fluxAvg*2.4)&&anaEnergy>c.prevEnergy*1.25;
+  const transient=wasPrimed&&fluxNorm>Math.max(0.38,c.fluxAvg*3.2)&&anaEnergy>c.prevEnergy*1.7;
   if(!transient)c.fluxAvg=c.fluxAvg*0.92+fluxNorm*0.08;
   c.prevEnergy=anaEnergy;
   for(let k=0;k<=half;k++)c.prevMag[k]=c.anaMag[k];
@@ -125,7 +126,9 @@ class MishkatPitch extends AudioWorkletProcessor{
   for(let k=0;k<=half;k++){
    const hw=Math.min(90,Math.max(3,Math.round(k*0.18)));
    const a=Math.max(0,k-hw),b=Math.min(half,k+hw);
-   c.env[k]=Math.exp((c.prefix[b+1]-c.prefix[a])/(b-a+1));
+   const eNow=Math.exp((c.prefix[b+1]-c.prefix[a])/(b-a+1));
+   c.env[k]=c.prevEnv[k]>0?Math.exp(Math.log(c.prevEnv[k])*0.55+Math.log(eNow+1e-9)*0.45):eNow;
+   c.prevEnv[k]=c.env[k];
   }
   // قمم التوافقيات: كل خانة تنتمي لقمتها، وطورها مقفل على طور القمة
   let peakCount=0;
@@ -150,9 +153,9 @@ class MishkatPitch extends AudioWorkletProcessor{
    const j0=Math.floor(pos);
    if(k>2&&j0>2){
     corr=c.env[Math.min(half,j0)]/(c.env[k]+1e-9);
-    corr=Math.pow(Math.min(3,Math.max(0.3,corr)),0.85);
+    corr=Math.pow(Math.min(2.2,Math.max(0.45,corr)),0.45);
    }
-   const peakMag=c.anaMag[c.peakOf[k]]+1e-9,ratio=c.anaMag[k]/peakMag,purity=0.22+0.78*Math.min(1,ratio*2.5),contrib=c.anaMag[k]*corr*purity,pow2=contrib*contrib,frac=pos-j0;
+   const peakMag=c.anaMag[c.peakOf[k]]+1e-9,ratio=c.anaMag[k]/peakMag,purity=0.62+0.38*Math.min(1,ratio*2.5),contrib=c.anaMag[k]*corr*purity,pow2=contrib*contrib,frac=pos-j0;
    c.synPow[j0]+=pow2*(1-frac);
    if(j0<half)c.synPow[j0+1]+=pow2*frac;
    const jn=Math.round(pos);
@@ -170,7 +173,7 @@ class MishkatPitch extends AudioWorkletProcessor{
   // معايرة طاقة الإطار: مستوى المعدّل كالأصلي، بلا نفخ ولا خفوت مموّج
   if(synEnergy>0&&anaEnergy>0){
    const target=Math.min(1.6,Math.max(0.65,Math.sqrt(anaEnergy/synEnergy)));
-   c.gain+=(target-c.gain)*0.25;
+   c.gain+=(target-c.gain)*0.06;
   }
   // تقدّم طور القمم وحدها، وبقية الخانات مقفلة عليها بفارق طورها الأصلي
   for(let n=0;n<peakCount;n++){
@@ -212,7 +215,7 @@ class MishkatPitch extends AudioWorkletProcessor{
   if(!mono){mono=true;for(let i=0;i<frames;i++)if(inp[0][i]!==inp[1][i]){mono=false;break;}}
   if(!mono&&this.mono){const c=this.ch[1];c.primed=false;c.outBuf.fill(0);c.norm.fill(0);}
   this.mono=mono;
-  const fadeStep=1/(0.04*sr);
+  const fadeStep=1/(0.08*sr);
   for(let i=0;i<frames;i++){
    {const l=inp[0]?inp[0][i]:0,r=inp.length>1&&inp[1]?inp[1][i]:l;
     this.ch[0].inBuf[this.total&this.mask]=(l+r)/2;
@@ -220,7 +223,7 @@ class MishkatPitch extends AudioWorkletProcessor{
    this.total++;
    if(this.active){
     while(this.frameEnd<=this.total){
-     this.factor+=(this.target-this.factor)*0.3;
+     this.factor+=(this.target-this.factor)*0.12;
      if(Math.abs(this.target-this.factor)<0.0002)this.factor=this.target;
      const frameStart=this.frameEnd-this.N;
      this.processFrame(this.ch[0],frameStart);

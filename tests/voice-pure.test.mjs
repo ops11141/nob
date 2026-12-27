@@ -9,7 +9,7 @@ for(const s of [fx,sunan]){
   assert(s.includes("synPow"),"power-sum mapping");
   assert(!s.includes("خطوط تأخير متداخلة"),"no delay-line engine");
 }
-assert(idx.includes("20261228-restore1"));
+assert(idx.includes("20261228-pitchclear1"));
 for(const s of [fx,sunan]){
   assert(s.includes("purity"),"valley purification");
   assert(s.includes("demud"),"de-mud clarity");
