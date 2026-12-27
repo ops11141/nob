@@ -8,6 +8,7 @@ export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
  {id:"minshawi",name:"محمد صديق المنشاوي",folder:"Minshawy_Murattal_128kbps"},
  {id:"abdulbasit",name:"عبد الباسط عبد الصمد",folder:"Abdul_Basit_Murattal_192kbps"},
+ {id:"abdulbasit2",name:"عبد الباسط ٢",server:"https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/",read:51},
  {id:"alijaber",name:"علي جابر",folder:"Ali_Jaber_64kbps"},
  {id:"ayyoub",name:"محمد أيوب",folder:"Muhammad_Ayyoub_128kbps"},
  {id:"suhim",name:"عبد العزيز سحيم (ورش)",server:"https://cdn.mp3quran.net/audio/abdelaziz-sheim/r1/",read:319,surahs:"1,18,19,31,49,50,51,55,56,66,67,72,75,87,89,112"},
