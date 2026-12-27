@@ -1,5 +1,5 @@
 // أداة تحويل الآيات لفيديو للمشاركة — مِشكاة
-// مكتبة 400 خلفية مرسومة داخل الموقع (طبيعة ودينية وألوان وصحراوية وبحرية وسماوية وزخرفية وهادئة وسادة ومطر ليلي داكن هادئ بمظلات وشوارع مبللة وبرق وإنارة وانعكاسات) محترمة لائقة بالقرآن بلا أشخاص ولا طابع سيئ بلا صور خارجية ولا حقوق،
+// مكتبة 200 خلفية مرسومة داخل الموقع (طبيعة ودينية وألوان وصحراوية وبحرية وسماوية وزخرفية وهادئة) محترمة لائقة بالقرآن بلا أشخاص ولا طابع سيئ بلا صور خارجية ولا حقوق،
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
@@ -12,7 +12,7 @@ export function videoDimensions(quality){
  const w=VIDEO_QUALITIES.includes(Number(quality))?Number(quality):720;
  return {width:w,height:Math.round(w*16/9/2)*2};
 }
-const CATS=[["nature","طبيعة",40],["religious","دينية",30],["colors","ألوان",30],["desert","صحراوية",20],["sea","بحرية",20],["sky","سماوية",20],["geometric","زخرفية",20],["minimal","هادئة",20],["solid","سادة",100],["rain","مطر ليلي",100]];
+const CATS=[["nature","طبيعة",40],["religious","دينية",30],["colors","ألوان",30],["desert","صحراوية",20],["sea","بحرية",20],["sky","سماوية",20],["geometric","زخرفية",20],["minimal","هادئة",20]];
 const NATURE_NAMES=["فجر الجبال","غروب البحر","ليل النجوم","وادي أخضر","رمال ذهبية","قمر الواحة","شلال هادئ","سماء صافية","غابة الضباب","بحيرة ساكنة"];
 const RELIGIOUS_NAMES=["مسجد عند الغروب","مآذن الليل","قبة وهلال","زخرفة إسلامية","قوس المحراب","نجمة ثمانية","مسجد الفجر","أقواس الأندلس","هلال رمضان","نور المئذنة"];
 const COLOR_NAMES=["زمردي ذهبي","كحلي عميق","عنابي دافئ","فيروزي هادئ","بنفسجي ليلي","رمال وردية","أخضر الغابة","أزرق السماء","ذهبي برونزي","رمادي فضي"];
@@ -21,9 +21,7 @@ const SEA_NAMES=["موج الفجر","بحر هادئ","شاطئ الغروب","
 const SKY_NAMES=["سماء الفجر","غيوم وردية","هلال ونجوم","شفق هادئ","سماء صافية","غيوم ذهبية","ليل مقمر","أفق بنفسجي","نور الصباح","سماء رمضانية"];
 const GEOMETRIC_NAMES=["نجمة إسلامية","زخرفة أندلسية","أقواس مزخرفة","هندسة ذهبية","فسيفساء هادئة","دوائر زخرفية","مشربية نور","زخرفة مغربية","أرابيسك داكن","إطار مزخرف"];
 const MINIMAL_NAMES=["بساطة زمردية","هدوء كحلي","ورق عتيق","تدرج ناعم","إطار ذهبي","سكون ليلي","نور خفيف","بساطة رملية","عمق هادئ","صفاء أخضر"];
-const SOLID_NAMES=["زمردي سادة","كحلي سادة","عنابي سادة","فيروزي سادة","بنفسجي سادة","بني سادة","زيتوني سادة","رمادي سادة","أزرق سادة","أخضر سادة"];
-const RAIN_NAMES=["مطر الليل","مظلة وشارع مبلل","برق وطريق ليلي","إنارة تحت المطر","أشجار ومطر هادئ","انعكاس المصابيح","شارع داكن ممطر","مظلة وحيدة","غيوم وبرق","رصيف مبلل"];
-const NAMES={nature:NATURE_NAMES,religious:RELIGIOUS_NAMES,colors:COLOR_NAMES,desert:DESERT_NAMES,sea:SEA_NAMES,sky:SKY_NAMES,geometric:GEOMETRIC_NAMES,minimal:MINIMAL_NAMES,solid:SOLID_NAMES,rain:RAIN_NAMES};
+const NAMES={nature:NATURE_NAMES,religious:RELIGIOUS_NAMES,colors:COLOR_NAMES,desert:DESERT_NAMES,sea:SEA_NAMES,sky:SKY_NAMES,geometric:GEOMETRIC_NAMES,minimal:MINIMAL_NAMES};
 export const BACKGROUNDS=[];
 for(const [cat,label,count] of CATS){
  const names=NAMES[cat];
@@ -146,118 +144,8 @@ function minimal(ctx,w,h,pal,r){
  const g=ctx.createRadialGradient(w/2,h*.3,0,w/2,h*.3,w*.55);
  g.addColorStop(0,pal[2]+"3d");g.addColorStop(1,"transparent");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
 }
-export function solidColor(bg){
- const i=bg.id-200; // ترتيب الصور السادة داخل المكتبة
- const hue=(i*37)%360, sat=42+(i*13)%38, light=16+(i*7)%22;
- return `hsl(${hue} ${sat}% ${light}%)`;
-}
-
-// مطر ليلي داكن هادئ مثل صور محمد: مظلات وشوارع مبللة وبرق وإنارة وانعكاسات،
-// مرسوم داخل الموقع بلا أشخاص وبلا طابع سيئ وبلا صور خارجية أو حقوق
-function rainScene(ctx,w,h,bg,r){
- const variant=(bg.id-300)%5; // خمسة مشاهد: مظلة وشارع، مظلة وحيدة، برق وطريق، أشجار وإنارة، طريق وأشجار
- const mono=variant===1;
- const top=mono?"#05070a":["#0a1420","#0d1622","#101623","#0b1a1c","#0e1526"][(bg.id>>2)%5];
- const mid=mono?"#1a2027":["#22384a","#2a3d4d","#33384a","#27443f","#2c3a52"][(bg.id>>2)%5];
- const lamp=mono?"#f4f6f8":"#ffd9a0";
- const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,top);g.addColorStop(.55,mid);g.addColorStop(1,"#05080c");
- ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
- // غيوم داكنة
- for(let i=0;i<16;i++){const x=r()*w,y=h*(.02+r()*.3),rad=w*(.14+r()*.24);
-  const cg=ctx.createRadialGradient(x,y,0,x,y,rad);cg.addColorStop(0,"rgba(0,0,0,.5)");cg.addColorStop(1,"transparent");
-  ctx.fillStyle=cg;ctx.beginPath();ctx.ellipse(x,y,rad,rad*.4,0,0,7);ctx.fill();}
- // برق في مشهد البرق وأحيانًا غيره
- if(variant===2||r()>.72){ctx.strokeStyle="rgba(230,238,255,.9)";ctx.lineWidth=Math.max(1.6,w*.004);ctx.lineCap="round";
-  let x=w*(.2+r()*.55),y=h*.08;ctx.beginPath();ctx.moveTo(x,y);
-  for(let i=0;i<6;i++){x+=(r()-.35)*w*.14;y+=h*(.035+r()*.04);ctx.lineTo(x,y);}ctx.stroke();
-  ctx.strokeStyle="rgba(180,200,255,.35)";ctx.lineWidth=Math.max(4,w*.012);ctx.stroke();}
- const horizon=h*.58;
- // مبانٍ بعيدة ظلال
- ctx.fillStyle="rgba(4,8,12,.72)";
- for(let x=0;x<w;){const bw=w*(.08+r()*.14),bh=h*(.16+r()*.24);ctx.fillRect(x,horizon-bh,bw,bh);x+=bw+w*.012;}
- ctx.fillStyle=lamp;
- for(let i=0;i<46;i++){ctx.globalAlpha=.25+r()*.65;ctx.fillRect(r()*w,horizon-h*(.04+r()*.3),Math.max(1.5,w*.005),Math.max(2,h*.006));}
- ctx.globalAlpha=1;
- // أشجار داكنة على الجانبين
- const tree=(x,base,th)=>{ctx.strokeStyle="rgba(3,10,8,.95)";ctx.lineCap="round";ctx.lineWidth=Math.max(2.5,w*.009);
-  ctx.beginPath();ctx.moveTo(x,base);ctx.quadraticCurveTo(x+w*.012,base-th*.55,x-w*.01,base-th);ctx.stroke();
-  ctx.fillStyle=mono?"rgba(10,14,16,.92)":"rgba(10,32,24,.92)";
-  for(let i=0;i<7;i++){const cx=x+(r()-.5)*w*.13,cy=base-th+(r()-.5)*h*.07,rad=w*(.045+r()*.06);
-   ctx.beginPath();ctx.ellipse(cx,cy,rad,rad*.72,r()*.8,0,7);ctx.fill();}};
- if(variant===3||variant===4||variant===0){for(let i=0;i<6;i++)tree(w*(.06+r()*.2),horizon+h*.05,h*(.24+r()*.16));
-  for(let i=0;i<5;i++)tree(w*(.76+r()*.2),horizon+h*.05,h*(.22+r()*.15));}
- // طريق مبلل بمنظور وانعكاسات
- const road=ctx.createLinearGradient(0,horizon,0,h);road.addColorStop(0,mono?"#141a20":"#16242f");road.addColorStop(1,"#04070a");
- ctx.fillStyle=road;ctx.beginPath();ctx.moveTo(w*.3,horizon);ctx.lineTo(w*.72,horizon);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.fill();
- ctx.fillStyle="rgba(0,0,0,.55)";ctx.fillRect(0,horizon,w*.3,h-horizon);ctx.fillRect(w*.72,horizon,w*.28,h-horizon);
- // مصابيح شارع وتوهجها وانعكاسها على البلل
- const lamps=[];
- for(let i=0;i<5;i++){const t=i/4,lx=w*(.07+t*.21),rx=w*(.93-t*.21),ly=horizon-h*(.32-t*.2),scale=1-t*.55;
-  lamps.push([lx,ly,scale],[rx,ly,scale]);}
- for(const [x,y,sc] of lamps){
-  ctx.strokeStyle="rgba(5,8,10,.95)";ctx.lineWidth=Math.max(2,w*.007*sc);
-  ctx.beginPath();ctx.moveTo(x,horizon+h*.02);ctx.lineTo(x,y);ctx.stroke();
-  const glow=ctx.createRadialGradient(x,y,0,x,y,w*.13*sc);
-  glow.addColorStop(0,lamp);glow.addColorStop(.18,lamp+"66");glow.addColorStop(1,"transparent");
-  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,w*.13*sc,0,7);ctx.fill();
-  ctx.fillStyle=lamp;ctx.beginPath();ctx.arc(x,y,Math.max(2,w*.011*sc),0,7);ctx.fill();
-  // انعكاس عمودي مموّج على الطريق المبلل
-  for(let i=0;i<13;i++){const yy=horizon+h*.015+i*h*.028,ww=w*(.01+i*.003)*sc*(0.7+r()*.7);
-   ctx.globalAlpha=.26-i*.017;ctx.fillStyle=lamp;ctx.fillRect(x-ww/2+(r()-.5)*w*.012,yy,ww,Math.max(1.5,h*.006));}
-  ctx.globalAlpha=1;}
- // برك وانعكاسات وتموّجات مطر
- for(let i=0;i<20;i++){const x=r()*w,y=horizon+h*(.04+r()*.36),rw=w*(.018+r()*.06);
-  ctx.strokeStyle=`rgba(210,228,240,${.06+r()*.16})`;ctx.lineWidth=Math.max(1,w*.0025);
-  ctx.beginPath();ctx.ellipse(x,y,rw,rw*.16,0,0,7);ctx.stroke();}
- for(let i=0;i<130;i++){const x=r()*w,y=horizon+r()*(h-horizon),len=w*(.02+r()*.09);
-  ctx.strokeStyle=`rgba(200,220,235,${.08+r()*.3})`;ctx.lineWidth=Math.max(1,w*.0022);
-  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+len,y);ctx.stroke();}
- // مظلة وحيدة أو مظلة في الشارع (بلا أشخاص)
- if(variant===0||variant===1){
-  const ux=w*(variant===1?.5:.38+r()*.24),uy=h*(variant===1?.52:.56),ur=w*(variant===1?.34:.24);
-  ctx.fillStyle="rgba(4,7,10,.96)";ctx.beginPath();ctx.arc(ux,uy,ur,Math.PI,0);
-  for(let i=0;i<6;i++){const a=Math.PI-(i+1)/6*Math.PI;ctx.quadraticCurveTo(ux+Math.cos(a+Math.PI/6)*ur*.92,uy-Math.sin(a)*ur*.12,ux+Math.cos(a)*ur,uy);}
-  ctx.closePath();ctx.fill();
-  ctx.strokeStyle="rgba(220,232,242,.5)";ctx.lineWidth=Math.max(1.2,w*.003);
-  for(let i=1;i<6;i++){const a=Math.PI-i/6*Math.PI;ctx.beginPath();ctx.moveTo(ux,uy-ur);
-   ctx.quadraticCurveTo(ux+Math.cos(a)*ur*.55,uy-ur*.62,ux+Math.cos(a)*ur,uy);ctx.stroke();}
-  ctx.strokeStyle="rgba(4,7,10,.96)";ctx.lineWidth=Math.max(3,w*.009);ctx.lineCap="round";
-  ctx.beginPath();ctx.moveTo(ux,uy-ur);ctx.lineTo(ux,uy+h*.2);ctx.stroke();
-  ctx.beginPath();ctx.arc(ux-w*.035,uy+h*.2,w*.035,0,Math.PI);ctx.stroke();
-  // قطرات على المظلة وانعكاسها
-  ctx.fillStyle="rgba(230,242,250,.85)";
-  for(let i=0;i<70;i++){const a=Math.PI*r(),d=ur*Math.sqrt(r());ctx.globalAlpha=.25+r()*.7;
-   ctx.beginPath();ctx.arc(ux+Math.cos(a)*d,uy-Math.sin(a)*d,Math.max(.8,w*.0035),0,7);ctx.fill();}
-  ctx.globalAlpha=.16;ctx.fillStyle=lamp;ctx.beginPath();ctx.ellipse(ux,h*.9,ur*.9,h*.035,0,0,7);ctx.fill();ctx.globalAlpha=1;
- }
- // خطوط المطر المائلة
- ctx.lineCap="round";
- for(let i=0;i<340;i++){const x=r()*w*1.15,y=r()*h,len=h*(.018+r()*.045);
-  ctx.strokeStyle=`rgba(205,225,240,${.1+r()*.38})`;ctx.lineWidth=Math.max(.8,w*.0022);
-  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-len*.22,y+len);ctx.stroke();}
- // ضباب خفيف
- const fog=ctx.createLinearGradient(0,h*.42,0,h*.72);fog.addColorStop(0,"transparent");fog.addColorStop(.5,"rgba(190,210,225,.14)");fog.addColorStop(1,"transparent");
- ctx.fillStyle=fog;ctx.fillRect(0,h*.42,w,h*.3);
-}
 export function drawBackground(ctx,w,h,bg){
  const r=rng(bg.seed),pal=PALETTES[bg.seed%PALETTES.length];
- if(bg.cat==="solid"){
-  // لون سادة واحد متنوع، مع تظليل خفيف جدًا لقراءة النص فقط
-  ctx.fillStyle=solidColor(bg);ctx.fillRect(0,0,w,h);
-  const shade=ctx.createLinearGradient(0,0,0,h);
-  shade.addColorStop(0,"rgba(0,0,0,.30)");shade.addColorStop(.3,"rgba(0,0,0,0)");
-  shade.addColorStop(.75,"rgba(0,0,0,0)");shade.addColorStop(1,"rgba(0,0,0,.38)");
-  ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
-  return;
- }
- if(bg.cat==="rain"){
-  rainScene(ctx,w,h,bg,r);
-  const shade=ctx.createLinearGradient(0,0,0,h);
-  shade.addColorStop(0,"rgba(0,0,0,.38)");shade.addColorStop(.3,"rgba(0,0,0,.05)");
-  shade.addColorStop(.72,"rgba(0,0,0,.08)");shade.addColorStop(1,"rgba(0,0,0,.52)");
-  ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
-  return;
- }
  sky(ctx,w,h,pal,r);
  if(bg.cat==="nature"){
   hills(ctx,w,h,h*.72,h*.22,pal[0]+"cc",r);
@@ -728,7 +616,7 @@ function mount(){
  document.head.appendChild(style);
  const tool=document.createElement("details");
  tool.id="ayah-video-tool";tool.className="ayah-video";
- tool.innerHTML=`<summary><b>أداة تحويل الآيات لفيديو</b><small>مكتبة 400 صورة · فيديو قصير بصوت القارئ المختار وتعديلاتك الصوتية، تحفظه في هاتفك وتشاركه</small><span class="fx-chevron" aria-hidden="true">▾</span></summary>
+ tool.innerHTML=`<summary><b>أداة تحويل الآيات لفيديو</b><small>مكتبة 200 صورة · فيديو قصير بصوت القارئ المختار وتعديلاتك الصوتية، تحفظه في هاتفك وتشاركه</small><span class="fx-chevron" aria-hidden="true">▾</span></summary>
  <div class="video-grid">
   <label>السورة <select id="video-surah"></select></label>
   <label>من آية <input id="video-from" type="number" min="1" value="1"></label>
@@ -742,7 +630,7 @@ function mount(){
  </div>
  <p class="small-note" id="video-reciter-info" style="color:#aaa28f"></p>
  <div class="video-cats" role="group" aria-label="تصنيف الصور">
-  <button type="button" class="video-cat active" data-cat="all">كل الصور (400)</button>
+  <button type="button" class="video-cat active" data-cat="all">كل الصور (200)</button>
   <button type="button" class="video-cat" data-cat="nature">طبيعة (40)</button>
   <button type="button" class="video-cat" data-cat="religious">دينية (30)</button>
   <button type="button" class="video-cat" data-cat="colors">ألوان (30)</button>
@@ -751,8 +639,6 @@ function mount(){
   <button type="button" class="video-cat" data-cat="sky">سماوية (20)</button>
   <button type="button" class="video-cat" data-cat="geometric">زخرفية (20)</button>
   <button type="button" class="video-cat" data-cat="minimal">هادئة (20)</button>
-  <button type="button" class="video-cat" data-cat="solid">سادة (100)</button>
-  <button type="button" class="video-cat" data-cat="rain">مطر ليلي (100)</button>
  </div>
  <div class="video-library" id="video-library" aria-label="مكتبة الصور"></div>
  <div class="video-main">
@@ -779,7 +665,7 @@ function mount(){
   </div>
  </div>`;
  anchor.insertAdjacentElement("afterend",tool);
- // مكتبة الصور: 400 مصغرة مرسومة
+ // مكتبة الصور: 200 مصغرة مرسومة
  const lib=$("video-library");
  for(const bg of BACKGROUNDS){
   const btn=document.createElement("button");

@@ -1,17 +1,14 @@
 import assert from "node:assert/strict";
-import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,solidColor,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES,sliceRange,bytesToBase64,nativeVideoBridge,isOldAndroidWebView,recordingComplete,normalizeMp4Duration,stopAllSounds} from "../public/quran/ayah-video.js";
+import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES,sliceRange,bytesToBase64,nativeVideoBridge,isOldAndroidWebView,recordingComplete,normalizeMp4Duration,stopAllSounds} from "../public/quran/ayah-video.js";
 
 // مكتبة 200 صورة محترمة: 40 طبيعة و30 دينية و30 ألوان و20 لكل من الصحراوية والبحرية والسماوية والزخرفية والهادئة
-assert.equal(BACKGROUNDS.length,400);
+assert.equal(BACKGROUNDS.length,200);
 assert.equal(BACKGROUNDS.filter(b=>b.cat==="nature").length,40);
 assert.equal(BACKGROUNDS.filter(b=>b.cat==="religious").length,30);
 assert.equal(BACKGROUNDS.filter(b=>b.cat==="colors").length,30);
 for(const cat of ["desert","sea","sky","geometric","minimal"])
  assert.equal(BACKGROUNDS.filter(b=>b.cat===cat).length,20,cat);
-assert.equal(BACKGROUNDS.filter(b=>b.cat==="solid").length,100);
-assert.equal(BACKGROUNDS.filter(b=>b.cat==="rain").length,100);
-assert.equal(new Set(BACKGROUNDS.map(b=>b.id)).size,400);
-assert.equal(new Set(BACKGROUNDS.filter(b=>b.cat==="solid").map(b=>solidColor(b))).size,100);
+assert.equal(new Set(BACKGROUNDS.map(b=>b.id)).size,200);
 
 // رسم كل خلفية دون خطأ على سياق وهمي
 function fakeCtx(){
@@ -76,7 +73,7 @@ assert.equal(recordingComplete(100+10.545+0.4,100,10.545,true),true);
 assert.equal(recordingComplete(100+10.545+0.4,100,10.545,false),false); // المصدر لم ينتهِ بعد
 assert.equal(recordingComplete(100+10.545+2.1,100,10.545,false),true); // احتياط ضياع حدث الانتهاء
 
-console.log("ayah-video ok: 400 backgrounds, wrap, mime, segments, qualities 320/460/720/1080, audio-clock end");
+console.log("ayah-video ok: 200 backgrounds, wrap, mime, segments, qualities 320/460/720/1080, audio-clock end");
 
 // تطبيع بيانات مدة MP4: فيديو محمد الزخرف 1-5 كامل 34.75 ثانية بمقياس
 // 240000 ظهر في حالة واتساب 7 ثوانٍ، فيصير mvhd بمقياس 1000 ومدة مللي ثانية
