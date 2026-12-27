@@ -3,8 +3,8 @@
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
-import {audioFx} from "./audio-fx.js?v=20261227-voiceclear1";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl,stopAll as stopRecitation} from "./recitation.js?v=20261227-voiceclear1";
+import {audioFx} from "./audio-fx.js?v=20261227-voicepure2";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl,stopAll as stopRecitation} from "./recitation.js?v=20261227-voicepure2";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];

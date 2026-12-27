@@ -42,7 +42,7 @@ export const PITCH_WORKLET_SOURCE=`// مغيّر صوت احترافي منقّ�
 class MishkatPitch extends AudioWorkletProcessor{
  constructor(){
   super();
-  this.N=2048;this.hop=512;this.half=this.N/2;
+  this.N=2048;this.hop=256;this.half=this.N/2;
   this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.active=false;
   this.win=new Float32Array(this.N);
   for(let i=0;i<this.N;i++)this.win[i]=0.5-0.5*Math.cos(2*Math.PI*i/this.N);
@@ -152,7 +152,7 @@ class MishkatPitch extends AudioWorkletProcessor{
     corr=c.env[Math.min(half,j0)]/(c.env[k]+1e-9);
     corr=Math.pow(Math.min(3,Math.max(0.3,corr)),0.85);
    }
-   const contrib=c.anaMag[k]*corr,pow2=contrib*contrib,frac=pos-j0;
+   const peakMag=c.anaMag[c.peakOf[k]]+1e-9,ratio=c.anaMag[k]/peakMag,purity=0.22+0.78*Math.min(1,ratio*2.5),contrib=c.anaMag[k]*corr*purity,pow2=contrib*contrib,frac=pos-j0;
    c.synPow[j0]+=pow2*(1-frac);
    if(j0<half)c.synPow[j0+1]+=pow2*frac;
    const jn=Math.round(pos);
@@ -277,8 +277,16 @@ class AudioFx{
   try{
    const ctx=this.ctx=new AC();
    this.input=ctx.createGain();
-   this.depth=ctx.createBiquadFilter();this.depth.type="lowshelf";this.depth.frequency.value=180;
+   // سلسلة تنقية كبيرة تحفظ الجودة: قطع هدير، إزالة وحل 300 هرتز، حضور وهواء،
+   // وصدى مرسل مفلتر متأخر لا يمس الصوت الجاف أبدًا فتبقى الحروف واضحة
+   this.hp=ctx.createBiquadFilter();this.hp.type="highpass";this.hp.frequency.value=65;this.hp.Q.value=0.707;
+   this.demud=ctx.createBiquadFilter();this.demud.type="peaking";this.demud.frequency.value=300;this.demud.Q.value=0.9;this.demud.gain.value=-2.6;
+   this.depth=ctx.createBiquadFilter();this.depth.type="lowshelf";this.depth.frequency.value=140;
    this.presence=ctx.createBiquadFilter();this.presence.type="peaking";this.presence.frequency.value=3200;this.presence.Q.value=0.8;
+   this.air=ctx.createBiquadFilter();this.air.type="highshelf";this.air.frequency.value=5200;this.air.Q.value=0.707;this.air.gain.value=1.6;
+   this.sendHp=ctx.createBiquadFilter();this.sendHp.type="highpass";this.sendHp.frequency.value=450;this.sendHp.Q.value=0.707;
+   this.sendLp=ctx.createBiquadFilter();this.sendLp.type="lowpass";this.sendLp.frequency.value=3800;this.sendLp.Q.value=0.707;
+   this.predelay=ctx.createDelay(0.2);this.predelay.delayTime.value=0.055;
    this.dry=ctx.createGain();this.wet=ctx.createGain();this.convolver=ctx.createConvolver();
    this.mix=ctx.createGain();
    // اتساع الستيريو بمصفوفة وسط/جانب تحفظ مستوى الصوت الأحادي كما هو
@@ -286,11 +294,11 @@ class AudioFx{
    this.wLL=ctx.createGain();this.wLR=ctx.createGain();this.wRL=ctx.createGain();this.wRR=ctx.createGain();
    this.master=ctx.createGain();
    this.comp=ctx.createDynamicsCompressor();
-   this.comp.threshold.value=-6;this.comp.knee.value=12;this.comp.ratio.value=3;this.comp.attack.value=0.004;this.comp.release.value=0.18;
+   this.comp.threshold.value=-9;this.comp.knee.value=18;this.comp.ratio.value=2;this.comp.attack.value=0.012;this.comp.release.value=0.25;
    this.analyser=ctx.createAnalyser();this.analyser.fftSize=2048;
-   this.input.connect(this.depth);this.depth.connect(this.presence);
-   this.presence.connect(this.dry);this.dry.connect(this.mix);
-   this.presence.connect(this.convolver);this.convolver.connect(this.wet);this.wet.connect(this.mix);
+   this.input.connect(this.hp);this.hp.connect(this.demud);this.demud.connect(this.depth);this.depth.connect(this.presence);this.presence.connect(this.air);
+   this.air.connect(this.dry);this.dry.connect(this.mix);
+   this.air.connect(this.sendHp);this.sendHp.connect(this.sendLp);this.sendLp.connect(this.predelay);this.predelay.connect(this.convolver);this.convolver.connect(this.wet);this.wet.connect(this.mix);
    this.mix.connect(this.splitter);
    this.splitter.connect(this.wLL,0);this.splitter.connect(this.wLR,1);
    this.splitter.connect(this.wRL,0);this.splitter.connect(this.wRR,1);
@@ -302,7 +310,7 @@ class AudioFx{
     const url=URL.createObjectURL(new Blob([PITCH_WORKLET_SOURCE],{type:"application/javascript"}));
     ctx.audioWorklet.addModule(url).then(()=>{
      this.pitchNode=new AudioWorkletNode(ctx,"mishkat-pitch",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});
-     this.input.disconnect(this.depth);this.input.connect(this.pitchNode);this.pitchNode.connect(this.depth);
+     this.input.disconnect(this.hp);this.input.connect(this.pitchNode);this.pitchNode.connect(this.hp);
      this.pitchReady=true;this.apply();
     }).catch(()=>{this.pitchReady=false;this.markPitchUnavailable();});
    }else this.markPitchUnavailable();
@@ -313,10 +321,10 @@ class AudioFx{
  markPitchUnavailable(){const el=document.getElementById("fx-pitch");if(el){el.disabled=true;el.title="مغيّر الصوت غير متاح في هذا المتصفح";}const n=document.getElementById("fx-note");if(n)n.textContent="تنبيه: مغيّر الصوت غير متاح في هذا المتصفح، وبقية المؤثرات تعمل.";}
  buildImpulse(){
   if(!this.ctx)return;
-  const ctx=this.ctx,seconds=0.4+(this.settings.hall/100)*3.4,len=Math.floor(ctx.sampleRate*seconds);
+  const ctx=this.ctx,seconds=0.35+(this.settings.hall/100)*2.6,len=Math.floor(ctx.sampleRate*seconds);
   const buf=ctx.createBuffer(2,len,ctx.sampleRate);
   for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let last=0;
-   for(let i=0;i<len;i++){const t=i/len;const noise=Math.random()*2-1;last=last*0.72+noise*0.28;d[i]=last*Math.pow(1-t,2.4)*1.6;}}
+   for(let i=0;i<len;i++){const t=i/len;const noise=Math.random()*2-1;last=last*0.55+noise*0.45;d[i]=last*Math.pow(1-t,3.4)*1.6;}}
   this.convolver.buffer=buf;
  }
  route(el){
@@ -357,11 +365,11 @@ class AudioFx{
   const s=this.settings;
   if(this.ctx){
    const t=this.ctx.currentTime,ramp=(p,v)=>p.setTargetAtTime(v,t,0.05);
-   ramp(this.depth.gain,s.depth*0.6);ramp(this.presence.gain,s.presence);
-   const wet=Math.pow(s.reverb/100,1.4)*0.55;
-   ramp(this.wet.gain,wet);ramp(this.dry.gain,1-0.15*(s.reverb/100));
-   const w=s.width/100;ramp(this.wLL.gain,1+0.35*w);ramp(this.wRR.gain,1+0.35*w);ramp(this.wLR.gain,-0.35*w);ramp(this.wRL.gain,-0.35*w);
-   ramp(this.master.gain,s.volume/100);
+   ramp(this.depth.gain,s.depth*0.32);ramp(this.presence.gain,s.presence*0.7);
+   const wet=Math.pow(s.reverb/100,1.6)*0.30;
+   ramp(this.wet.gain,wet);ramp(this.dry.gain,1);
+   const w=s.width/100;ramp(this.wLL.gain,1+0.22*w);ramp(this.wRR.gain,1+0.22*w);ramp(this.wLR.gain,-0.22*w);ramp(this.wRL.gain,-0.22*w);
+   ramp(this.master.gain,s.volume/100*1.15); // تعويض مستوى التنقية حتى لا يخف الصوت
    if(this.pitchNode)this.pitchNode.port.postMessage({factor:Math.pow(2,s.pitch/12)});
   }
   if(this.onSpeed)this.onSpeed(s.speed);

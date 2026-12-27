@@ -180,7 +180,7 @@ const TTS_PITCH_SOURCE=`// مغيّر صوت احترافي منقّى: محلّ
 class MishkatPitch extends AudioWorkletProcessor{
  constructor(){
   super();
-  this.N=2048;this.hop=512;this.half=this.N/2;
+  this.N=2048;this.hop=256;this.half=this.N/2;
   this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.active=false;
   this.win=new Float32Array(this.N);
   for(let i=0;i<this.N;i++)this.win[i]=0.5-0.5*Math.cos(2*Math.PI*i/this.N);
@@ -290,7 +290,7 @@ class MishkatPitch extends AudioWorkletProcessor{
     corr=c.env[Math.min(half,j0)]/(c.env[k]+1e-9);
     corr=Math.pow(Math.min(3,Math.max(0.3,corr)),0.85);
    }
-   const contrib=c.anaMag[k]*corr,pow2=contrib*contrib,frac=pos-j0;
+   const peakMag=c.anaMag[c.peakOf[k]]+1e-9,ratio=c.anaMag[k]/peakMag,purity=0.22+0.78*Math.min(1,ratio*2.5),contrib=c.anaMag[k]*corr*purity,pow2=contrib*contrib,frac=pos-j0;
    c.synPow[j0]+=pow2*(1-frac);
    if(j0<half)c.synPow[j0+1]+=pow2*frac;
    const jn=Math.round(pos);
@@ -390,21 +390,28 @@ const TTS_VOICE_PRESETS={natural:{pitch:0,rate:0.9,depth:0,presence:0,reverb:0,h
 let ttsFxSettings={...TTS_VOICE_PRESETS.natural};
 function ttsPitchValue(){const el=$('ttsPitch');return el?Number(el.value)||0:0}
 function ttsApplyPitch(){if(ttsPitchNode)ttsPitchNode.port.postMessage({factor:Math.pow(2,ttsPitchValue()/12)});ttsApplyFx()}
-function ttsBuildImpulse(ctx,hall){const sec=0.4+(hall/100)*3.4,len=Math.floor(ctx.sampleRate*sec),buf=ctx.createBuffer(2,len,ctx.sampleRate);for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let last=0;for(let i=0;i<len;i++){const t=i/len;last=last*0.72+(Math.random()*2-1)*0.28;d[i]=last*Math.pow(1-t,2.4)*1.6}}return buf}
-function ttsApplyFx(){if(!ttsFx||!ttsAudioCtx)return;const t=ttsAudioCtx.currentTime,r=(p,v)=>p.setTargetAtTime(v,t,0.05);r(ttsFx.depth.gain,ttsFxSettings.depth*0.6);r(ttsFx.presence.gain,ttsFxSettings.presence);r(ttsFx.wet.gain,Math.pow(ttsFxSettings.reverb/100,1.4)*0.55);r(ttsFx.dry.gain,1-0.15*(ttsFxSettings.reverb/100))}
+function ttsBuildImpulse(ctx,hall){const sec=0.35+(hall/100)*2.6,len=Math.floor(ctx.sampleRate*sec),buf=ctx.createBuffer(2,len,ctx.sampleRate);for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let last=0;for(let i=0;i<len;i++){const t=i/len;last=last*0.55+(Math.random()*2-1)*0.45;d[i]=last*Math.pow(1-t,3.4)*1.6}}return buf}
+function ttsApplyFx(){if(!ttsFx||!ttsAudioCtx)return;const t=ttsAudioCtx.currentTime,r=(p,v)=>p.setTargetAtTime(v,t,0.05);r(ttsFx.depth.gain,ttsFxSettings.depth*0.32);r(ttsFx.presence.gain,ttsFxSettings.presence*0.7);r(ttsFx.wet.gain,Math.pow(ttsFxSettings.reverb/100,1.6)*0.30);r(ttsFx.dry.gain,1)}
 // مخرج واحد للقراءة كلها: المصدر ← مغيّر الصوت ← السماعة، بلا مسار موازٍ مزدوج
 function ttsDestination(ctx){
   if(!ttsPitchInput){
     ttsPitchInput=ctx.createGain();
     const comp=ctx.createDynamicsCompressor();
-    comp.threshold.value=-6;comp.knee.value=12;comp.ratio.value=3;comp.attack.value=0.004;comp.release.value=0.18;
-    const depth=ctx.createBiquadFilter();depth.type='lowshelf';depth.frequency.value=180;
+    comp.threshold.value=-9;comp.knee.value=18;comp.ratio.value=2;comp.attack.value=0.012;comp.release.value=0.25;
+    const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=65;hp.Q.value=0.707;
+    const demud=ctx.createBiquadFilter();demud.type='peaking';demud.frequency.value=300;demud.Q.value=0.9;demud.gain.value=-2.6;
+    const depth=ctx.createBiquadFilter();depth.type='lowshelf';depth.frequency.value=140;
     const presence=ctx.createBiquadFilter();presence.type='peaking';presence.frequency.value=3200;presence.Q.value=0.8;
+    const air=ctx.createBiquadFilter();air.type='highshelf';air.frequency.value=5200;air.Q.value=0.707;air.gain.value=1.6;
+    const sendHp=ctx.createBiquadFilter();sendHp.type='highpass';sendHp.frequency.value=450;sendHp.Q.value=0.707;
+    const sendLp=ctx.createBiquadFilter();sendLp.type='lowpass';sendLp.frequency.value=3800;sendLp.Q.value=0.707;
+    const predelay=ctx.createDelay(0.2);predelay.delayTime.value=0.055;
     const dry=ctx.createGain(),wet=ctx.createGain(),conv=ctx.createConvolver();conv.buffer=ttsBuildImpulse(ctx,ttsFxSettings.hall);
-    const mix=ctx.createGain();
-    depth.connect(presence);presence.connect(dry);dry.connect(mix);presence.connect(conv);conv.connect(wet);wet.connect(mix);mix.connect(comp);comp.connect(ctx.destination);
-    ttsFx={depth,presence,dry,wet,conv,mix};ttsPitchInput._comp=comp;ttsPitchInput._fxIn=depth;
-    ttsPitchInput.connect(depth);ttsApplyFx();
+    const mix=ctx.createGain();mix.gain.value=1.15;
+    hp.connect(demud);demud.connect(depth);depth.connect(presence);presence.connect(air);air.connect(dry);dry.connect(mix);
+    air.connect(sendHp);sendHp.connect(sendLp);sendLp.connect(predelay);predelay.connect(conv);conv.connect(wet);wet.connect(mix);mix.connect(comp);comp.connect(ctx.destination);
+    ttsFx={depth,presence,dry,wet,conv,mix};ttsPitchInput._comp=comp;ttsPitchInput._fxIn=hp;
+    ttsPitchInput.connect(hp);ttsApplyFx();
     if(ctx.audioWorklet&&typeof Blob!=='undefined'){
       const url=URL.createObjectURL(new Blob([TTS_PITCH_SOURCE],{type:'application/javascript'}));
       ctx.audioWorklet.addModule(url).then(()=>{
