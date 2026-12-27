@@ -180,7 +180,7 @@ const TTS_PITCH_SOURCE=`// مغيّر صوت احترافي منقّى: محلّ
 class MishkatPitch extends AudioWorkletProcessor{
  constructor(){
   super();
-  this.N=2048;this.hop=128;this.half=this.N/2;
+  this.N=2048;this.hop=512;this.half=this.N/2;
   this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.active=false;
   this.win=new Float32Array(this.N);
   for(let i=0;i<this.N;i++)this.win[i]=0.5-0.5*Math.cos(2*Math.PI*i/this.N);
@@ -196,7 +196,7 @@ class MishkatPitch extends AudioWorkletProcessor{
    anaMag:new Float32Array(this.half+1),anaFreq:new Float32Array(this.half+1),anaPhase:new Float32Array(this.half+1),
    synSrc:new Int32Array(this.half+1),peakOf:new Int32Array(this.half+1),peakList:new Int32Array(this.half+1),
    synMag:new Float32Array(this.half+1),synPow:new Float32Array(this.half+1),synFreq:new Float32Array(this.half+1),synBest:new Float32Array(this.half+1),
-   logMag:new Float32Array(this.half+1),prevLogMag:new Float32Array(this.half+1),env:new Float32Array(this.half+1),prefix:new Float64Array(this.half+2),
+   logMag:new Float32Array(this.half+1),prevMag:new Float32Array(this.half+1),env:new Float32Array(this.half+1),prefix:new Float64Array(this.half+2),
    primed:false,fluxAvg:0,gain:1,prevEnergy:0
   }));
   this.total=0;this.frameEnd=this.N;this.mono=true;
@@ -233,7 +233,7 @@ class MishkatPitch extends AudioWorkletProcessor{
   this.fft(re,im,false);
   let maxMag=0,anaEnergy=0,flux=0,fluxCount=0;
   for(let k=0;k<=half;k++){
-   const mag=Math.hypot(re[k],im[k]),phase=Math.atan2(im[k],re[k]);
+   const mag=Math.sqrt(re[k]*re[k]+im[k]*im[k]),phase=Math.atan2(im[k],re[k]);
    let delta=0;
    if(c.primed){
     delta=phase-c.lastPhase[k]-k*expct;
@@ -245,7 +245,7 @@ class MishkatPitch extends AudioWorkletProcessor{
    c.logMag[k]=Math.log(mag+1e-7);
    if(mag>maxMag)maxMag=mag;
    anaEnergy+=mag*mag;
-   if(c.primed&&k>2&&mag>maxMag*0.002){const d=c.logMag[k]-c.prevLogMag[k];if(d>0)flux+=d;fluxCount++;}
+   if(c.primed&&k>2&&mag>maxMag*0.002){const d=mag/(c.prevMag[k]+1e-7);if(d>1)flux+=Math.min(2,d-1);fluxCount++;}
   }
   const wasPrimed=c.primed;
   c.primed=true;
@@ -255,7 +255,7 @@ class MishkatPitch extends AudioWorkletProcessor{
   const transient=wasPrimed&&fluxNorm>Math.max(0.22,c.fluxAvg*2.4)&&anaEnergy>c.prevEnergy*1.25;
   if(!transient)c.fluxAvg=c.fluxAvg*0.92+fluxNorm*0.08;
   c.prevEnergy=anaEnergy;
-  for(let k=0;k<=half;k++)c.prevLogMag[k]=c.logMag[k];
+  for(let k=0;k<=half;k++)c.prevMag[k]=c.anaMag[k];
   // غلاف الطابع بتنعيم لوغاريتمي عرضه يتناسب مع التردد:
   // ضيق عند الجهير حتى لا يذوب، وواسع عند الحاد حتى لا يخشخش
   c.prefix[0]=0;
@@ -391,13 +391,13 @@ let ttsFxSettings={...TTS_VOICE_PRESETS.natural};
 function ttsPitchValue(){const el=$('ttsPitch');return el?Number(el.value)||0:0}
 function ttsApplyPitch(){if(ttsPitchNode)ttsPitchNode.port.postMessage({factor:Math.pow(2,ttsPitchValue()/12)});ttsApplyFx()}
 function ttsBuildImpulse(ctx,hall){const sec=0.4+(hall/100)*3.4,len=Math.floor(ctx.sampleRate*sec),buf=ctx.createBuffer(2,len,ctx.sampleRate);for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let last=0;for(let i=0;i<len;i++){const t=i/len;last=last*0.72+(Math.random()*2-1)*0.28;d[i]=last*Math.pow(1-t,2.4)*1.6}}return buf}
-function ttsApplyFx(){if(!ttsFx||!ttsAudioCtx)return;const t=ttsAudioCtx.currentTime,r=(p,v)=>p.setTargetAtTime(v,t,0.05);r(ttsFx.depth.gain,ttsFxSettings.depth);r(ttsFx.presence.gain,ttsFxSettings.presence);r(ttsFx.wet.gain,Math.pow(ttsFxSettings.reverb/100,1.4)*0.95);r(ttsFx.dry.gain,1-0.32*(ttsFxSettings.reverb/100))}
+function ttsApplyFx(){if(!ttsFx||!ttsAudioCtx)return;const t=ttsAudioCtx.currentTime,r=(p,v)=>p.setTargetAtTime(v,t,0.05);r(ttsFx.depth.gain,ttsFxSettings.depth*0.6);r(ttsFx.presence.gain,ttsFxSettings.presence);r(ttsFx.wet.gain,Math.pow(ttsFxSettings.reverb/100,1.4)*0.55);r(ttsFx.dry.gain,1-0.15*(ttsFxSettings.reverb/100))}
 // مخرج واحد للقراءة كلها: المصدر ← مغيّر الصوت ← السماعة، بلا مسار موازٍ مزدوج
 function ttsDestination(ctx){
   if(!ttsPitchInput){
     ttsPitchInput=ctx.createGain();
     const comp=ctx.createDynamicsCompressor();
-    comp.threshold.value=-12;comp.knee.value=18;comp.ratio.value=4;comp.attack.value=0.004;comp.release.value=0.18;
+    comp.threshold.value=-6;comp.knee.value=12;comp.ratio.value=3;comp.attack.value=0.004;comp.release.value=0.18;
     const depth=ctx.createBiquadFilter();depth.type='lowshelf';depth.frequency.value=180;
     const presence=ctx.createBiquadFilter();presence.type='peaking';presence.frequency.value=3200;presence.Q.value=0.8;
     const dry=ctx.createGain(),wet=ctx.createGain(),conv=ctx.createConvolver();conv.buffer=ttsBuildImpulse(ctx,ttsFxSettings.hall);

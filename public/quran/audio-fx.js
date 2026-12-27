@@ -42,7 +42,7 @@ export const PITCH_WORKLET_SOURCE=`// مغيّر صوت احترافي منقّ�
 class MishkatPitch extends AudioWorkletProcessor{
  constructor(){
   super();
-  this.N=2048;this.hop=128;this.half=this.N/2;
+  this.N=2048;this.hop=512;this.half=this.N/2;
   this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.active=false;
   this.win=new Float32Array(this.N);
   for(let i=0;i<this.N;i++)this.win[i]=0.5-0.5*Math.cos(2*Math.PI*i/this.N);
@@ -58,7 +58,7 @@ class MishkatPitch extends AudioWorkletProcessor{
    anaMag:new Float32Array(this.half+1),anaFreq:new Float32Array(this.half+1),anaPhase:new Float32Array(this.half+1),
    synSrc:new Int32Array(this.half+1),peakOf:new Int32Array(this.half+1),peakList:new Int32Array(this.half+1),
    synMag:new Float32Array(this.half+1),synPow:new Float32Array(this.half+1),synFreq:new Float32Array(this.half+1),synBest:new Float32Array(this.half+1),
-   logMag:new Float32Array(this.half+1),prevLogMag:new Float32Array(this.half+1),env:new Float32Array(this.half+1),prefix:new Float64Array(this.half+2),
+   logMag:new Float32Array(this.half+1),prevMag:new Float32Array(this.half+1),env:new Float32Array(this.half+1),prefix:new Float64Array(this.half+2),
    primed:false,fluxAvg:0,gain:1,prevEnergy:0
   }));
   this.total=0;this.frameEnd=this.N;this.mono=true;
@@ -95,7 +95,7 @@ class MishkatPitch extends AudioWorkletProcessor{
   this.fft(re,im,false);
   let maxMag=0,anaEnergy=0,flux=0,fluxCount=0;
   for(let k=0;k<=half;k++){
-   const mag=Math.hypot(re[k],im[k]),phase=Math.atan2(im[k],re[k]);
+   const mag=Math.sqrt(re[k]*re[k]+im[k]*im[k]),phase=Math.atan2(im[k],re[k]);
    let delta=0;
    if(c.primed){
     delta=phase-c.lastPhase[k]-k*expct;
@@ -107,7 +107,7 @@ class MishkatPitch extends AudioWorkletProcessor{
    c.logMag[k]=Math.log(mag+1e-7);
    if(mag>maxMag)maxMag=mag;
    anaEnergy+=mag*mag;
-   if(c.primed&&k>2&&mag>maxMag*0.002){const d=c.logMag[k]-c.prevLogMag[k];if(d>0)flux+=d;fluxCount++;}
+   if(c.primed&&k>2&&mag>maxMag*0.002){const d=mag/(c.prevMag[k]+1e-7);if(d>1)flux+=Math.min(2,d-1);fluxCount++;}
   }
   const wasPrimed=c.primed;
   c.primed=true;
@@ -117,7 +117,7 @@ class MishkatPitch extends AudioWorkletProcessor{
   const transient=wasPrimed&&fluxNorm>Math.max(0.22,c.fluxAvg*2.4)&&anaEnergy>c.prevEnergy*1.25;
   if(!transient)c.fluxAvg=c.fluxAvg*0.92+fluxNorm*0.08;
   c.prevEnergy=anaEnergy;
-  for(let k=0;k<=half;k++)c.prevLogMag[k]=c.logMag[k];
+  for(let k=0;k<=half;k++)c.prevMag[k]=c.anaMag[k];
   // غلاف الطابع بتنعيم لوغاريتمي عرضه يتناسب مع التردد:
   // ضيق عند الجهير حتى لا يذوب، وواسع عند الحاد حتى لا يخشخش
   c.prefix[0]=0;
@@ -286,7 +286,7 @@ class AudioFx{
    this.wLL=ctx.createGain();this.wLR=ctx.createGain();this.wRL=ctx.createGain();this.wRR=ctx.createGain();
    this.master=ctx.createGain();
    this.comp=ctx.createDynamicsCompressor();
-   this.comp.threshold.value=-12;this.comp.knee.value=18;this.comp.ratio.value=4;this.comp.attack.value=0.004;this.comp.release.value=0.18;
+   this.comp.threshold.value=-6;this.comp.knee.value=12;this.comp.ratio.value=3;this.comp.attack.value=0.004;this.comp.release.value=0.18;
    this.analyser=ctx.createAnalyser();this.analyser.fftSize=2048;
    this.input.connect(this.depth);this.depth.connect(this.presence);
    this.presence.connect(this.dry);this.dry.connect(this.mix);
@@ -357,10 +357,10 @@ class AudioFx{
   const s=this.settings;
   if(this.ctx){
    const t=this.ctx.currentTime,ramp=(p,v)=>p.setTargetAtTime(v,t,0.05);
-   ramp(this.depth.gain,s.depth);ramp(this.presence.gain,s.presence);
-   const wet=Math.pow(s.reverb/100,1.4)*0.95;
-   ramp(this.wet.gain,wet);ramp(this.dry.gain,1-0.32*(s.reverb/100));
-   const w=s.width/100;ramp(this.wLL.gain,1+0.5*w);ramp(this.wRR.gain,1+0.5*w);ramp(this.wLR.gain,-0.5*w);ramp(this.wRL.gain,-0.5*w);
+   ramp(this.depth.gain,s.depth*0.6);ramp(this.presence.gain,s.presence);
+   const wet=Math.pow(s.reverb/100,1.4)*0.55;
+   ramp(this.wet.gain,wet);ramp(this.dry.gain,1-0.15*(s.reverb/100));
+   const w=s.width/100;ramp(this.wLL.gain,1+0.35*w);ramp(this.wRR.gain,1+0.35*w);ramp(this.wLR.gain,-0.35*w);ramp(this.wRL.gain,-0.35*w);
    ramp(this.master.gain,s.volume/100);
    if(this.pitchNode)this.pitchNode.port.postMessage({factor:Math.pow(2,s.pitch/12)});
   }
