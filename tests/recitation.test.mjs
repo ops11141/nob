@@ -50,7 +50,7 @@ assert.ok(fx.includes('anchor.insertAdjacentElement("afterend",panel)'),"panel u
 assert.ok(fx.includes("reader-controls")&&fx.includes("ضبط الصوت")&&fx.includes("صدى مسجد")&&fx.includes("إعادة الضبط"));
 assert.ok(fx.includes("createConvolver")&&fx.includes("AudioWorkletNode")&&fx.includes("mishkat-audio-fx-v1"),"reverb, pitch, persistence");
 assert.ok(rec.includes('a.crossOrigin="anonymous"')&&rec.includes("audioFx.route"),"CORS routing for WebAudio");
-assert.ok(html.includes("recitation.js?v=20261228-pitchclear1"),"cache-busting version");
+assert.ok(html.includes("recitation.js?v=20261228-wsola1"),"cache-busting version");
 // كل استيرادات التلاوة والصوت برقم إصدار واحد، وإلا حُمّلت الوحدة مرتين
 // فعمل عنصرا صوت معًا وسُمع صوتان (خلل الرعد للدوسري)
 const ayahVideo=readFileSync(new URL("../public/quran/ayah-video.js",import.meta.url),"utf8");
@@ -62,7 +62,7 @@ assert.ok(html.includes('id="recitation-speed" type="range"')&&html.includes('st
 console.log("audio fx ok");
 
 assert.ok(!PITCH_WORKLET_SOURCE.includes("dry*(1-mix)"),"no dry/wet mix that sounds like two people");
-assert.ok(PITCH_WORKLET_SOURCE.includes("Phase Vocoder")&&PITCH_WORKLET_SOURCE.includes("wetTarget"),"professional phase-vocoder voice changer");
+assert.ok(PITCH_WORKLET_SOURCE.includes("WSOLA")&&PITCH_WORKLET_SOURCE.includes("bestOffset")&&PITCH_WORKLET_SOURCE.includes("wetTarget"),"WSOLA voice changer like music speed apps");
 const sunan=readFileSync(new URL("../sunan.html",import.meta.url),"utf8");
 assert.ok(sunan.includes('id="ttsPitch" type="range" min="-12" max="12" step="0.01"'),"sunnah voice changer step 0.01");
 assert.ok(sunan.includes("ttsDestination(ctx)")&&sunan.includes("مغيّر الصوت"),"sunnah reading routed through voice changer");
