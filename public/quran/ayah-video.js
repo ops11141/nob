@@ -635,6 +635,37 @@ export function normalizeMp4Duration(bytes,durationSec){
  }
  return out;
 }
+// معدل بت يتكيف مع طول الفيديو: الفيديو الطويل بمعدل ثابت يصير مئات الميغا
+// فينهار عارض الجوال عند الاكتمال؛ الصورة ثابتة فمعدل أقل يبقى واضحًا
+export function videoBitrate(width,totalSec){
+ const base=Math.round(2500000*(width/720)**2);
+ if(!totalSec||totalSec<=120)return base;
+ const cap=Math.floor(72*1048576*8/totalSec)-128000; // سقف حجم نحو 72 ميغا
+ return Math.max(450000,Math.min(base,cap));
+}
+export function videoFps(totalSec){return totalSec>180?5:15;}
+// تطبيع مدة MP4 بقراءة صندوق moov وحده وإعادة تركيب Blob من شرائح،
+// بلا نسخ الفيديو كاملًا في الذاكرة (النسخ الكامل عند الاكتمال كان يقتل الجوال)
+export async function normalizeMp4Blob(blob,durationSec,type){
+ try{
+  let at=0;
+  while(at+8<=blob.size){
+   const head=new Uint8Array(await blob.slice(at,Math.min(blob.size,at+16)).arrayBuffer());
+   const dv=new DataView(head.buffer,head.byteOffset,head.byteLength);
+   let size=dv.getUint32(0);const kind=String.fromCharCode(head[4],head[5],head[6],head[7]);
+   if(size===1)size=Number(dv.getBigUint64(8));
+   if(size===0)size=blob.size-at;
+   if(size<8||at+size>blob.size)break;
+   if(kind==="moov"){
+    const moov=new Uint8Array(await blob.slice(at,at+size).arrayBuffer());
+    const fixed=normalizeMp4Duration(moov,durationSec);
+    return new Blob([blob.slice(0,at),fixed,blob.slice(at+size)],{type});
+   }
+   at+=size;
+  }
+ }catch(e){}
+ return blob;
+}
 // إيقاف جميع الأصوات قبل التحويل: صوت المصحف الجاري يمر عبر مضبط الصوت
 // نفسه فيدخل التسجيل صوتًا ثانيًا متداخلًا إن لم يوقف، وكذلك أي عنصر صوت
 // أو فيديو في الصفحة وقراءة المتصفح الصوتية
@@ -659,6 +690,13 @@ export function isOldAndroidWebView(ua,bridge){
  return !bridge&&/Android/i.test(ua||"")&&/; wv\)/i.test(ua||"");
 }
 // مقاطع العرض من مدد الآيات المتتابعة (قرّاء ملف لكل آية)
+// الآية المعروضة عند موضع ما: في فجوة الصمت بين آيتين تبقى الآية السابقة،
+// لا الأخيرة (الرجوع للأخيرة كان يومض بالآية 56 ثم يعود لما قبلها خارج الترتيب)
+export function segmentIndexAt(segments,pos){
+ let idx=0;
+ for(let i=0;i<segments.length;i++){if(pos>=segments[i].start)idx=i;else break;}
+ return idx;
+}
 export function buildSegments(durations,from){
  let t=0;return durations.map((d,i)=>{const seg={ayah:from+i,start:t,end:t+d};t+=d;return seg;});
 }
@@ -808,6 +846,10 @@ export async function prepareAudio(rec,surah,from,to,onProgress){
  for(let i=0;i<segments.length-1;i++)segments[i].end=Math.min(segments[i].end,segments[i+1].start);
  const total=last.end_time/1000-offset;
  const url=rec.server+String(surah).padStart(3,"0")+".mp3";
+ // النطاق الطويل يُبثّ بعنصر صوت بدل فكّ ترميزه كاملًا في الذاكرة:
+ // عشر دقائق مفكوكة ستيريو تتجاوز 200 ميغا فتنهار الصفحة على جوال ضعيف
+ if(total>180){onProgress("جارٍ بدء التحويل بالبث المباشر حتى لا تثقل الذاكرة…");
+  return {buffers:[],segments,total,offset,streamUrl:url};}
  // الأسرع على الجوال: تحميل مقطع الآيات المطلوبة فقط بطلب نطاق، لا السورة كاملة
  try{
   const probe=await fetch(url,{headers:{Range:"bytes=0-0"}});
@@ -859,9 +901,14 @@ async function createVideo(){
  const rec=currentReciter();
  const createBtn=$("video-create"),cancelBtn=$("video-cancel");
  creating={cancelled:false,sources:[]};
+ // تحرير نتيجة سابقة قبل بدء جديد حتى لا تتراكم ذاكرة فيديوهين
+ if(lastUrl)URL.revokeObjectURL(lastUrl);
+ lastBlob=null;lastFile=null;lastUrl=null;
+ const oldPlayer=$("video-result-player");if(oldPlayer){oldPlayer.removeAttribute("src");try{oldPlayer.load();}catch(e){}}
  globalThis.__mishkatVideoCreating=true;
  stopAllSounds();
  createBtn.disabled=true;cancelBtn.hidden=false;
+ const libEl=$("video-library");if(libEl)libEl.style.display="none";
  $("video-result").hidden=true;
  try{
   if(typeof MediaRecorder==="undefined"||!HTMLCanvasElement.prototype.captureStream)
@@ -880,34 +927,54 @@ async function createVideo(){
   const quality=Number($("video-quality")?.value)||720;const dims=videoDimensions(quality);
   const canvas=document.createElement("canvas");canvas.width=dims.width;canvas.height=dims.height;
   const ctx2d=canvas.getContext("2d");
-  const stream=canvas.captureStream(15);
+  const stream=canvas.captureStream(videoFps(totalSec));
   const audioStream=audioFx.recordStream();
   if(audioStream)for(const track of audioStream.getAudioTracks())stream.addTrack(track);
   const mime=pickMimeType(c=>MediaRecorder.isTypeSupported(c));
-  const recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:Math.round(2500000*(dims.width/720)**2),audioBitsPerSecond:128000});
+  const recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:videoBitrate(dims.width,totalSec),audioBitsPerSecond:128000});
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   const stopped=new Promise(r=>recorder.onstop=r);
   // تشغيل الصوت عبر مضبط الصوت نفسه فيُسجَّل بالتعديلات المفعلة
   const gain=audioFx.context.createGain();audioFx.connectSource(gain);
   try{await ensurePhoto(selectedBg);}catch(e){throw new Error('تعذر تحميل صورة الخلفية، جرّب صورة أخرى.');}
-  // إطارات الآيات مرسومة مسبقًا مرة واحدة، فلا إعادة رسم للخلفية كل إطار
-  const frameCache=prep.segments.map(seg=>{
-   const c=document.createElement("canvas");c.width=dims.width;c.height=dims.height;
+  // إطار واحد فقط يُعاد رسمه عند تبدل الآية: تخزين إطار لكل آية كان
+  // يستهلك مئات الميغا في النطاقات الطويلة (56 آية × 720×1280) فينهار التطبيق
+  const frameCanvas=document.createElement("canvas");frameCanvas.width=dims.width;frameCanvas.height=dims.height;
+  let frameSeg=null;
+  const drawSegFrame=seg=>{
+   if(seg===frameSeg)return;frameSeg=seg;
    const isBasmala=seg.ayah===0;
-   drawFrame(c.getContext("2d"),{bg:selectedBg,surahLabel:label,
+   drawFrame(frameCanvas.getContext("2d"),{bg:selectedBg,surahLabel:label,
     ayah:isBasmala?"بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ":ayahText(data,surah,seg.ayah),
     ayahLabel:isBasmala?"البسملة":"الآية "+seg.ayah,
     reciterName:rec.name,progress:0,width:dims.width,height:dims.height});
-   return c;
-  });
+  };
   audioFx.setRecordingMute(true); // لا صوت في الخلفية أثناء الإنشاء
   // إبقاء الشاشة مستيقظة حتى لا يتوقف الصوت أو الرسم أثناء الإنشاء
   let wakeLock=null;
   try{wakeLock=await navigator.wakeLock?.request("screen");}catch(e){}
   const t0=audioFx.context.currentTime+0.1;
-  let endedCount=0;
+  let endedCount=0,streamEl=null,streamEnded=false;
   const trackEnded=src=>{src.onended=()=>{endedCount++;};};
-  if(rec.folder){
+  if(prep.streamUrl){
+   streamEl=document.createElement("audio");
+   streamEl.crossOrigin="anonymous";streamEl.preload="auto";streamEl.src=prep.streamUrl;
+   streamEl.playbackRate=speed;streamEl.preservesPitch=true;
+   audioFx.route(streamEl);
+   creating.sources.push({stop(){try{streamEl.pause();streamEl.removeAttribute("src");streamEl.load();}catch(e){}}});
+   streamEl.addEventListener("ended",()=>{streamEnded=true;});
+   // إن توقف البث لضعف الشبكة يوقف التسجيل معه فلا صمت داخل الفيديو
+   streamEl.addEventListener("waiting",()=>{try{if(recorder.state==="recording")recorder.pause();}catch(e){}});
+   streamEl.addEventListener("playing",()=>{try{if(recorder.state==="paused")recorder.resume();}catch(e){}});
+   await new Promise((resolve,reject)=>{
+    const to=setTimeout(()=>reject(new Error("تأخر بدء بث الصوت، تحقق من الشبكة وجرّب مرة أخرى.")),45000);
+    streamEl.addEventListener("canplay",()=>{clearTimeout(to);resolve();},{once:true});
+    streamEl.addEventListener("error",()=>{clearTimeout(to);reject(new Error("تعذر بث صوت القارئ، تحقق من الشبكة وجرّب قارئًا آخر."));},{once:true});
+    streamEl.load();
+   });
+   if(creating.cancelled)throw new Error("cancelled");
+   try{streamEl.currentTime=prep.offset;}catch(e){}
+  }else if(rec.folder){
    prep.buffers.forEach((buf,i)=>{
     const src=audioFx.context.createBufferSource();src.buffer=buf;src.playbackRate.value=speed;
     src.connect(gain);trackEnded(src);src.start(t0+prep.segments[i].start/speed);creating.sources.push(src);
@@ -916,31 +983,47 @@ async function createVideo(){
    const src=audioFx.context.createBufferSource();src.buffer=prep.buffers[0];src.playbackRate.value=speed;
    src.connect(gain);trackEnded(src);src.start(t0,prep.offset,prep.total);creating.sources.push(src);
   }
-  recorder.start(250);
+  recorder.start(1000);
+  if(streamEl)await streamEl.play().catch(()=>{throw new Error("تعذر تشغيل بث صوت القارئ، جرّب مرة أخرى.");});
   // التقدم والإنهاء بساعة الصوت نفسها: إن تأخرت عن زمن الحائط على جوال ضعيف
   // يمتد التسجيل حتى تكتمل الآيات كلها، ولا يُقصّ عند 6 ثوانٍ أو غيرها
+  let streamIncomplete=false;
   await new Promise(resolve=>{
-   let done=false;
+   let done=false,lastPct=-1,lastAyah=null,lastDrawAt=0,lastSegIndex=-1;
    const finish=()=>{if(done)return;done=true;clearInterval(timer);resolve();};
    const draw=()=>{
     if(done)return;
     if(creating.cancelled){finish();return;}
     if(audioFx.context.state==="suspended")audioFx.context.resume().catch(()=>{});
     const elapsed=audioFx.context.currentTime-t0;
-    const pos=Math.max(0,Math.min(prep.total,elapsed*speed));
-    const seg=prep.segments.find(s=>pos>=s.start&&pos<s.end)||prep.segments[prep.segments.length-1];
+    // موضع العرض من عنصر البث نفسه إن وجد، فلا يتقدم عن الصوت عند توقف الشبكة
+    const pos=streamEl?Math.max(0,Math.min(prep.total,streamEl.currentTime-prep.offset))
+                      :Math.max(0,Math.min(prep.total,elapsed*speed));
+    let segIndex=segmentIndexAt(prep.segments,pos);
+    if(segIndex<lastSegIndex)segIndex=lastSegIndex; // لا ترجع آية للخلف أبدًا
+    lastSegIndex=segIndex;
+    const seg=prep.segments[segIndex];
     const isBasmala=seg.ayah===0;
-    ctx2d.drawImage(frameCache[prep.segments.indexOf(seg)],0,0);
-    const kk=dims.width/720;
-    ctx2d.fillStyle="#e4c77f";ctx2d.fillRect(0,dims.height-10*kk,dims.width*Math.min(1,pos/prep.total),10*kk);
-    const pct=Math.min(100,Math.round(Math.max(0,elapsed)/totalSec*100));
-    status(`جارٍ إنشاء الفيديو بصمت… ${pct}٪ · الآية ${isBasmala?"البسملة":seg.ayah} · الصوت يُسجَّل داخل الفيديو ولا يعمل في الخلفية · أبقِ الصفحة مفتوحة حتى ينتهي.`);
-    const bar=$("video-progress");if(bar)bar.value=pct;
-    if(recordingComplete(audioFx.context.currentTime,t0,totalSec,endedCount>=creating.sources.length)){finish();return;}
-    requestAnimationFrame(draw);
+    const pct=Math.min(100,Math.round(pos/prep.total*100));
+    const now=performance.now();
+    if(seg.ayah!==lastAyah||pct!==lastPct||now-lastDrawAt>1000){
+     lastDrawAt=now;drawSegFrame(seg);
+     ctx2d.drawImage(frameCanvas,0,0);
+     const kk=dims.width/720;
+     ctx2d.fillStyle="#e4c77f";ctx2d.fillRect(0,dims.height-10*kk,dims.width*Math.min(1,pos/prep.total),10*kk);
+    }
+    if(pct!==lastPct||seg.ayah!==lastAyah){
+     lastPct=pct;lastAyah=seg.ayah;
+     status(`جارٍ إنشاء الفيديو بصمت… ${pct}٪ · الآية ${isBasmala?"البسملة":seg.ayah} · الصوت يُسجَّل داخل الفيديو ولا يعمل في الخلفية · أبقِ الصفحة مفتوحة حتى ينتهي.`);
+     const bar=$("video-progress");if(bar)bar.value=pct;
+    }
+    const streamDone=streamEl&&(streamEnded||streamEl.currentTime>=prep.offset+prep.total-0.05);
+    if(streamDone){finish();return;}
+    if(!streamEl&&recordingComplete(audioFx.context.currentTime,t0,totalSec,endedCount>=creating.sources.length)){finish();return;}
+    // احتياط أخير إن علق البث طويلًا: لا تعليق أبدي
+    if(elapsed>totalSec+180){streamIncomplete=pos<prep.total*0.98;finish();return;}
    };
-   // مؤقّت احتياطي: إن توقف requestAnimationFrame (صفحة مخفية) يبقى فحص ساعة الصوت ماشيًا
-   const timer=setInterval(draw,250);
+   const timer=setInterval(draw,200);
    draw();
   });
   try{await wakeLock?.release();}catch(e){}
@@ -951,22 +1034,23 @@ async function createVideo(){
   if(creating.cancelled){status("أُلغي إنشاء الفيديو.");return;}
   const type=normalizeMime(mime||recorder.mimeType||"video/webm");
   let blob=new Blob(chunks,{type});
-  if(type.includes("mp4")){
-   const bytes=new Uint8Array(await blob.arrayBuffer());
-   blob=new Blob([normalizeMp4Duration(bytes,totalSec+0.45)],{type});
-  }
+  chunks.length=0;prep.buffers.length=0;
+  frameCanvas.width=0;frameCanvas.height=0;canvas.width=0;canvas.height=0;
+  for(const track of stream.getTracks())try{track.stop();}catch(e){}
+  if(type.includes("mp4"))blob=await normalizeMp4Blob(blob,totalSec+0.45,type);
   lastBlob=blob;
   lastFile=new File([lastBlob],videoFileName(surah,from,to,type),{type});
   if(lastUrl)URL.revokeObjectURL(lastUrl);
   lastUrl=URL.createObjectURL(lastBlob);
-  const video=$("video-result-player");video.src=lastUrl;
+  const video=$("video-result-player");video.preload="none";video.src=lastUrl;
   $("video-result").hidden=false;
   const shareBtn=$("video-share");
   shareBtn.hidden=false;
   // قياس مدة الملف الناتج فعليًا قبل إعلان النجاح، حتى لا يُحفظ مقصوص بصمت
-  const measured=await measureBlobDuration(lastUrl);
+  // قياس المدة بمشغّل إضافي يثقل الذاكرة في الفيديو الطويل، فلا يُقاس إلا القصير
+  const measured=totalSec<=240&&lastBlob.size<=48*1048576?await measureBlobDuration(lastUrl):0;
   const durText=measured?` · مدته ${measured.toFixed(1)} ثانية`:"";
-  const shortWarn=measured&&measured<totalSec*0.85?" تنبيه: المدة أقصر من الآيات المختارة، أعد الإنشاء وأبقِ الصفحة مفتوحة.":"";
+  const shortWarn=streamIncomplete?" تنبيه: توقف بث الصوت قبل اكتمال الآيات، فالفيديو أقصر من النطاق المختار. أعد الإنشاء باتصال أقوى أو نطاق أقصر.":measured&&measured<totalSec*0.85?" تنبيه: المدة أقصر من الآيات المختارة، أعد الإنشاء وأبقِ الصفحة مفتوحة.":"";
   status(`تم إنشاء الفيديو بجودة ${quality} (${dims.width}×${dims.height}): ${label} من الآية ${from} إلى ${to} بصوت ${rec.name} · الحجم ${(lastBlob.size/1048576).toFixed(1)} ميغا · الصيغة ${type.includes("mp4")?"MP4":"WebM"}${durText}. احفظه في هاتفك أو شاركه.${shortWarn}`);
  }catch(e){
   if(e.message==="cancelled")status("أُلغي إنشاء الفيديو.");
@@ -975,6 +1059,7 @@ async function createVideo(){
   audioFx.setRecordingMute(false);
   globalThis.__mishkatVideoCreating=false;
   creating=null;createBtn.disabled=false;cancelBtn.hidden=true;
+  const libEl2=$("video-library");if(libEl2)libEl2.style.display="";
   const bar=$("video-progress");if(bar)bar.value=0;
  }
 }
@@ -1059,7 +1144,7 @@ function mount(){
      <button id="video-share" class="tool-button" type="button" hidden>مشاركة الفيديو</button>
      <span id="video-old-app" hidden>
       <button id="video-open-browser" class="tool-button" type="button">افتح الأداة في متصفح الهاتف</button>
-      <a class="tool-button" href="https://mishkat-download.ops11141.workers.dev/mishkat.apk?v=1.2">حدّث تطبيق مِشكاة (1.2)</a>
+      <a class="tool-button" href="https://mishkat-download.ops11141.workers.dev/mishkat.apk?v=1.3">حدّث تطبيق مِشكاة (1.3)</a>
      </span>
     </div>
    </div>
@@ -1134,11 +1219,13 @@ function mount(){
   try{
    status(action==="share"?"جارٍ تجهيز الفيديو للمشاركة…":"جارٍ حفظ الفيديو في هاتفك…");
    if(bridge.beginVideo(lastFile.name,lastFile.type,lastBlob.size)!==true)throw new Error("begin");
-   const bytes=new Uint8Array(await lastBlob.arrayBuffer());
-   const CHUNK=393216; // مضاعف 3 حتى لا تنكسر Base64 بين الدفعات
-   for(let off=0;off<bytes.length;off+=CHUNK){
-    if(bridge.appendVideo(bytesToBase64(bytes.subarray(off,off+CHUNK)))!==true)throw new Error("append");
-    status((action==="share"?"جارٍ تجهيز الفيديو للمشاركة… ":"جارٍ حفظ الفيديو في هاتفك… ")+Math.round(Math.min(bytes.length,off+CHUNK)/bytes.length*100)+"٪");
+   // شرائح صغيرة من الملف نفسه بلا نسخ كامل في الذاكرة، وتنفّس بين الدفعات
+   const CHUNK=98304; // مضاعف 3 حتى لا تنكسر Base64 بين الدفعات
+   for(let off=0;off<lastBlob.size;off+=CHUNK){
+    const bytes=new Uint8Array(await lastBlob.slice(off,off+CHUNK).arrayBuffer());
+    if(bridge.appendVideo(bytesToBase64(bytes))!==true)throw new Error("append");
+    status((action==="share"?"جارٍ تجهيز الفيديو للمشاركة… ":"جارٍ حفظ الفيديو في هاتفك… ")+Math.round(Math.min(lastBlob.size,off+CHUNK)/lastBlob.size*100)+"٪");
+    await new Promise(r=>setTimeout(r,0));
    }
    const result=String(bridge.finishVideo(action)||"");
    if(result.startsWith("error"))throw new Error(result);

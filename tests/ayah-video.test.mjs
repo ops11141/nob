@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,videoFileName,buildSegments,drawBackground,videoDimensions,VIDEO_QUALITIES,sliceRange,bytesToBase64,nativeVideoBridge,isOldAndroidWebView,recordingComplete,normalizeMp4Duration,stopAllSounds} from "../public/quran/ayah-video.js";
+import {BACKGROUNDS,wrapLines,pickMimeType,normalizeMime,videoFileName,buildSegments,segmentIndexAt,drawBackground,videoDimensions,VIDEO_QUALITIES,sliceRange,bytesToBase64,nativeVideoBridge,isOldAndroidWebView,recordingComplete,normalizeMp4Duration,normalizeMp4Blob,videoBitrate,videoFps,stopAllSounds} from "../public/quran/ayah-video.js";
 
 // مكتبة 400 صورة محترمة: 200 سابقة و100 مطر ليلي و100 مشمسة سماء وبحر ونهر
 assert.equal(BACKGROUNDS.length,400);
@@ -106,3 +106,28 @@ let paused=0,cancelled=0;
 stopAllSounds({querySelectorAll:()=>[ {pause(){paused++;}}, {pause(){paused++;}} ]},
  {speechSynthesis:{cancel(){cancelled++;}}});
 assert.equal(paused,2);assert.equal(cancelled,1);
+
+// فيديو طويل بلا انهيار ذاكرة: معدل بت مسقوف وإطارات أقل وتطبيع بلا نسخ كامل
+assert.equal(videoBitrate(720,60),2500000);
+assert.ok(videoBitrate(720,600)<900000,videoBitrate(720,600));
+assert.ok((videoBitrate(720,600)+128000)*600/8<=72*1048576);
+assert.equal(videoFps(60),15);assert.equal(videoFps(600),5);
+{
+ const big=new Blob([mp4,new Uint8Array(5*1048576)],{type:"video/mp4"});
+ const fixedBlob=await normalizeMp4Blob(big,34.75,"video/mp4");
+ assert.equal(fixedBlob.size,big.size);
+ const head=new Uint8Array(await fixedBlob.slice(0,mp4.length).arrayBuffer());
+ const dv=new DataView(head.buffer);assert.equal(dv.getUint32(24+8+20),1000);
+ assert.equal(dv.getUint32(24+8+24),34750);
+}
+console.log("ayah-video long ok: capped bitrate, 5fps, moov-only normalize");
+
+// فجوة الصمت بين الآيات لا تومض بالآية الأخيرة
+{
+ const sg=[{ayah:51,start:0,end:15.755},{ayah:52,start:16.21,end:23.595},{ayah:56,start:57.48,end:63.594}];
+ assert.equal(segmentIndexAt(sg,0),0);
+ assert.equal(segmentIndexAt(sg,15.9),0); // فجوة: تبقى 51
+ assert.equal(segmentIndexAt(sg,16.3),1);
+ assert.equal(segmentIndexAt(sg,99),2);
+}
+console.log("ayah-video order ok: gaps keep previous ayah");
