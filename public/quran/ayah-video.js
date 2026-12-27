@@ -674,7 +674,7 @@ function mount(){
      <button id="video-share" class="tool-button" type="button" hidden>مشاركة الفيديو</button>
      <span id="video-old-app" hidden>
       <button id="video-open-browser" class="tool-button" type="button">افتح الأداة في متصفح الهاتف</button>
-      <a class="tool-button" href="https://mishkat-download.ops11141.workers.dev/mishkat.apk">حدّث تطبيق مِشكاة</a>
+      <a class="tool-button" href="https://mishkat-download.ops11141.workers.dev/mishkat.apk?v=1.2">حدّث تطبيق مِشكاة (1.2)</a>
      </span>
     </div>
    </div>
