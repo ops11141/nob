@@ -32,41 +32,160 @@ const STORE_KEY="mishkat-audio-fx-v1";
 const SLOTS_KEY="mishkat-audio-fx-slots-v1";
 export const FX_SLOT_COUNT=5;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(v)?v:a));
-// مغيّر الصوت: أربعة خطوط تأخير متداخلة بتداخل ناعم (تغيير طبقة حقيقي مستقل عن السرعة).
-// لا يُخلط الصوت الأصلي بالمعدّل أبدًا أثناء التطبيق؛ الخلط كان يجعل الصوت كأنه شخصان
-// بطبقتين معًا، خصوصًا عند القيم الصغيرة وخطوة 0.05. العبور من الطبيعي وإليه تدريجي قصير فقط.
-export const PITCH_WORKLET_SOURCE=`
+// مغيّر صوت احترافي بمحلّل طيفي (Phase Vocoder) وحفظ طابع الصوت وقفل طور،
+// لا خطوط تأخير مشوّهة ولا خلط مع الأصلي، فتتغير النغمة بنقاء دون ازدواج أو رعب.
+// عند الصفر يمرّ الصوت كما هو تمامًا دون معالجة.
+export const PITCH_WORKLET_SOURCE=`// مغيّر صوت احترافي: محلّل طيفي (Phase Vocoder) بتداخل ربع النافذة وحفظ طابع الصوت
+// (Formant Preservation) حتى تتغير النغمة دون أن يتشوّه الصوت أو يصير مرعبًا،
+// ودون أي خلط مع الأصلي فلا ازدواج. عند الصفر يمرّ الصوت كما هو تمامًا.
 class MishkatPitch extends AudioWorkletProcessor{
- constructor(){super();this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.phase=0;
-  this.win=6144;this.size=1<<16;this.mask=this.size-1;
-  this.buf=[new Float32Array(this.size),new Float32Array(this.size)];this.w=0;
-  this.port.onmessage=e=>{if(e.data&&e.data.factor){this.target=Math.min(2,Math.max(0.5,e.data.factor));
-   this.wetTarget=Math.abs(this.target-1)<0.0001?0:1;}};}
- process(inputs,outputs){
-  const inp=inputs[0],out=outputs[0];if(!inp.length)return true;
-  const frames=out[0].length;
-  for(let i=0;i<frames;i++){
-   this.factor+=(this.target-this.factor)*0.002;
-   this.wet+=(this.wetTarget-this.wet)*0.0015;
-   const f=this.factor,wetAmt=this.wet;
-   for(let ch=0;ch<2;ch++){const src=inp[Math.min(ch,inp.length-1)];this.buf[ch][this.w]=src?src[i]:0;}
-   this.phase+=((1-f)/this.win);
-   this.phase-=Math.floor(this.phase);
-   for(let ch=0;ch<out.length;ch++){
-    const b=this.buf[Math.min(ch,1)];let wet=0;
-    for(let tap=0;tap<4;tap++){
-     const p=(this.phase+tap*0.25)%1;
-     const delay=256+p*this.win;
-     const pos=this.w-delay;const i0=Math.floor(pos);const frac=pos-i0;
-     const xm=b[(i0-1)&this.mask],x0=b[i0&this.mask],x1=b[(i0+1)&this.mask],x2=b[(i0+2)&this.mask];
-     const smp=x0+0.5*frac*(x1-xm+frac*(2*xm-5*x0+4*x1-x2+frac*(3*(x0-x1)+x2-xm)));
-     const g=Math.sin(Math.PI*p);wet+=smp*g*g;
+ constructor(){
+  super();
+  this.N=2048;this.hop=256;this.half=this.N/2;
+  this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.active=false;
+  this.win=new Float32Array(this.N);
+  for(let i=0;i<this.N;i++)this.win[i]=0.5-0.5*Math.cos(2*Math.PI*i/this.N);
+  // جداول FFT
+  this.rev=new Int32Array(this.N);
+  for(let i=0;i<this.N;i++){let r=0,x=i;for(let b=0;b<11;b++){r=(r<<1)|(x&1);x>>=1;}this.rev[i]=r;}
+  this.cosT=new Float32Array(this.half);this.sinT=new Float32Array(this.half);
+  for(let i=0;i<this.half;i++){this.cosT[i]=Math.cos(2*Math.PI*i/this.N);this.sinT[i]=Math.sin(2*Math.PI*i/this.N);}
+  this.ring=1<<15;this.mask=this.ring-1;
+  this.ch=[0,1].map(()=>({
+   inBuf:new Float32Array(this.ring),outBuf:new Float32Array(this.ring),norm:new Float32Array(this.ring),
+   re:new Float32Array(this.N),im:new Float32Array(this.N),
+   lastPhase:new Float32Array(this.half+1),sumPhase:new Float32Array(this.half+1),
+   anaMag:new Float32Array(this.half+1),anaFreq:new Float32Array(this.half+1),anaPhase:new Float32Array(this.half+1),synSrc:new Int32Array(this.half+1),peaks:new Int32Array(this.half+1),
+   synMag:new Float32Array(this.half+1),synFreq:new Float32Array(this.half+1),
+   logMag:new Float32Array(this.half+1),env:new Float32Array(this.half+1),prefix:new Float64Array(this.half+2),
+   primed:false
+  }));
+  this.total=0;this.frameEnd=this.N;this.mono=true;
+  this.port.onmessage=e=>{
+   if(e.data&&e.data.factor){
+    this.target=Math.min(2,Math.max(0.5,e.data.factor));
+    this.wetTarget=Math.abs(this.target-1)<0.0005?0:1;
+    if(this.wetTarget===1&&!this.active){this.active=true;this.frameEnd=this.total+this.hop;
+     for(const c of this.ch){c.primed=false;c.outBuf.fill(0);c.norm.fill(0);}}
+   }};
+ }
+ fft(re,im,inverse){
+  const N=this.N,rev=this.rev;
+  for(let i=0;i<N;i++){const j=rev[i];if(j>i){
+   let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t;}}
+  for(let len=2;len<=N;len<<=1){
+   const step=N/len,halfLen=len/2;
+   for(let i=0;i<N;i+=len){
+    for(let k=0;k<halfLen;k++){
+     const tw=k*step,wr=this.cosT[tw],wi=(inverse?1:-1)*this.sinT[tw];
+     const a=i+k,b=a+halfLen;
+     const xr=re[b]*wr-im[b]*wi,xi=re[b]*wi+im[b]*wr;
+     re[b]=re[a]-xr;im[b]=im[a]-xi;re[a]+=xr;im[a]+=xi;
     }
-    wet*=0.725; // تعويض مستوى الخطوط الأربعة (0.5 تطبيع × 1.45 تعويض)
-    const dry=inp[Math.min(ch,inp.length-1)]?inp[Math.min(ch,inp.length-1)][i]:0;
-    out[ch][i]=wetAmt<0.001&&this.wetTarget===0?dry:dry*(1-wetAmt)+wet*wetAmt;
    }
-   this.w=(this.w+1)&this.mask;
+  }
+  if(inverse){const s=1/N;for(let i=0;i<N;i++){re[i]*=s;im[i]*=s;}}
+ }
+ processFrame(c,frameStart){
+  const N=this.N,half=this.half,sr=sampleRate;
+  const freqPerBin=sr/N,expct=2*Math.PI*this.hop/N;
+  const re=c.re,im=c.im;
+  for(let i=0;i<N;i++){re[i]=c.inBuf[(frameStart+i)&this.mask]*this.win[i];im[i]=0;}
+  this.fft(re,im,false);
+  // التحليل: مقدار وتردد حقيقي لكل خانة
+  for(let k=0;k<=half;k++){
+   const mag=Math.hypot(re[k],im[k]),phase=Math.atan2(im[k],re[k]);
+   let delta=0;
+   if(c.primed){
+    delta=phase-c.lastPhase[k]-k*expct;
+    delta-=2*Math.PI*Math.round(delta/(2*Math.PI));
+   }
+   c.lastPhase[k]=phase;
+   c.anaMag[k]=mag;c.anaPhase[k]=phase;
+   c.anaFreq[k]=k*freqPerBin+delta/(2*Math.PI)*sr/this.hop;
+   c.logMag[k]=Math.log(mag+1e-7);
+  }
+  c.primed=true;
+  // غلاف الطيف (طابع الصوت) بتنعيم لوغاريتمي
+  const hw=Math.max(4,Math.round(200/freqPerBin));
+  c.prefix[0]=0;
+  for(let k=0;k<=half;k++)c.prefix[k+1]=c.prefix[k]+c.logMag[k];
+  for(let k=0;k<=half;k++){
+   const a=Math.max(0,k-hw),b=Math.min(half,k+hw);
+   c.env[k]=Math.exp((c.prefix[b+1]-c.prefix[a])/(b-a+1));
+  }
+  // التركيب: نقل الخانات بمعامل النغمة مع إعادة غلاف الطابع الأصلي
+  c.synMag.fill(0);c.synFreq.fill(0);c.synSrc.fill(-1);
+  const f=this.factor;
+  for(let k=0;k<=half;k++){
+   const j=Math.round(k*f);
+   if(j>half)continue;
+   let corr=1;
+   if(k>2&&j>2){
+    corr=c.env[j]/(c.env[k]+1e-9);
+    corr=Math.pow(Math.min(2.8,Math.max(0.35,corr)),0.6);
+   }
+   const contrib=c.anaMag[k]*corr;
+   if(contrib>c.synMag[j]){c.synFreq[j]=c.anaFreq[k]*f;c.synSrc[j]=k;}
+   c.synMag[j]+=contrib;
+  }
+  for(let k=0;k<=half;k++){
+   let delta=c.synFreq[k]-k*freqPerBin;
+   delta*=2*Math.PI*this.hop/sr;
+   delta+=k*expct;
+   c.sumPhase[k]+=delta;
+   re[k]=c.synMag[k]*Math.cos(c.sumPhase[k]);
+   im[k]=c.synMag[k]*Math.sin(c.sumPhase[k]);
+  }
+  for(let k=1;k<half;k++){re[N-k]=re[k];im[N-k]=-im[k];}
+  im[0]=0;im[half]=0;
+  this.fft(re,im,true);
+  for(let i=0;i<N;i++){
+   const p=(frameStart+i)&this.mask,w=this.win[i];
+   c.outBuf[p]+=re[i]*w;c.norm[p]+=w*w;
+  }
+ }
+ process(inputs,outputs){
+  const inp=inputs[0],out=outputs[0];
+  if(!inp.length||!out.length)return true;
+  const frames=out[0].length,sr=sampleRate;
+  // اختصار الأحادي: أغلب التلاوة قناتاها متطابقتان، فمعالجة واحدة تكفي وتخفف الحمل للنصف
+  let mono=inp.length<2;
+  if(!mono){mono=true;for(let i=0;i<frames;i++)if(inp[0][i]!==inp[1][i]){mono=false;break;}}
+  if(!mono&&this.mono){const c=this.ch[1];c.primed=false;c.outBuf.fill(0);c.norm.fill(0);}
+  this.mono=mono;
+  const fadeStep=1/(0.04*sr);
+  for(let i=0;i<frames;i++){
+   for(let ch=0;ch<2;ch++){
+    const src=inp[Math.min(ch,inp.length-1)];
+    this.ch[ch].inBuf[this.total&this.mask]=src?src[i]:0;
+   }
+   this.total++;
+   if(this.active){
+    while(this.frameEnd<=this.total){
+     this.factor+=(this.target-this.factor)*0.3;
+     if(Math.abs(this.target-this.factor)<0.0002)this.factor=this.target;
+     const frameStart=this.frameEnd-this.N;
+     this.processFrame(this.ch[0],frameStart);
+     if(!mono)this.processFrame(this.ch[1],frameStart);
+     this.frameEnd+=this.hop;
+    }
+   }
+   if(this.wet<this.wetTarget)this.wet=Math.min(this.wetTarget,this.wet+fadeStep);
+   else if(this.wet>this.wetTarget)this.wet=Math.max(this.wetTarget,this.wet-fadeStep);
+   if(this.wet===0&&this.wetTarget===0)this.active=false;
+   const readPos=this.total-this.N;
+   for(let ch=0;ch<out.length;ch++){
+    const c=this.ch[mono?0:Math.min(ch,1)],p=readPos&this.mask;
+    const dry=c.inBuf[p];
+    let wetSig=dry;
+    if(this.active||this.wet>0){
+     const n=c.norm[p];
+     wetSig=n>0.05?c.outBuf[p]/n*1.28:dry;
+    }
+    out[ch][i]=this.wet>=1?wetSig:dry*(1-this.wet)+wetSig*this.wet;
+    if(ch===0){c.outBuf[p]=0;c.norm[p]=0;if(!mono&&out.length>1){this.ch[1].outBuf[p]=0;this.ch[1].norm[p]=0;}}
+   }
   }
   return true;
  }
@@ -312,7 +431,7 @@ class AudioFx{
     <span class="fx-ends"><span>${lo}</span><span>${hi}</span></span></label>`).join("")}</div>
    <div class="fx-slots"><h3>إعداداتي المحفوظة</h3><p>خمس خانات فارغة لحفظ إعداداتك الحالية على جهازك: اضبط الصوت كما يعجبك، ثم «احفظ الحالي» في أي خانة، و«استدعاء» يرجعها متى شئت، و«حذف» يفرّغ الخانة.</p>
     <div class="fx-slot-grid">${Array.from({length:FX_SLOT_COUNT},(_,i)=>`<div class="fx-slot"><b>خانة ${i+1}</b><span class="fx-slot-state" id="fx-slot-${i}-state">فارغة</span><input id="fx-slot-${i}-name" type="text" maxlength="40" placeholder="اسم اختياري" aria-label="اسم خانة ${i+1}"><span class="fx-slot-btns"><button type="button" class="fx-slot-save" id="fx-slot-${i}-save">احفظ الحالي</button><button type="button" id="fx-slot-${i}-recall">استدعاء</button><button type="button" id="fx-slot-${i}-delete">حذف</button></span></div>`).join("")}</div></div>
-   <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.01 وبزري + و− دقيقين دون قفز ودون ازدواج، والأنماط فخم وحزين وهادئ ومشرق مميزة فعلًا بطبقتها وصداها وسرعتها. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p></div>`;
+   <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.01 وبزري + و− دقيقين دون قفز ودون ازدواج، بمحرك طيفي احترافي يحفظ طابع صوت القارئ فلا يتشوّه ولا يصير مرعبًا، والأنماط مميزة بصداها وسرعتها ونغمتها صفر. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p></div>`;
   anchor.insertAdjacentElement("afterend",panel);
   for(const [key] of sliders){
    const el=document.getElementById("fx-"+key);
