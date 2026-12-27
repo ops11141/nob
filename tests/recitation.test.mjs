@@ -50,7 +50,13 @@ assert.ok(fx.includes('anchor.insertAdjacentElement("afterend",panel)'),"panel u
 assert.ok(fx.includes("reader-controls")&&fx.includes("ضبط الصوت")&&fx.includes("صدى مسجد")&&fx.includes("إعادة الضبط"));
 assert.ok(fx.includes("createConvolver")&&fx.includes("AudioWorkletNode")&&fx.includes("mishkat-audio-fx-v1"),"reverb, pitch, persistence");
 assert.ok(rec.includes('a.crossOrigin="anonymous"')&&rec.includes("audioFx.route"),"CORS routing for WebAudio");
-assert.ok(html.includes("recitation.js?v=20261228-restore1"),"cache-busting version");
+assert.ok(html.includes("recitation.js?v=20261228-singlevoice1"),"cache-busting version");
+// كل استيرادات التلاوة والصوت برقم إصدار واحد، وإلا حُمّلت الوحدة مرتين
+// فعمل عنصرا صوت معًا وسُمع صوتان (خلل الرعد للدوسري)
+const ayahVideo=readFileSync(new URL("../public/quran/ayah-video.js",import.meta.url),"utf8");
+const versions=new Set([...(html+rec+ayahVideo).matchAll(/(?:recitation|audio-fx|ayah-video)\.js\?v=([\w-]+)/g)].map(m=>m[1]));
+assert.equal(versions.size,1,"single module version everywhere: "+[...versions].join(","));
+assert.ok(rec.includes("__mishkatRecitationInit"),"double-init guard");
 assert.ok(fx.includes('["pitch","مغيّر الصوت · النغمة",-12,12,0.01,'),"voice changer step 0.01");
 assert.ok(html.includes('id="recitation-speed" type="range"')&&html.includes('step="0.01"'),"recitation speed step 0.01");
 console.log("audio fx ok");
