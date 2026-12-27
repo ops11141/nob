@@ -181,7 +181,7 @@ class MishkatPitch extends AudioWorkletProcessor{
  constructor(){
   super();
   this.N=2048;this.hop=256;this.half=this.N/2;
-  this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.active=false;this.melAmount=0;
+  this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.active=false;
   this.win=new Float32Array(this.N);
   for(let i=0;i<this.N;i++)this.win[i]=0.5-0.5*Math.cos(2*Math.PI*i/this.N);
   this.rev=new Int32Array(this.N);
@@ -195,13 +195,12 @@ class MishkatPitch extends AudioWorkletProcessor{
    lastPhase:new Float32Array(this.half+1),sumPhase:new Float32Array(this.half+1),synPhase:new Float32Array(this.half+1),
    anaMag:new Float32Array(this.half+1),anaFreq:new Float32Array(this.half+1),anaPhase:new Float32Array(this.half+1),
    synSrc:new Int32Array(this.half+1),peakOf:new Int32Array(this.half+1),peakList:new Int32Array(this.half+1),
-   synMag:new Float32Array(this.half+1),synPow:new Float32Array(this.half+1),synFreq:new Float32Array(this.half+1),synBest:new Float32Array(this.half+1),synNoise:new Uint8Array(this.half+1),
+   synMag:new Float32Array(this.half+1),synPow:new Float32Array(this.half+1),synFreq:new Float32Array(this.half+1),synBest:new Float32Array(this.half+1),
    logMag:new Float32Array(this.half+1),prevMag:new Float32Array(this.half+1),env:new Float32Array(this.half+1),prefix:new Float64Array(this.half+2),
    primed:false,fluxAvg:0,gain:1,prevEnergy:0
   }));
   this.total=0;this.frameEnd=this.N;this.mono=true;
   this.port.onmessage=e=>{
-   if(e.data&&e.data.melodyne!==undefined)this.melAmount=Math.min(1,Math.max(0,Number(e.data.melodyne)||0));
    if(e.data&&e.data.factor){
     this.target=Math.min(2,Math.max(0.5,e.data.factor));
     this.wetTarget=Math.abs(this.target-1)<0.0005?0:1;
@@ -280,31 +279,22 @@ class MishkatPitch extends AudioWorkletProcessor{
   }
   // التركيب: نقل كسري بين خانتين وجمع بالقوة لا بالمقدار،
   // فلا تتضخم التصادمات عند الخفض ولا تثقب الفجوات عند الرفع
-  c.synPow.fill(0);c.synFreq.fill(0);c.synSrc.fill(-1);c.synBest.fill(0);c.synNoise.fill(0);
-  const f=this.factor,mel=this.melAmount;
+  c.synPow.fill(0);c.synFreq.fill(0);c.synSrc.fill(-1);c.synBest.fill(0);
+  const f=this.factor;
   for(let k=0;k<=half;k++){
-   const peakMag=c.anaMag[c.peakOf[k]]+1e-9,ratio=c.anaMag[k]/peakMag;
-   let tonalScale=1;
-   if(mel>0&&k*freqPerBin>2400&&ratio<0.38){
-    const contrib=c.anaMag[k]*mel,pow2=contrib*contrib;
-    c.synPow[k]+=pow2;
-    if(contrib>c.synBest[k]){c.synBest[k]=contrib;c.synFreq[k]=c.anaFreq[k];c.synSrc[k]=k;c.synNoise[k]=1;}
-    tonalScale=1-mel;
-    if(tonalScale<=0)continue;
-   }
    const pos=k*f;
    if(pos>half)continue;
    let corr=1;
    const j0=Math.floor(pos);
    if(k>2&&j0>2){
     corr=c.env[Math.min(half,j0)]/(c.env[k]+1e-9);
-    corr=Math.pow(Math.min(3+mel,Math.max(0.3-0.05*mel,corr)),0.85+0.15*mel);
+    corr=Math.pow(Math.min(3,Math.max(0.3,corr)),0.85);
    }
-   const purity=(0.22-0.14*mel)+(0.78+0.14*mel)*Math.min(1,ratio*(2.5+0.7*mel)),contrib=c.anaMag[k]*corr*purity*tonalScale,pow2=contrib*contrib,frac=pos-j0;
+   const peakMag=c.anaMag[c.peakOf[k]]+1e-9,ratio=c.anaMag[k]/peakMag,purity=0.22+0.78*Math.min(1,ratio*2.5),contrib=c.anaMag[k]*corr*purity,pow2=contrib*contrib,frac=pos-j0;
    c.synPow[j0]+=pow2*(1-frac);
    if(j0<half)c.synPow[j0+1]+=pow2*frac;
    const jn=Math.round(pos);
-   if(contrib>c.synBest[jn]){c.synBest[jn]=contrib;c.synFreq[jn]=c.anaFreq[k]*f;c.synSrc[jn]=k;c.synNoise[jn]=0;}
+   if(contrib>c.synBest[jn]){c.synBest[jn]=contrib;c.synFreq[jn]=c.anaFreq[k]*f;c.synSrc[jn]=k;}
   }
   let synEnergy=0;
   for(let k=0;k<=half;k++){c.synMag[k]=Math.sqrt(c.synPow[k]);synEnergy+=c.synPow[k];}
@@ -332,9 +322,7 @@ class MishkatPitch extends AudioWorkletProcessor{
   }
   for(let k=0;k<=half;k++){
    const src=c.synSrc[k];
-   if(src>=0&&c.synNoise[k]){
-    c.synPhase[k]=c.anaPhase[src];
-   }else if(src>=0){
+   if(src>=0){
     const p=c.peakOf[src],jp=Math.min(half,Math.round(p*f));
     c.synPhase[k]=c.sumPhase[jp]+(c.anaPhase[src]-c.anaPhase[p]);
    }else{
@@ -401,7 +389,7 @@ let ttsPitchNode=null,ttsPitchInput=null,ttsPitchReady=false,ttsFx=null;
 const TTS_VOICE_PRESETS={natural:{pitch:0,rate:0.9,depth:0,presence:0,reverb:0,hall:45},grand:{pitch:-5,rate:0.86,depth:9,presence:-2,reverb:28,hall:55},sad:{pitch:-4,rate:0.79,depth:5,presence:-7,reverb:58,hall:80},calm:{pitch:-2,rate:0.83,depth:3,presence:-4,reverb:38,hall:60},bright:{pitch:4,rate:0.94,depth:-6,presence:9,reverb:10,hall:32},mosque:{pitch:-3,rate:0.86,depth:6,presence:0,reverb:65,hall:85}};
 let ttsFxSettings={...TTS_VOICE_PRESETS.natural};
 function ttsPitchValue(){const el=$('ttsPitch');return el?Number(el.value)||0:0}
-function ttsApplyPitch(){if(ttsPitchNode)ttsPitchNode.port.postMessage({factor:Math.pow(2,ttsPitchValue()/12),melodyne:0});ttsApplyFx()}
+function ttsApplyPitch(){if(ttsPitchNode)ttsPitchNode.port.postMessage({factor:Math.pow(2,ttsPitchValue()/12)});ttsApplyFx()}
 function ttsBuildImpulse(ctx,hall){const sec=0.35+(hall/100)*2.6,len=Math.floor(ctx.sampleRate*sec),buf=ctx.createBuffer(2,len,ctx.sampleRate);for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let last=0;for(let i=0;i<len;i++){const t=i/len;last=last*0.55+(Math.random()*2-1)*0.45;d[i]=last*Math.pow(1-t,3.4)*1.6}}return buf}
 function ttsApplyFx(){if(!ttsFx||!ttsAudioCtx)return;const t=ttsAudioCtx.currentTime,r=(p,v)=>p.setTargetAtTime(v,t,0.05);r(ttsFx.depth.gain,ttsFxSettings.depth*0.32);r(ttsFx.presence.gain,ttsFxSettings.presence*0.7);r(ttsFx.wet.gain,Math.pow(ttsFxSettings.reverb/100,1.6)*0.30);r(ttsFx.dry.gain,1)}
 // مخرج واحد للقراءة كلها: المصدر ← مغيّر الصوت ← السماعة، بلا مسار موازٍ مزدوج

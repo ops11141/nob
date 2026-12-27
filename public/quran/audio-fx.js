@@ -2,7 +2,7 @@
 // صدى واتساع وتفخيم/تنحيف حقيقي لطبقة الصوت وسرعة ومستوى، تُطبَّق فورًا أثناء الاستماع.
 // مصدرا الصوت (EveryAyah وcdn.mp3quran.net) يرسلان Access-Control-Allow-Origin: *
 // فتمرّ التلاوة عبر WebAudio بأمان دون صمت، وتبقى السرعة مستقلة عن طبقة الصوت.
-export const FX_DEFAULTS={preset:"natural",melodyne:0,reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1,volume:100};
+export const FX_DEFAULTS={preset:"natural",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1,volume:100};
 export const FX_PRESETS={
  natural:{label:"طبيعي",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1},
  grand:{label:"فخم",reverb:28,hall:55,pitch:0,depth:9,presence:-2,width:45,speed:0.96},
@@ -43,7 +43,7 @@ class MishkatPitch extends AudioWorkletProcessor{
  constructor(){
   super();
   this.N=2048;this.hop=256;this.half=this.N/2;
-  this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.active=false;this.melAmount=0;
+  this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.active=false;
   this.win=new Float32Array(this.N);
   for(let i=0;i<this.N;i++)this.win[i]=0.5-0.5*Math.cos(2*Math.PI*i/this.N);
   this.rev=new Int32Array(this.N);
@@ -57,13 +57,12 @@ class MishkatPitch extends AudioWorkletProcessor{
    lastPhase:new Float32Array(this.half+1),sumPhase:new Float32Array(this.half+1),synPhase:new Float32Array(this.half+1),
    anaMag:new Float32Array(this.half+1),anaFreq:new Float32Array(this.half+1),anaPhase:new Float32Array(this.half+1),
    synSrc:new Int32Array(this.half+1),peakOf:new Int32Array(this.half+1),peakList:new Int32Array(this.half+1),
-   synMag:new Float32Array(this.half+1),synPow:new Float32Array(this.half+1),synFreq:new Float32Array(this.half+1),synBest:new Float32Array(this.half+1),synNoise:new Uint8Array(this.half+1),
+   synMag:new Float32Array(this.half+1),synPow:new Float32Array(this.half+1),synFreq:new Float32Array(this.half+1),synBest:new Float32Array(this.half+1),
    logMag:new Float32Array(this.half+1),prevMag:new Float32Array(this.half+1),env:new Float32Array(this.half+1),prefix:new Float64Array(this.half+2),
    primed:false,fluxAvg:0,gain:1,prevEnergy:0
   }));
   this.total=0;this.frameEnd=this.N;this.mono=true;
   this.port.onmessage=e=>{
-   if(e.data&&e.data.melodyne!==undefined)this.melAmount=Math.min(1,Math.max(0,Number(e.data.melodyne)||0));
    if(e.data&&e.data.factor){
     this.target=Math.min(2,Math.max(0.5,e.data.factor));
     this.wetTarget=Math.abs(this.target-1)<0.0005?0:1;
@@ -142,34 +141,22 @@ class MishkatPitch extends AudioWorkletProcessor{
   }
   // التركيب: نقل كسري بين خانتين وجمع بالقوة لا بالمقدار،
   // فلا تتضخم التصادمات عند الخفض ولا تثقب الفجوات عند الرفع
-  c.synPow.fill(0);c.synFreq.fill(0);c.synSrc.fill(-1);c.synBest.fill(0);c.synNoise.fill(0);
-  const f=this.factor,mel=this.melAmount;
+  c.synPow.fill(0);c.synFreq.fill(0);c.synSrc.fill(-1);c.synBest.fill(0);
+  const f=this.factor;
   for(let k=0;k<=half;k++){
-   const peakMag=c.anaMag[c.peakOf[k]]+1e-9,ratio=c.anaMag[k]/peakMag;
-   // أسلوب Melodyne: فصل مكوّن الضجيج/حروف الاحتكاك العالية عن النغمة،
-   // فتبقى الحروف في موضعها الطبيعي لا تنزاح ولا تتموّه مع رفع النغمة وخفضها
-   let tonalScale=1;
-   if(mel>0&&k*freqPerBin>2400&&ratio<0.38){
-    const contrib=c.anaMag[k]*mel,pow2=contrib*contrib;
-    c.synPow[k]+=pow2;
-    if(contrib>c.synBest[k]){c.synBest[k]=contrib;c.synFreq[k]=c.anaFreq[k];c.synSrc[k]=k;c.synNoise[k]=1;}
-    tonalScale=1-mel;
-    if(tonalScale<=0)continue;
-   }
    const pos=k*f;
    if(pos>half)continue;
    let corr=1;
    const j0=Math.floor(pos);
    if(k>2&&j0>2){
     corr=c.env[Math.min(half,j0)]/(c.env[k]+1e-9);
-    // حفظ طابع الصوت (Formant) أقوى في خانة ميلوداين حتى عند الأوكتاف الكامل
-    corr=Math.pow(Math.min(3+mel,Math.max(0.3-0.05*mel,corr)),0.85+0.15*mel);
+    corr=Math.pow(Math.min(3,Math.max(0.3,corr)),0.85);
    }
-   const purity=(0.22-0.14*mel)+(0.78+0.14*mel)*Math.min(1,ratio*(2.5+0.7*mel)),contrib=c.anaMag[k]*corr*purity*tonalScale,pow2=contrib*contrib,frac=pos-j0;
+   const peakMag=c.anaMag[c.peakOf[k]]+1e-9,ratio=c.anaMag[k]/peakMag,purity=0.22+0.78*Math.min(1,ratio*2.5),contrib=c.anaMag[k]*corr*purity,pow2=contrib*contrib,frac=pos-j0;
    c.synPow[j0]+=pow2*(1-frac);
    if(j0<half)c.synPow[j0+1]+=pow2*frac;
    const jn=Math.round(pos);
-   if(contrib>c.synBest[jn]){c.synBest[jn]=contrib;c.synFreq[jn]=c.anaFreq[k]*f;c.synSrc[jn]=k;c.synNoise[jn]=0;}
+   if(contrib>c.synBest[jn]){c.synBest[jn]=contrib;c.synFreq[jn]=c.anaFreq[k]*f;c.synSrc[jn]=k;}
   }
   let synEnergy=0;
   for(let k=0;k<=half;k++){c.synMag[k]=Math.sqrt(c.synPow[k]);synEnergy+=c.synPow[k];}
@@ -197,9 +184,7 @@ class MishkatPitch extends AudioWorkletProcessor{
   }
   for(let k=0;k<=half;k++){
    const src=c.synSrc[k];
-   if(src>=0&&c.synNoise[k]){
-    c.synPhase[k]=c.anaPhase[src];
-   }else if(src>=0){
+   if(src>=0){
     const p=c.peakOf[src],jp=Math.min(half,Math.round(p*f));
     c.synPhase[k]=c.sumPhase[jp]+(c.anaPhase[src]-c.anaPhase[p]);
    }else{
@@ -279,9 +264,7 @@ function sanitize(s){
  o.reverb=clamp(o.reverb,0,100);o.hall=clamp(o.hall,0,100);o.pitch=clamp(o.pitch,-12,12);
  o.depth=clamp(o.depth,-12,12);o.presence=clamp(o.presence,-12,12);o.width=clamp(o.width,0,100);
  o.speed=clamp(o.speed,0.5,1.5);o.volume=clamp(o.volume,0,120);
- if(o.preset==="melodyne")o.preset="natural";
  if(!FX_ALL_PRESETS[o.preset])o.preset="custom";
- o.melodyne=clamp(o.melodyne,0,100);delete o.engine;
  return o;
 }
 class AudioFx{
@@ -387,13 +370,13 @@ class AudioFx{
    ramp(this.wet.gain,wet);ramp(this.dry.gain,1);
    const w=s.width/100;ramp(this.wLL.gain,1+0.22*w);ramp(this.wRR.gain,1+0.22*w);ramp(this.wLR.gain,-0.22*w);ramp(this.wRL.gain,-0.22*w);
    ramp(this.master.gain,s.volume/100*1.15); // تعويض مستوى التنقية حتى لا يخف الصوت
-   if(this.pitchNode)this.pitchNode.port.postMessage({factor:Math.pow(2,s.pitch/12),melodyne:s.melodyne/100});
+   if(this.pitchNode)this.pitchNode.port.postMessage({factor:Math.pow(2,s.pitch/12)});
   }
   if(this.onSpeed)this.onSpeed(s.speed);
  }
  set(key,value,fromPreset){
   this.settings=sanitize({...this.settings,[key]:value});
-  if(!fromPreset&&key!=="speed"&&key!=="volume"&&key!=="melodyne")this.settings.preset="custom";
+  if(!fromPreset&&key!=="speed"&&key!=="volume")this.settings.preset="custom";
   this.save();this.apply();this.syncPanel();
   if(key==="hall"){clearTimeout(this.impulseTimer);this.impulseTimer=setTimeout(()=>this.buildImpulse(),180);}
  }
@@ -433,7 +416,7 @@ class AudioFx{
  syncPanel(){
   if(typeof document==="undefined")return;
   const s=this.settings;
-  for(const key of ["reverb","hall","pitch","depth","presence","width","speed","volume","melodyne"]){
+  for(const key of ["reverb","hall","pitch","depth","presence","width","speed","volume"]){
    const el=document.getElementById("fx-"+key);if(el&&Number(el.value)!==s[key])el.value=s[key];
    const lab=document.getElementById("fx-"+key+"-val");if(lab)lab.textContent=formatVal(key,s[key]);
   }
@@ -500,7 +483,6 @@ class AudioFx{
    ["width","اتساع الستيريو",0,100,0.1,"","واسع"],
    ["speed","السرعة",0.5,1.5,0.01,"أبطأ","أسرع"],
    ["volume","مستوى الصوت",0,120,0.1,"",""],
-   ["melodyne","قوة ميلوداين",0,100,0.1,"مطفأ · الصوت الأصلي","كامل"],
   ];
   const panel=document.createElement("details");
   panel.id="audio-fx-panel";panel.className="audio-fx";panel.setAttribute("aria-label","ضبط صوت التلاوة ومغيّر الصوت");
@@ -513,7 +495,7 @@ class AudioFx{
     <span class="fx-ends"><span>${lo}</span><span>${hi}</span></span></label>`).join("")}</div>
    <div class="fx-slots"><h3>إعداداتي المحفوظة</h3><p>خمس خانات فارغة لحفظ إعداداتك الحالية على جهازك: اضبط الصوت كما يعجبك، ثم «احفظ الحالي» في أي خانة، و«استدعاء» يرجعها متى شئت، و«حذف» يفرّغ الخانة.</p>
     <div class="fx-slot-grid">${Array.from({length:FX_SLOT_COUNT},(_,i)=>`<div class="fx-slot"><b>خانة ${i+1}</b><span class="fx-slot-state" id="fx-slot-${i}-state">فارغة</span><input id="fx-slot-${i}-name" type="text" maxlength="40" placeholder="اسم اختياري" aria-label="اسم خانة ${i+1}"><span class="fx-slot-btns"><button type="button" class="fx-slot-save" id="fx-slot-${i}-save">احفظ الحالي</button><button type="button" id="fx-slot-${i}-recall">استدعاء</button><button type="button" id="fx-slot-${i}-delete">حذف</button></span></div>`).join("")}</div></div>
-   <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.01 وبزري + و− دقيقين دون قفز ودون ازدواج، بمحرك طيفي احترافي يحفظ طابع صوت القارئ فلا يتشوّه ولا يصير مرعبًا، والأنماط مميزة بصداها وسرعتها ونغمتها صفر، وشريط «قوة ميلوداين» مستقل بيدك افتراضيًا صفر مطفأ لا يغيّر الصوت أبدًا، ولا يعمل إلا بقدر تحريكك له: حفظ أقوى لطابع صوت القارئ وحروف الاحتكاك تبقى طبيعية لا تنزاح مع النغمة. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p></div>`;
+   <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.01 وبزري + و− دقيقين دون قفز ودون ازدواج، بمحرك طيفي احترافي يحفظ طابع صوت القارئ فلا يتشوّه ولا يصير مرعبًا، والأنماط مميزة بصداها وسرعتها ونغمتها صفر. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p></div>`;
   anchor.insertAdjacentElement("afterend",panel);
   for(const [key] of sliders){
    const el=document.getElementById("fx-"+key);

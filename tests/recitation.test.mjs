@@ -50,7 +50,7 @@ assert.ok(fx.includes('anchor.insertAdjacentElement("afterend",panel)'),"panel u
 assert.ok(fx.includes("reader-controls")&&fx.includes("ضبط الصوت")&&fx.includes("صدى مسجد")&&fx.includes("إعادة الضبط"));
 assert.ok(fx.includes("createConvolver")&&fx.includes("AudioWorkletNode")&&fx.includes("mishkat-audio-fx-v1"),"reverb, pitch, persistence");
 assert.ok(rec.includes('a.crossOrigin="anonymous"')&&rec.includes("audioFx.route"),"CORS routing for WebAudio");
-assert.ok(html.includes("recitation.js?v=20261228-melodyneslider1"),"cache-busting version");
+assert.ok(html.includes("recitation.js?v=20261228-restore1"),"cache-busting version");
 assert.ok(fx.includes('["pitch","مغيّر الصوت · النغمة",-12,12,0.01,'),"voice changer step 0.01");
 assert.ok(html.includes('id="recitation-speed" type="range"')&&html.includes('step="0.01"'),"recitation speed step 0.01");
 console.log("audio fx ok");
