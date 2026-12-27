@@ -4,7 +4,7 @@
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
 import {audioFx} from "./audio-fx.js?v=20261227-voicepure2";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl,stopAll as stopRecitation} from "./recitation.js?v=20261227-abdulbasit2";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261227-mujawwad2";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];
@@ -411,9 +411,7 @@ export async function prepareAudio(rec,surah,from,to,onProgress){
  if(rec.surahs&&!rec.surahs.split(",").includes(String(surah)))
   throw new Error(`سورة ${surah} غير متاحة بصوت ${rec.name} في المصدر، جرّب قارئًا آخر.`);
  onProgress("جارٍ جلب توقيت الآيات…");
- const tres=await fetch(`https://mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${rec.read}`);
- if(!tres.ok)throw new Error("timing");
- const rows=(await tres.json()).filter(x=>x.ayah>=1).sort((a,b)=>a.ayah-b.ayah);
+ const rows=await fetchAyahTiming(rec,surah);
  const first=rows.find(x=>x.ayah===from),last=rows.find(x=>x.ayah===to),surahLast=rows[rows.length-1];
  if(!first||!last)throw new Error("timing ayah");
  const offset=from===1?0:first.start_time/1000; // من أول السورة تشمل البسملة
@@ -423,6 +421,8 @@ export async function prepareAudio(rec,surah,from,to,onProgress){
   const row=rows.find(x=>x.ayah===a);if(!row)continue;
   segments.push({ayah:a,start:row.start_time/1000-offset,end:row.end_time/1000-offset});
  }
+ // في المجود قد تتداخل مواضع آية مكررة مع التي بعدها، فتُعرض كل آية حتى بداية التالية
+ for(let i=0;i<segments.length-1;i++)segments[i].end=Math.min(segments[i].end,segments[i+1].start);
  const total=last.end_time/1000-offset;
  const url=rec.server+String(surah).padStart(3,"0")+".mp3";
  // الأسرع على الجوال: تحميل مقطع الآيات المطلوبة فقط بطلب نطاق، لا السورة كاملة

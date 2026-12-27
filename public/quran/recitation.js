@@ -7,6 +7,7 @@ export const CROSSFADE_MS=320;
 export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
  {id:"minshawi",name:"محمد صديق المنشاوي",folder:"Minshawy_Murattal_128kbps"},
+ {id:"minshawi-mujawwad",name:"محمد صديق المنشاوي (المجود)",server:"https://server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad/",code:"muhammad-minshawi/r2"},
  {id:"abdulbasit",name:"عبد الباسط عبد الصمد",folder:"Abdul_Basit_Murattal_192kbps"},
  {id:"abdulbasit2",name:"عبد الباسط ٢",server:"https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/",read:51},
  {id:"alijaber",name:"علي جابر",folder:"Ali_Jaber_64kbps"},
@@ -29,6 +30,7 @@ export const RECITERS=[
  {id:"afasy",name:"مشاري راشد العفاسي",server:"https://cdn.mp3quran.net/audio/mishary-alafasy/r1/",read:123},
  {id:"sudais",name:"عبد الرحمن السديس",server:"https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/",read:54},
  {id:"husary",name:"محمود خليل الحصري",server:"https://cdn.mp3quran.net/audio/mahmoud-husary/r1/",read:118},
+ {id:"husary-mujawwad",name:"محمود خليل الحصري (المجود)",server:"https://server13.mp3quran.net/husr/Almusshaf-Al-Mojawwad/",code:"mahmoud-husary/r2"},
  {id:"ali-hudhaifi",name:"علي الحذيفي",server:"https://cdn.mp3quran.net/audio/ali-hudhaifi/r1/",read:74},
  {id:"ajmi",name:"أحمد بن علي العجمي",server:"https://cdn.mp3quran.net/audio/ahmad-ajmi/r1/",read:5},
  {id:"qatami",name:"ناصر القطامي",server:"https://cdn.mp3quran.net/audio/nasser-qatami/r1/",read:86},
@@ -59,6 +61,29 @@ export const AYAH_COUNTS=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,
 export function ayahAudioUrl(folder,surah,ayah){
  const s=String(surah).padStart(3,"0"),a=String(ayah).padStart(3,"0");
  return `https://everyayah.com/data/${folder}/${s}${a}.mp3`;
+}
+// توقيت آيات قرّاء ملف السورة من mp3quran: القدامى برقم read، والمجودان برمز code.
+// في المجود قد تتكرر الآية في التسجيل، فتُدمج مواضعها من أول بدايتها إلى آخر نهايتها
+// حتى لا ينقطع الحفظ أو الاستماع قبل اكتمال تكرارها.
+export async function fetchAyahTiming(rec,surah){
+ let rows;
+ if(rec.code){
+  const res=await fetch(`https://api.mp3quran.net/v4/recitations/${rec.code}/surahs/${surah}/ayah-timings`);
+  if(!res.ok)throw new Error("timing");
+  rows=((await res.json()).data?.ayahs||[]).map(([ayah,start_time,end_time])=>({ayah,start_time,end_time}));
+ }else{
+  const res=await fetch(`https://mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${rec.read}`);
+  if(!res.ok)throw new Error("timing");
+  rows=await res.json();
+ }
+ const byAyah=new Map();
+ for(const row of rows){
+  if(!(row.ayah>=1))continue;
+  const old=byAyah.get(row.ayah);
+  if(old){old.start_time=Math.min(old.start_time,row.start_time);old.end_time=Math.max(old.end_time,row.end_time);}
+  else byAyah.set(row.ayah,{ayah:row.ayah,start_time:row.start_time,end_time:row.end_time});
+ }
+ return [...byAyah.values()].sort((a,b)=>a.ayah-b.ayah);
 }
 const $=id=>document.getElementById(id);
 function makeAudio(){const a=typeof Audio!=="undefined"?new Audio():{addEventListener(){},pause(){},play:()=>Promise.resolve(),removeAttribute(){}};a.preload="auto";a.crossOrigin="anonymous";a.preservesPitch=true;a.mozPreservesPitch=true;a.webkitPreservesPitch=true;return a;}
@@ -135,13 +160,8 @@ async function playCurrent(){
  }
  if(r.surahs&&!r.surahs.split(",").includes(String(surah))){status(`سورة ${surah} غير متاحة بصوت ${r.name} في المصدر، جرّب قارئًا آخر.`);queue=null;clearHighlight();updateSurahButtons();return;}
  try{
-  const key=r.read+"-"+surah;
-  if(!timingCache.has(key)){
-   const res=await fetch(`https://mp3quran.net/api/v3/ayat_timing?surah=${surah}&read=${r.read}`);
-   if(!res.ok)throw new Error("timing");
-   const rows=(await res.json()).filter(x=>x.ayah>=1).sort((a,b)=>a.ayah-b.ayah);
-   timingCache.set(key,rows);
-  }
+  const key=(r.code||r.read)+"-"+surah;
+  if(!timingCache.has(key))timingCache.set(key,await fetchAyahTiming(r,surah));
   if(token!==playToken||!queue)return;
   timing=timingCache.get(key);
   const t=timingOf(current);

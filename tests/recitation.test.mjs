@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "../public/quran/recitation.js";
 import {FX_PRESETS,FX_DEFAULTS,PITCH_WORKLET_SOURCE,noteName} from "../public/quran/audio-fx.js";
-assert.equal(RECITERS.length,49);
-assert.equal(new Set(RECITERS.map(r=>r.id)).size,49,"no duplicate reciter ids");
-assert.equal(new Set(RECITERS.map(r=>r.name)).size,49,"no duplicate reciter names");
-assert.deepEqual(RECITERS.slice(0,6).map(r=>r.name),["سعد الغامدي","محمد صديق المنشاوي","عبد الباسط عبد الصمد","عبد الباسط ٢","علي جابر","محمد أيوب"]);
+assert.equal(RECITERS.length,51);
+assert.equal(new Set(RECITERS.map(r=>r.id)).size,51,"no duplicate reciter ids");
+assert.equal(new Set(RECITERS.map(r=>r.name)).size,51,"no duplicate reciter names");
+assert.deepEqual(RECITERS.slice(0,7).map(r=>r.name),["سعد الغامدي","محمد صديق المنشاوي","محمد صديق المنشاوي (المجود)","عبد الباسط عبد الصمد","عبد الباسط ٢","علي جابر","محمد أيوب"]);
 for(const n of ["ياسر الدوسري","إسلام صبحي","ماهر المعيقلي","فارس عباد","محمد البراك","عبد الله الجهني","بدر التركي","أحمد طالب حميد","أحمد علي الحذيفي","عكاشة كميني (البزي)","يونس اسويلص (ورش)","مختار الحاج","هيثم الدخين","يوسف العيدروس","عبد العزيز سحيم (ورش)"])assert.ok(RECITERS.some(r=>r.name===n),n);
 for(const n of ["مشاري راشد العفاسي", "عبد الرحمن السديس", "محمود خليل الحصري", "علي الحذيفي", "أحمد بن علي العجمي", "ناصر القطامي", "بندر بليلة", "خالد الجليل", "رعد الكردي", "هزاع البلوشي", "إدريس أبكر", "محمد اللحيدان", "أبو بكر الشاطري", "صلاح بوخاطر", "توفيق الصايغ", "محمد المحيسني", "عبد الله بصفر", "عادل الكلباني", "سلمان العتيبي", "وليد النائحي (قالون)", "زكي داغستاني", "نبيل الرفاعي", "سهل ياسين", "عمر القزابري (ورش)", "العيون الكوشي (ورش)", "حسن صالح", "عبد الله القرافي"])assert.ok(RECITERS.some(r=>r.name===n),n);
-for(const r of RECITERS)assert.ok(r.folder||(r.server&&r.read),r.id);
+for(const r of RECITERS)assert.ok(r.folder||(r.server&&(r.read||r.code)),r.id);
 const abdulbasit2=RECITERS.find(r=>r.id==="abdulbasit2");assert.equal(abdulbasit2.name,"عبد الباسط ٢");assert.equal(abdulbasit2.server,"https://cdn.mp3quran.net/audio/abdulbasit-abdulsamad/r1/");assert.equal(abdulbasit2.read,51);assert.ok(!abdulbasit2.surahs,"المصحف المجود كامل 114 سورة");
+const minshawiMujawwad=RECITERS.find(r=>r.id==="minshawi-mujawwad");assert.equal(minshawiMujawwad.name,"محمد صديق المنشاوي (المجود)");assert.equal(minshawiMujawwad.server,"https://server10.mp3quran.net/minsh/Almusshaf-Al-Mojawwad/");assert.equal(minshawiMujawwad.code,"muhammad-minshawi/r2");assert.ok(!minshawiMujawwad.surahs,"مصحف المنشاوي المجود كامل 114 سورة");
+const husaryMujawwad=RECITERS.find(r=>r.id==="husary-mujawwad");assert.equal(husaryMujawwad.name,"محمود خليل الحصري (المجود)");assert.equal(husaryMujawwad.server,"https://server13.mp3quran.net/husr/Almusshaf-Al-Mojawwad/");assert.equal(husaryMujawwad.code,"mahmoud-husary/r2");assert.ok(!husaryMujawwad.surahs,"مصحف الحصري المجود كامل 114 سورة");
 assert.equal(AYAH_COUNTS.length,114);
 assert.equal(AYAH_COUNTS.reduce((a,b)=>a+b,0),6236);
 assert.equal(AYAH_COUNTS[1],286);
@@ -38,7 +40,7 @@ assert.ok(rec.includes("to:AYAH_COUNTS[surah-1]"),"continue queue ends at surah 
 console.log("smooth ok");
 
 for(const id of ["natural","grand","sad","calm","bright","mosque"])assert.ok(FX_PRESETS[id],id);
-assert.ok(FX_PRESETS.grand.pitch<=-5&&FX_PRESETS.sad.reverb>=50&&FX_PRESETS.bright.pitch>=4,"distinct presets");
+assert.ok(Object.values(FX_PRESETS).every(p=>p.pitch===0)&&FX_PRESETS.sad.reverb>=50,"pitch zero in all presets, distinct effects");
 assert.equal(noteName(0),"صول");assert.equal(noteName(2),"لا");assert.equal(noteName(-2),"فا");assert.equal(noteName(-12),"صول أعمق");
 assert.equal(FX_DEFAULTS.speed,1);assert.equal(FX_DEFAULTS.reverb,0);
 assert.ok(PITCH_WORKLET_SOURCE.includes("mishkat-pitch"),"real pitch worklet");
@@ -47,13 +49,13 @@ assert.ok(fx.includes('anchor.insertAdjacentElement("afterend",panel)'),"panel u
 assert.ok(fx.includes("reader-controls")&&fx.includes("ضبط الصوت")&&fx.includes("صدى مسجد")&&fx.includes("إعادة الضبط"));
 assert.ok(fx.includes("createConvolver")&&fx.includes("AudioWorkletNode")&&fx.includes("mishkat-audio-fx-v1"),"reverb, pitch, persistence");
 assert.ok(rec.includes('a.crossOrigin="anonymous"')&&rec.includes("audioFx.route"),"CORS routing for WebAudio");
-assert.ok(html.includes("recitation.js?v=20261227-video5"),"cache-busting version");
+assert.ok(html.includes("recitation.js?v=20261227-mujawwad2"),"cache-busting version");
 assert.ok(fx.includes('["pitch","مغيّر الصوت · النغمة",-12,12,0.01,'),"voice changer step 0.01");
 assert.ok(html.includes('id="recitation-speed" type="range"')&&html.includes('step="0.01"'),"recitation speed step 0.01");
 console.log("audio fx ok");
 
 assert.ok(!PITCH_WORKLET_SOURCE.includes("dry*(1-mix)"),"no dry/wet mix that sounds like two people");
-assert.ok(PITCH_WORKLET_SOURCE.includes("tap<4")&&PITCH_WORKLET_SOURCE.includes("wetTarget"),"four-tap wet-only voice changer");
+assert.ok(PITCH_WORKLET_SOURCE.includes("Phase Vocoder")&&PITCH_WORKLET_SOURCE.includes("wetTarget"),"professional phase-vocoder voice changer");
 const sunan=readFileSync(new URL("../sunan.html",import.meta.url),"utf8");
 assert.ok(sunan.includes('id="ttsPitch" type="range" min="-12" max="12" step="0.01"'),"sunnah voice changer step 0.01");
 assert.ok(sunan.includes("ttsDestination(ctx)")&&sunan.includes("مغيّر الصوت"),"sunnah reading routed through voice changer");
