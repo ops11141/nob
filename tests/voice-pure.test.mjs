@@ -9,7 +9,7 @@ for(const s of [fx,sunan]){
   assert(s.includes("synPow"),"power-sum mapping");
   assert(!s.includes("خطوط تأخير متداخلة"),"no delay-line engine");
 }
-assert(idx.includes("20261227-melodyne1"));
+assert(idx.includes("20261228-melodyneslider1"));
 for(const s of [fx,sunan]){
   assert(s.includes("purity"),"valley purification");
   assert(s.includes("demud"),"de-mud clarity");
@@ -18,12 +18,14 @@ for(const s of [fx,sunan]){
 }
 const six=["natural","grand","sad","calm","bright","mosque"];
 for(const id of six)assert(fx.includes(id+":{label:"),"preset kept "+id);
-assert(fx.includes('melodyne:{label:"ميلوداين",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1}'),"melodyne seventh slot");
-assert(fx.indexOf("mosque:{")<fx.indexOf("melodyne:{"),"melodyne after mosque");
-assert(sunan.includes('<option value="melodyne">ميلوداين</option>'),"sunan melodyne option");
+assert(!fx.includes('melodyne:{label:'),"no melodyne slot in quran");
+assert(!sunan.includes('<option value="melodyne">'),"no melodyne slot in sunan");
+assert(fx.includes('melodyne:0'),"melodyne slider default zero off");
+assert(fx.includes('"قوة ميلوداين"'),"melodyne slider present");
+assert(fx.includes("melodyne:s.melodyne/100"),"slider controls amount");
 for(const src of [fx,sunan]){
   assert(src.includes("synNoise"),"noise consonant separation");
-  assert(src.includes("this.melodyne"),"melodyne engine flag");
+  assert(src.includes("this.melAmount"),"melodyne amount");
 }
 console.log("voice-pure ok");
-// خانة ميلوداين السابعة بجانب الأنماط الستة، دون تغيير قيمها
+// شريط قوة ميلوداين مستقل افتراضيًا صفر، والأنماط الستة فقط دون تغيير قيمها
