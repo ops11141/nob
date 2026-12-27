@@ -35,17 +35,17 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number.isFinite(v)?v:a));
 // مغيّر صوت احترافي بمحلّل طيفي (Phase Vocoder) وحفظ طابع الصوت وقفل طور،
 // لا خطوط تأخير مشوّهة ولا خلط مع الأصلي، فتتغير النغمة بنقاء دون ازدواج أو رعب.
 // عند الصفر يمرّ الصوت كما هو تمامًا دون معالجة.
-export const PITCH_WORKLET_SOURCE=`// مغيّر صوت احترافي: محلّل طيفي (Phase Vocoder) بتداخل ربع النافذة وحفظ طابع الصوت
-// (Formant Preservation) حتى تتغير النغمة دون أن يتشوّه الصوت أو يصير مرعبًا،
+export const PITCH_WORKLET_SOURCE=`// مغيّر صوت احترافي منقّى: محلّل طيفي (Phase Vocoder) بتداخل كثيف وقفل طور
+// على قمم التوافقيات وحفظ هجمات الحروف وطابع صوت القارئ (Formant Preservation)،
+// حتى تتغير النغمة رفعًا وخفضًا ويبقى الصوت طبيعيًا صوتَ صاحبه،
 // ودون أي خلط مع الأصلي فلا ازدواج. عند الصفر يمرّ الصوت كما هو تمامًا.
 class MishkatPitch extends AudioWorkletProcessor{
  constructor(){
   super();
-  this.N=2048;this.hop=256;this.half=this.N/2;
+  this.N=2048;this.hop=128;this.half=this.N/2;
   this.factor=1;this.target=1;this.wet=0;this.wetTarget=0;this.active=false;
   this.win=new Float32Array(this.N);
   for(let i=0;i<this.N;i++)this.win[i]=0.5-0.5*Math.cos(2*Math.PI*i/this.N);
-  // جداول FFT
   this.rev=new Int32Array(this.N);
   for(let i=0;i<this.N;i++){let r=0,x=i;for(let b=0;b<11;b++){r=(r<<1)|(x&1);x>>=1;}this.rev[i]=r;}
   this.cosT=new Float32Array(this.half);this.sinT=new Float32Array(this.half);
@@ -54,11 +54,12 @@ class MishkatPitch extends AudioWorkletProcessor{
   this.ch=[0,1].map(()=>({
    inBuf:new Float32Array(this.ring),outBuf:new Float32Array(this.ring),norm:new Float32Array(this.ring),
    re:new Float32Array(this.N),im:new Float32Array(this.N),
-   lastPhase:new Float32Array(this.half+1),sumPhase:new Float32Array(this.half+1),
-   anaMag:new Float32Array(this.half+1),anaFreq:new Float32Array(this.half+1),anaPhase:new Float32Array(this.half+1),synSrc:new Int32Array(this.half+1),peaks:new Int32Array(this.half+1),
-   synMag:new Float32Array(this.half+1),synFreq:new Float32Array(this.half+1),
-   logMag:new Float32Array(this.half+1),env:new Float32Array(this.half+1),prefix:new Float64Array(this.half+2),
-   primed:false
+   lastPhase:new Float32Array(this.half+1),sumPhase:new Float32Array(this.half+1),synPhase:new Float32Array(this.half+1),
+   anaMag:new Float32Array(this.half+1),anaFreq:new Float32Array(this.half+1),anaPhase:new Float32Array(this.half+1),
+   synSrc:new Int32Array(this.half+1),peakOf:new Int32Array(this.half+1),peakList:new Int32Array(this.half+1),
+   synMag:new Float32Array(this.half+1),synPow:new Float32Array(this.half+1),synFreq:new Float32Array(this.half+1),synBest:new Float32Array(this.half+1),
+   logMag:new Float32Array(this.half+1),prevLogMag:new Float32Array(this.half+1),env:new Float32Array(this.half+1),prefix:new Float64Array(this.half+2),
+   primed:false,fluxAvg:0,gain:1,prevEnergy:0
   }));
   this.total=0;this.frameEnd=this.N;this.mono=true;
   this.port.onmessage=e=>{
@@ -66,7 +67,7 @@ class MishkatPitch extends AudioWorkletProcessor{
     this.target=Math.min(2,Math.max(0.5,e.data.factor));
     this.wetTarget=Math.abs(this.target-1)<0.0005?0:1;
     if(this.wetTarget===1&&!this.active){this.active=true;this.frameEnd=this.total+this.hop;
-     for(const c of this.ch){c.primed=false;c.outBuf.fill(0);c.norm.fill(0);}}
+     for(const c of this.ch){c.primed=false;c.outBuf.fill(0);c.norm.fill(0);c.gain=1;}}
    }};
  }
  fft(re,im,inverse){
@@ -92,7 +93,7 @@ class MishkatPitch extends AudioWorkletProcessor{
   const re=c.re,im=c.im;
   for(let i=0;i<N;i++){re[i]=c.inBuf[(frameStart+i)&this.mask]*this.win[i];im[i]=0;}
   this.fft(re,im,false);
-  // التحليل: مقدار وتردد حقيقي لكل خانة
+  let maxMag=0,anaEnergy=0,flux=0,fluxCount=0;
   for(let k=0;k<=half;k++){
    const mag=Math.hypot(re[k],im[k]),phase=Math.atan2(im[k],re[k]);
    let delta=0;
@@ -104,38 +105,96 @@ class MishkatPitch extends AudioWorkletProcessor{
    c.anaMag[k]=mag;c.anaPhase[k]=phase;
    c.anaFreq[k]=k*freqPerBin+delta/(2*Math.PI)*sr/this.hop;
    c.logMag[k]=Math.log(mag+1e-7);
+   if(mag>maxMag)maxMag=mag;
+   anaEnergy+=mag*mag;
+   if(c.primed&&k>2&&mag>maxMag*0.002){const d=c.logMag[k]-c.prevLogMag[k];if(d>0)flux+=d;fluxCount++;}
   }
+  const wasPrimed=c.primed;
   c.primed=true;
-  // غلاف الطيف (طابع الصوت) بتنعيم لوغاريتمي
-  const hw=Math.max(4,Math.round(200/freqPerBin));
+  // كشف هجمة حرف: قفزة طيفية مفاجئة، عندها تُعاد الأطوار لهوية التحليل
+  // حتى تبقى بداية الحرف حادة طبيعية لا ممسوحة مموّهة
+  const fluxNorm=fluxCount?flux/fluxCount:0;
+  const transient=wasPrimed&&fluxNorm>Math.max(0.22,c.fluxAvg*2.4)&&anaEnergy>c.prevEnergy*1.25;
+  if(!transient)c.fluxAvg=c.fluxAvg*0.92+fluxNorm*0.08;
+  c.prevEnergy=anaEnergy;
+  for(let k=0;k<=half;k++)c.prevLogMag[k]=c.logMag[k];
+  // غلاف الطابع بتنعيم لوغاريتمي عرضه يتناسب مع التردد:
+  // ضيق عند الجهير حتى لا يذوب، وواسع عند الحاد حتى لا يخشخش
   c.prefix[0]=0;
   for(let k=0;k<=half;k++)c.prefix[k+1]=c.prefix[k]+c.logMag[k];
   for(let k=0;k<=half;k++){
+   const hw=Math.min(90,Math.max(3,Math.round(k*0.18)));
    const a=Math.max(0,k-hw),b=Math.min(half,k+hw);
    c.env[k]=Math.exp((c.prefix[b+1]-c.prefix[a])/(b-a+1));
   }
-  // التركيب: نقل الخانات بمعامل النغمة مع إعادة غلاف الطابع الأصلي
-  c.synMag.fill(0);c.synFreq.fill(0);c.synSrc.fill(-1);
+  // قمم التوافقيات: كل خانة تنتمي لقمتها، وطورها مقفل على طور القمة
+  let peakCount=0;
+  const thresh=maxMag*0.004;
+  for(let k=1;k<half;k++){
+   if(c.anaMag[k]>thresh&&c.anaMag[k]>=c.anaMag[k-1]&&c.anaMag[k]>c.anaMag[k+1])c.peakList[peakCount++]=k;
+  }
+  if(peakCount===0){c.peakList[0]=Math.max(1,Math.round(120/freqPerBin));peakCount=1;}
+  let pi=0;
+  for(let k=0;k<=half;k++){
+   while(pi<peakCount-1&&k>(c.peakList[pi]+c.peakList[pi+1])/2)pi++;
+   c.peakOf[k]=c.peakList[pi];
+  }
+  // التركيب: نقل كسري بين خانتين وجمع بالقوة لا بالمقدار،
+  // فلا تتضخم التصادمات عند الخفض ولا تثقب الفجوات عند الرفع
+  c.synPow.fill(0);c.synFreq.fill(0);c.synSrc.fill(-1);c.synBest.fill(0);
   const f=this.factor;
   for(let k=0;k<=half;k++){
-   const j=Math.round(k*f);
-   if(j>half)continue;
+   const pos=k*f;
+   if(pos>half)continue;
    let corr=1;
-   if(k>2&&j>2){
-    corr=c.env[j]/(c.env[k]+1e-9);
-    corr=Math.pow(Math.min(2.8,Math.max(0.35,corr)),0.6);
+   const j0=Math.floor(pos);
+   if(k>2&&j0>2){
+    corr=c.env[Math.min(half,j0)]/(c.env[k]+1e-9);
+    corr=Math.pow(Math.min(3,Math.max(0.3,corr)),0.85);
    }
-   const contrib=c.anaMag[k]*corr;
-   if(contrib>c.synMag[j]){c.synFreq[j]=c.anaFreq[k]*f;c.synSrc[j]=k;}
-   c.synMag[j]+=contrib;
+   const contrib=c.anaMag[k]*corr,pow2=contrib*contrib,frac=pos-j0;
+   c.synPow[j0]+=pow2*(1-frac);
+   if(j0<half)c.synPow[j0+1]+=pow2*frac;
+   const jn=Math.round(pos);
+   if(contrib>c.synBest[jn]){c.synBest[jn]=contrib;c.synFreq[jn]=c.anaFreq[k]*f;c.synSrc[jn]=k;}
+  }
+  let synEnergy=0;
+  for(let k=0;k<=half;k++){c.synMag[k]=Math.sqrt(c.synPow[k]);synEnergy+=c.synPow[k];}
+  // سد فجوات صغيرة عند الرفع باستيفاء المقدار من الجارين
+  for(let k=1;k<half;k++){
+   if(c.synMag[k]===0&&c.synMag[k-1]>0&&c.synMag[k+1]>0){
+    c.synMag[k]=(c.synMag[k-1]+c.synMag[k+1])/2;
+    if(c.synSrc[k]<0)c.synSrc[k]=c.synSrc[k-1];
+   }
+  }
+  // معايرة طاقة الإطار: مستوى المعدّل كالأصلي، بلا نفخ ولا خفوت مموّج
+  if(synEnergy>0&&anaEnergy>0){
+   const target=Math.min(1.6,Math.max(0.65,Math.sqrt(anaEnergy/synEnergy)));
+   c.gain+=(target-c.gain)*0.25;
+  }
+  // تقدّم طور القمم وحدها، وبقية الخانات مقفلة عليها بفارق طورها الأصلي
+  for(let n=0;n<peakCount;n++){
+   const p=c.peakList[n],jp=Math.round(p*f);
+   if(jp>half)continue;
+   if(transient||!wasPrimed)c.sumPhase[jp]=c.anaPhase[p];
+   else{
+    let delta=c.anaFreq[p]*f-jp*freqPerBin;
+    c.sumPhase[jp]+=delta*2*Math.PI*this.hop/sr+jp*expct;
+   }
   }
   for(let k=0;k<=half;k++){
-   let delta=c.synFreq[k]-k*freqPerBin;
-   delta*=2*Math.PI*this.hop/sr;
-   delta+=k*expct;
-   c.sumPhase[k]+=delta;
-   re[k]=c.synMag[k]*Math.cos(c.sumPhase[k]);
-   im[k]=c.synMag[k]*Math.sin(c.sumPhase[k]);
+   const src=c.synSrc[k];
+   if(src>=0){
+    const p=c.peakOf[src],jp=Math.min(half,Math.round(p*f));
+    c.synPhase[k]=c.sumPhase[jp]+(c.anaPhase[src]-c.anaPhase[p]);
+   }else{
+    let delta=c.synFreq[k]-k*freqPerBin;
+    c.sumPhase[k]+=delta*2*Math.PI*this.hop/sr+k*expct;
+    c.synPhase[k]=c.sumPhase[k];
+   }
+   const mag=c.synMag[k]*c.gain;
+   re[k]=mag*Math.cos(c.synPhase[k]);
+   im[k]=mag*Math.sin(c.synPhase[k]);
   }
   for(let k=1;k<half;k++){re[N-k]=re[k];im[N-k]=-im[k];}
   im[0]=0;im[half]=0;
@@ -149,15 +208,12 @@ class MishkatPitch extends AudioWorkletProcessor{
   const inp=inputs[0],out=outputs[0];
   if(!inp.length||!out.length)return true;
   const frames=out[0].length,sr=sampleRate;
-  // اختصار الأحادي: أغلب التلاوة قناتاها متطابقتان، فمعالجة واحدة تكفي وتخفف الحمل للنصف
   let mono=inp.length<2;
   if(!mono){mono=true;for(let i=0;i<frames;i++)if(inp[0][i]!==inp[1][i]){mono=false;break;}}
   if(!mono&&this.mono){const c=this.ch[1];c.primed=false;c.outBuf.fill(0);c.norm.fill(0);}
   this.mono=mono;
   const fadeStep=1/(0.04*sr);
   for(let i=0;i<frames;i++){
-   // قناة معالجة واحدة من مزج القناتين: معالجة كل قناة وحدها تفرّق طوريهما
-   // فيُسمع الصوت مكررًا واسعًا، والمزج يعطي صوتًا واحدًا متماسكًا في القناتين
    {const l=inp[0]?inp[0][i]:0,r=inp.length>1&&inp[1]?inp[1][i]:l;
     this.ch[0].inBuf[this.total&this.mask]=(l+r)/2;
     this.ch[1].inBuf[this.total&this.mask]=r;this.dryL[this.total&this.mask]=l;}
@@ -181,12 +237,10 @@ class MishkatPitch extends AudioWorkletProcessor{
     let wetSig=dry;
     if(this.active||this.wet>0){
      const n=c.norm[p];
-     wetSig=n>0.05?c.outBuf[p]/n*1.28:dry;
+     wetSig=n>0.05?c.outBuf[p]/n:dry;
     }
     out[ch][i]=this.wet>=1?wetSig:dry*(1-this.wet)+wetSig*this.wet;
    }
-   // المسح بعد قراءة القناتين معًا: مسح اليمنى أثناء قراءة اليسرى كان يجعل
-   // اليمنى ترجع للصوت الأصلي، فيُسمع صوتان متكرران (معدّل يسارًا وأصلي يمينًا)
    {const p=readPos&this.mask;this.ch[0].outBuf[p]=0;this.ch[0].norm[p]=0;this.ch[1].outBuf[p]=0;this.ch[1].norm[p]=0;}
   }
   return true;
