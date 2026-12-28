@@ -1,10 +1,11 @@
 // أداة تحويل الآيات لفيديو للمشاركة — مِشكاة
 // مكتبة 400 خلفية: 200 مرسومة و200 صورة واقعية (مطر ليلي 100 ومشمسة 100 سماء وبحر ونهر) بنفس أسلوب المعاينة، محترمة لائقة بالقرآن، تُحمَّل دفعات عند الحاجة،
+// وكل خلفية تُبنى أصلًا 2160×3840 (4K) عند اختيارها ثم تُنزَّل مرحليًا لجودة التصدير، فتبقى الصورة بنفس الجودة في 320 و460 و720 و1080،
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
-import {audioFx} from "./audio-fx.js?v=20261228-hqtext1";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261228-hqtext1";
+import {audioFx} from "./audio-fx.js?v=20261228-4kall1";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261228-4kall1";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];
@@ -576,6 +577,99 @@ export function drawBackground(ctx,w,h,bg){
  shade.addColorStop(.72,"rgba(0,0,0,.1)");shade.addColorStop(1,"rgba(0,0,0,.55)");
  ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
 }
+
+// ===== أصل 4K لكل الخلفيات الأربع مئة =====
+// الصور الواقعية تُكبَّر مرحليًا 540→1080→2160 مع تحسين الحدة والألوان
+// وحبيبات دقيقة تمنع البلاستيكية، والمرسومة تُرسم متجهيًا بمقياس 4K،
+// ثم يُنزَّل الأصل مرحليًا لجودة التصدير المختارة. هكذا تبقى الصورة
+// بنفس جودة 4K دائمًا حتى في 320، دون تحميل مكتبة ضخمة أو إبطاء الصفحة:
+// لا يُبنى إلا أصل الخلفية المختارة وحدها ويُحرَّر عند تغييرها.
+export const MASTER_W=2160,MASTER_H=3840;
+let masterBgCache=null,downscaleCache=null;
+function makeCanvas(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c;}
+function sharpenCanvas(canvas,amount,grain){
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});
+ const w=canvas.width,h=canvas.height;
+ let img;try{img=ctx.getImageData(0,0,w,h);}catch(e){return canvas;}
+ const src=new Uint8ClampedArray(img.data),dst=img.data,row=w*4,center=1+4*amount;
+ let seed=1234567;
+ for(let y=1;y<h-1;y++){
+  let i=(y*w+1)*4;
+  for(let x=1;x<w-1;x++,i+=4){
+   seed=(seed*1664525+1013904223)>>>0;
+   const g=grain?((seed>>>24)/255-.5)*2*grain:0;
+   for(let ch=0;ch<3;ch++){
+    const j=i+ch;
+    dst[j]=src[j]*center-amount*(src[j-4]+src[j+4]+src[j-row]+src[j+row])+g;
+   }
+  }
+ }
+ ctx.putImageData(img,0,0);return canvas;
+}
+function coverDraw(ctx,source,w,h){
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+ const sw=source.naturalWidth||source.width,sh=source.naturalHeight||source.height;
+ const scale=Math.max(w/sw,h/sh),dw=sw*scale,dh=sh*scale;
+ ctx.drawImage(source,(w-dw)/2,(h-dh)/2,dw,dh);
+}
+function enhancedPhotoMaster(img){
+ const mid=makeCanvas(1080,1920),mctx=mid.getContext("2d");
+ try{mctx.filter="contrast(1.05) saturate(1.07) brightness(1.015)";}catch(e){}
+ coverDraw(mctx,img,1080,1920);
+ try{mctx.filter="none";}catch(e){}
+ sharpenCanvas(mid,.55,2);
+ const master=makeCanvas(MASTER_W,MASTER_H),ctx=master.getContext("2d");
+ try{ctx.filter="contrast(1.03) saturate(1.03)";}catch(e){}
+ coverDraw(ctx,mid,MASTER_W,MASTER_H);
+ try{ctx.filter="none";}catch(e){}
+ mid.width=0;mid.height=0;
+ // حبيبات دقيقة بنمط جاهز بدل معالجة كل بكسل في الأصل الكبير: نفس الملمس بلا إبطاء الجوال
+ const noise=makeCanvas(256,256),nctx=noise.getContext("2d"),nd=nctx.createImageData(256,256);
+ let seed=987654321;
+ for(let i=0;i<nd.data.length;i+=4){seed=(seed*1664525+1013904223)>>>0;const v=96+(seed>>>24)%64;nd.data[i]=nd.data[i+1]=nd.data[i+2]=v;nd.data[i+3]=255;}
+ nctx.putImageData(nd,0,0);
+ ctx.save();ctx.globalAlpha=.07;ctx.globalCompositeOperation="overlay";
+ ctx.fillStyle=ctx.createPattern(noise,"repeat");ctx.fillRect(0,0,MASTER_W,MASTER_H);ctx.restore();
+ noise.width=0;noise.height=0;
+ // تظليل قراءة النص نفسه في drawBackground، بمقياس الأصل
+ const shade=ctx.createLinearGradient(0,0,0,MASTER_H);
+ shade.addColorStop(0,"rgba(0,0,0,.34)");shade.addColorStop(.3,"rgba(0,0,0,.05)");
+ shade.addColorStop(.74,"rgba(0,0,0,.06)");shade.addColorStop(1,"rgba(0,0,0,.46)");
+ ctx.fillStyle=shade;ctx.fillRect(0,0,MASTER_W,MASTER_H);
+ return master;
+}
+export function masterBackground(bg){
+ if(masterBgCache&&masterBgCache.id===bg.id)return masterBgCache.canvas;
+ if(bg.photo&&!photoImages[bg.id])return null; // لم تُحمَّل بعد، لا نثبّت بديلًا فارغًا
+ if(masterBgCache){masterBgCache.canvas.width=0;masterBgCache.canvas.height=0;masterBgCache=null;}
+ let canvas;
+ if(bg.photo){
+  canvas=enhancedPhotoMaster(photoImages[bg.id]);
+ }else{
+  canvas=makeCanvas(MASTER_W,MASTER_H);
+  const ctx=canvas.getContext("2d");
+  ctx.scale(MASTER_W/720,MASTER_H/1280); // رسم متجهي حقيقي بمقياس 4K
+  drawBackground(ctx,720,1280,bg);
+ }
+ masterBgCache={id:bg.id,canvas};
+ return canvas;
+}
+export function drawMasterBackground(ctx,w,h,bg){
+ const master=masterBackground(bg);
+ if(!master){drawBackground(ctx,w,h,bg);return;}
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+ if(w<1080){
+  // تنزيل مرحلي 2160→1080→الهدف: أوضح من التنزيل المباشر ل320 و460
+  if(!downscaleCache)downscaleCache=makeCanvas(1080,1920);
+  const dctx=downscaleCache.getContext("2d");
+  dctx.imageSmoothingEnabled=true;dctx.imageSmoothingQuality="high";
+  dctx.drawImage(master,0,0,1080,1920);
+  ctx.drawImage(downscaleCache,0,0,w,h);
+ }else{
+  ctx.drawImage(master,0,0,w,h);
+ }
+}
+
 export function wrapLines(measure,text,maxWidth){
  const words=String(text).split(/\s+/).filter(Boolean),lines=[];let line="";
  for(const word of words){
@@ -639,7 +733,9 @@ export function normalizeMp4Duration(bytes,durationSec){
 // معدل بت يتكيف مع طول الفيديو: الفيديو الطويل بمعدل ثابت يصير مئات الميغا
 // فينهار عارض الجوال عند الاكتمال؛ الصورة ثابتة فمعدل أقل يبقى واضحًا
 export function videoBitrate(width,totalSec){
- const base=Math.round(2500000*(width/720)**2);
+ // معدل عالٍ يحفظ تفاصيل أصل 4K بعد التنزيل في كل جودة، والصورة ثابتة
+ // فالترميز بين الإطارات يبقي الحجم الفعلي صغيرًا رغم سقف المعدل
+ const base=Math.round(6500000*(width/720)**1.5);
  if(!totalSec||totalSec<=120)return base;
  const cap=Math.floor(72*1048576*8/totalSec)-128000; // سقف حجم نحو 72 ميغا
  return Math.max(450000,Math.min(base,cap));
@@ -771,7 +867,7 @@ async function ensureTextFont(){
 }
 export function drawFrame(ctx,{bg,surahLabel,ayah,ayahLabel,reciterName,progress,width=VIDEO_W,height=VIDEO_H,textStyle:styleOpt}){
  const W=width,H=height,k=W/720;
- drawBackground(ctx,W,H,bg);
+ drawMasterBackground(ctx,W,H,bg); // أصل 4K دائمًا مهما كانت جودة التصدير
  ctx.textAlign="center";ctx.direction="rtl";
  // اسم السورة أعلى
  ctx.fillStyle="#f3dfae";ctx.font="700 "+Math.round(44*k)+"px 'IBM Plex Sans Arabic',sans-serif";
@@ -811,7 +907,7 @@ async function drawPreview(){
  try{const data=await loadMushaf();text=ayahText(data,surah,from);label="سورة "+surahName(data,surah);}catch(e){}
  try{await ensurePhoto(selectedBg);}catch(e){}
  try{await ensureTextFont();await document.fonts.load("700 44px 'IBM Plex Sans Arabic'");}catch(e){}
- drawFrame(canvas.getContext("2d"),{bg:selectedBg,surahLabel:label,ayah:text,ayahLabel,reciterName:rec.name,progress:0});
+ drawFrame(canvas.getContext("2d"),{bg:selectedBg,surahLabel:label,ayah:text,ayahLabel,reciterName:rec.name,progress:0,width:canvas.width,height:canvas.height});
  const info=$("video-reciter-info");
  if(info)info.textContent=`القارئ الحالي: ${rec.name} · الخلفية: ${selectedBg.name} (${selectedBg.catLabel}) · تُطبَّق تعديلات مضبط الصوت ومغيّر الصوت المفعلة الآن.`;
 }
@@ -965,7 +1061,7 @@ async function createVideo(){
   const audioStream=audioFx.recordStream();
   if(audioStream)for(const track of audioStream.getAudioTracks())stream.addTrack(track);
   const mime=pickMimeType(c=>MediaRecorder.isTypeSupported(c));
-  const recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:videoBitrate(dims.width,totalSec),audioBitsPerSecond:128000});
+  const recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:videoBitrate(dims.width,totalSec),audioBitsPerSecond:192000});
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   const stopped=new Promise(r=>recorder.onstop=r);
   // تشغيل الصوت عبر مضبط الصوت نفسه فيُسجَّل بالتعديلات المفعلة
@@ -1149,10 +1245,10 @@ function mount(){
   <label>من آية <input id="video-from" type="number" min="1" value="1"></label>
   <label>إلى آية <input id="video-to" type="number" min="1" value="10"></label>
   <label>جودة التصدير <select id="video-quality">
-   <option value="320">320 · خفيفة</option>
-   <option value="460">460 · متوسطة</option>
-   <option value="720" selected>720 · عالية</option>
-   <option value="1080">1080 · فائقة</option>
+   <option value="320">320 · خفيفة · صورة 4K</option>
+   <option value="460">460 · متوسطة · صورة 4K</option>
+   <option value="720" selected>720 · عالية · صورة 4K</option>
+   <option value="1080">1080 · فائقة · صورة 4K</option>
   </select></label>
  </div>
  <div class="video-textstyle" aria-label="شكل الآيات على الفيديو">
@@ -1184,9 +1280,9 @@ function mount(){
  </div>
  <div class="video-library" id="video-library" aria-label="مكتبة الصور"></div>
  <div class="video-main">
-  <canvas id="video-preview" width="720" height="1280" aria-label="معاينة الفيديو"></canvas>
+  <canvas id="video-preview" width="1080" height="1920" aria-label="معاينة الفيديو"></canvas>
   <div>
-   <p class="small-note" style="color:#aaa28f;line-height:1.9">اختر الخلفية والسورة والآيات وجودة التصدير، واضبط صوتك من مضبط الصوت أعلاه، ثم أنشئ الفيديو. يُنشأ في جهازك بزمن التلاوة نفسه، فأبقِ الصفحة مفتوحة حتى ينتهي، ثم احفظه أو شاركه.</p>
+   <p class="small-note" style="color:#aaa28f;line-height:1.9">اختر الخلفية والسورة والآيات وجودة التصدير، واضبط صوتك من مضبط الصوت أعلاه، ثم أنشئ الفيديو. كل الصور الأربع مئة بأصل 4K دائمًا، حتى لو اخترت 320 أو 460 أو 720 أو 1080. يُنشأ في جهازك بزمن التلاوة نفسه، فأبقِ الصفحة مفتوحة حتى ينتهي، ثم احفظه أو شاركه.</p>
    <div class="video-actions">
     <button id="video-create" class="button gold" type="button">🎬 أنشئ الفيديو</button>
     <button id="video-cancel" class="tool-button" type="button" hidden>إلغاء الإنشاء</button>

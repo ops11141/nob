@@ -2,7 +2,7 @@
 // مصدر الصوت: EveryAyah ملف لكل آية مع تحميل مسبق للتالية، وmp3quran ملف سورة كامل يمشي متصلًا بتوقيت الآيات بلا قفز بينها.
 // الانتقال بين الآيات متصل بهدوء طبيعي: لا صمت مطبق مضاف ولا توقف مفاجئ.
 // قرّاء ملف لكل آية تُبدَّل آياتهم بتداخل صوتي قصير ناعم، وقرّاء ملف السورة يمشي ملفهم متصلًا كما هو.
-import {audioFx} from "./audio-fx.js?v=20261228-hqtext1";
+import {audioFx} from "./audio-fx.js?v=20261228-4kall1";
 export const CROSSFADE_MS=320;
 export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
