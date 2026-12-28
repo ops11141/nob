@@ -3,8 +3,8 @@
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
-import {audioFx} from "./audio-fx.js?v=20261228-noyoutube1";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261228-noyoutube1";
+import {audioFx} from "./audio-fx.js?v=20261228-hqtext1";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261228-hqtext1";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];
@@ -512,7 +512,7 @@ function drawSunny(ctx,bg,r){
 // ===== الصور الواقعية 200: تُحمَّل دفعات 25 عند الحاجة فقط =====
 const photoChunks={},photoImages={};
 export async function loadPhotoChunk(chunk){
- if(!photoChunks[chunk])photoChunks[chunk]=import(`./photos-${chunk}.js?v=20261227-real200`).then(m=>m.PHOTOS);
+ if(!photoChunks[chunk])photoChunks[chunk]=import(`./photos-${chunk}.js?v=20261228-hq540`).then(m=>m.PHOTOS);
  return photoChunks[chunk];
 }
 export async function photoDataUrl(bg){
@@ -532,7 +532,8 @@ export function drawBackground(ctx,w,h,bg){
  const r=rng(bg.seed),pal=PALETTES[bg.seed%PALETTES.length];
  if(bg.photo){
   const img=photoImages[bg.id];
-  if(img){ // قصّ جميل يملأ الإطار كاملًا بلا تشويه
+  if(img){ // قصّ جميل يملأ الإطار كاملًا بلا تشويه، وتنعيم عالي الجودة عند التكبير
+   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
    const scale=Math.max(w/img.width,h/img.height),dw=img.width*scale,dh=img.height*scale;
    ctx.drawImage(img,(w-dw)/2,(h-dh)/2,dw,dh);
   }else{ctx.fillStyle=bg.cat==="rainnight"?"#0a1a2c":"#7ec8f2";ctx.fillRect(0,0,w,h);}
@@ -736,7 +737,39 @@ function selection(){
  let to=Math.max(from,Math.min(max,Number($("video-to")?.value)||from));
  return {surah,from,to,max};
 }
-export function drawFrame(ctx,{bg,surahLabel,ayah,ayahLabel,reciterName,progress,width=W,height=H}){
+// ===== شكل الآيات على الفيديو: تصميم الخط وحجمه ولونه، الافتراضي كما كان تمامًا =====
+export const TEXT_FONTS={
+ amiri:{label:"أميري · كلاسيكي",family:'Amiri,"Noto Naskh Arabic",serif',weight:400,line:1.95,google:"Amiri:wght@400;700"},
+ scheherazade:{label:"شهرزاد · مصحفي",family:'"Scheherazade New","Noto Naskh Arabic",serif',weight:400,line:2.05,google:"Scheherazade+New:wght@400;700"},
+ naskh:{label:"نسخ · واضح",family:'"Noto Naskh Arabic",Amiri,serif',weight:500,line:1.9,google:"Noto+Naskh+Arabic:wght@400;500;700"},
+ ruqaa:{label:"رقعة · مزخرف",family:'"Aref Ruqaa",Amiri,serif',weight:400,line:2.0,google:"Aref+Ruqaa:wght@400;700"},
+ lateef:{label:"لطيف · انسيابي",family:'Lateef,Amiri,serif',weight:400,line:1.85,google:"Lateef:wght@400;700"},
+};
+export const TEXT_COLORS=[["#ffffff","أبيض"],["#f3dfae","ذهبي"],["#fff6da","كريمي"],["#bfe3ff","سماوي"],["#ffd7e8","وردي"],["#d9f2e4","نعناعي"]];
+export const DEFAULT_TEXT_STYLE={font:"amiri",size:100,color:"#ffffff"};
+export function normalizeTextStyle(v){
+ const font=TEXT_FONTS[v?.font]?v.font:"amiri";
+ const size=Math.max(70,Math.min(140,Math.round(Number(v?.size)||100)));
+ const color=/^#[0-9a-fA-F]{6}$/.test(v?.color||"")?v.color.toLowerCase():"#ffffff";
+ return {font,size,color};
+}
+let textStyle={...DEFAULT_TEXT_STYLE};
+try{textStyle=normalizeTextStyle(JSON.parse(localStorage.getItem("mishkat-video-text-style")||"null"));}catch(e){}
+let textFontsLoaded=false;
+function loadTextFonts(){
+ if(textFontsLoaded||typeof document==="undefined")return;textFontsLoaded=true;
+ const fams=Object.values(TEXT_FONTS).map(f=>f.google).join("&family=");
+ const link=document.createElement("link");link.rel="stylesheet";
+ link.href="https://fonts.googleapis.com/css2?family="+fams+"&display=swap";
+ link.addEventListener("load",()=>drawPreview());
+ document.head.appendChild(link);
+}
+async function ensureTextFont(){
+ loadTextFonts();
+ const f=TEXT_FONTS[textStyle.font];
+ try{await document.fonts.load(f.weight+" 58px "+f.family.split(",")[0]);}catch(e){}
+}
+export function drawFrame(ctx,{bg,surahLabel,ayah,ayahLabel,reciterName,progress,width=VIDEO_W,height=VIDEO_H,textStyle:styleOpt}){
  const W=width,H=height,k=W/720;
  drawBackground(ctx,W,H,bg);
  ctx.textAlign="center";ctx.direction="rtl";
@@ -746,17 +779,18 @@ export function drawFrame(ctx,{bg,surahLabel,ayah,ayahLabel,reciterName,progress
  ctx.fillText(surahLabel,W/2,104*k);
  ctx.strokeStyle="rgba(243,223,174,.75)";ctx.lineWidth=2*k;
  ctx.beginPath();ctx.moveTo(W/2-130*k,132*k);ctx.lineTo(W/2+130*k,132*k);ctx.stroke();
- // الآية وسطًا بحجم يتكيف مع طولها
- let size=54*k,lines=[];
- while(size>28*k){
-  ctx.font=`400 ${size}px Amiri,"Noto Naskh Arabic",serif`;
+ // الآية وسطًا بالخط والحجم واللون المختارة، وتتكيف مع طولها حتى لا تخرج عن الإطار
+ const ts=normalizeTextStyle(styleOpt||textStyle),tf=TEXT_FONTS[ts.font];
+ let size=54*k*ts.size/100,lines=[];
+ while(size>24*k){
+  ctx.font=`${tf.weight} ${size}px ${tf.family}`;
   // هامش أمان: قياس العرض قد يقلّ عن العرض المرسوم فعليًا مع علامات المصحف
   lines=wrapLines(t=>ctx.measureText(t).width*1.22,ayah,W-120*k);
-  if(lines.length*size*1.95<=640*k)break;
-  size-=4*k;
+  if(lines.length*size*tf.line<=660*k)break;
+  size-=3*k;
  }
- const lh=size*1.95,startY=H/2-((lines.length-1)*lh)/2;
- ctx.fillStyle="#ffffff";ctx.shadowBlur=18*k;
+ const lh=size*tf.line,startY=H/2-((lines.length-1)*lh)/2;
+ ctx.fillStyle=ts.color;ctx.shadowBlur=18*k;
  lines.forEach((line,i)=>ctx.fillText(line,W/2,startY+i*lh));
  // رقم الآية والقارئ أسفل
  ctx.shadowBlur=10*k;ctx.fillStyle="#f3dfae";ctx.font="700 "+Math.round(34*k)+"px 'IBM Plex Sans Arabic',sans-serif";
@@ -776,7 +810,7 @@ async function drawPreview(){
  let text="﴿ آيَةٌ مِن كِتَابِ ٱللَّهِ ﴾",label="سورة "+surah,ayahLabel="الآية "+from;
  try{const data=await loadMushaf();text=ayahText(data,surah,from);label="سورة "+surahName(data,surah);}catch(e){}
  try{await ensurePhoto(selectedBg);}catch(e){}
- try{await document.fonts.load("400 58px Amiri");await document.fonts.load("700 44px 'IBM Plex Sans Arabic'");}catch(e){}
+ try{await ensureTextFont();await document.fonts.load("700 44px 'IBM Plex Sans Arabic'");}catch(e){}
  drawFrame(canvas.getContext("2d"),{bg:selectedBg,surahLabel:label,ayah:text,ayahLabel,reciterName:rec.name,progress:0});
  const info=$("video-reciter-info");
  if(info)info.textContent=`القارئ الحالي: ${rec.name} · الخلفية: ${selectedBg.name} (${selectedBg.catLabel}) · تُطبَّق تعديلات مضبط الصوت ومغيّر الصوت المفعلة الآن.`;
@@ -923,7 +957,7 @@ async function createVideo(){
   const speed=audioFx.settings.speed||1;
   const totalSec=prep.total/speed;
   if(totalSec>600)throw new Error("النطاق طويل جدًا لفيديو قصير (أكثر من 10 دقائق)، قلّص الآيات.");
-  try{await document.fonts.load("400 58px Amiri");await document.fonts.load("700 44px 'IBM Plex Sans Arabic'");}catch(e){}
+  try{await ensureTextFont();await document.fonts.load("700 44px 'IBM Plex Sans Arabic'");}catch(e){}
   const quality=Number($("video-quality")?.value)||720;const dims=videoDimensions(quality);
   const canvas=document.createElement("canvas");canvas.width=dims.width;canvas.height=dims.height;
   const ctx2d=canvas.getContext("2d");
@@ -1095,7 +1129,16 @@ function mount(){
 #video-status{margin-top:10px;padding:10px 13px;border:1px solid #3d3a2d;border-radius:10px;background:#191d17;color:#cbbd9c;font-size:12px;line-height:1.8}
 #video-result{margin-top:14px}
 #video-result-player{width:min(300px,100%);border-radius:14px;border:1px solid #5a4b32;display:block}
-@media(max-width:760px){.video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.video-main{grid-template-columns:150px 1fr}#video-preview{width:150px}}
+.video-textstyle{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px;padding:12px;border:1px solid #4a4739;border-radius:12px;background:rgba(20,23,18,.55)}
+.video-textstyle>strong{grid-column:1/-1;color:#e4c77f;font-size:13px}
+.video-textstyle label{display:grid;gap:6px;font-size:12px;font-weight:700;color:#c6a86d}
+.video-textstyle select,.video-textstyle input[type=color]{width:100%;min-width:0;border:1px solid #4a4739;border-radius:11px;padding:10px 12px;background:#141712;color:#f0e9db;font:600 14px "IBM Plex Sans Arabic",sans-serif;outline:none;color-scheme:dark}
+.video-textstyle input[type=color]{height:44px;padding:4px;cursor:pointer}
+.video-textstyle input[type=range]{width:100%;accent-color:#b99a5e;min-height:44px}
+.video-swatches{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.video-swatch{width:34px;height:34px;border-radius:50%;border:2px solid #6f5d3c;cursor:pointer;padding:0}
+.video-swatch.active{border-color:#e4c77f;box-shadow:0 0 0 2px #a98b5455}
+@media(max-width:760px){.video-textstyle{grid-template-columns:1fr}.video-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.video-main{grid-template-columns:150px 1fr}#video-preview{width:150px}}
 @media(max-width:520px){.video-main{grid-template-columns:1fr}#video-preview{width:min(240px,80%);margin:auto}}`;
  document.head.appendChild(style);
  const tool=document.createElement("details");
@@ -1111,6 +1154,19 @@ function mount(){
    <option value="720" selected>720 · عالية</option>
    <option value="1080">1080 · فائقة</option>
   </select></label>
+ </div>
+ <div class="video-textstyle" aria-label="شكل الآيات على الفيديو">
+  <strong>شكل الآيات على الفيديو</strong>
+  <label>تصميم الخط <select id="video-text-font">
+   <option value="amiri">أميري · كلاسيكي</option>
+   <option value="scheherazade">شهرزاد · مصحفي</option>
+   <option value="naskh">نسخ · واضح</option>
+   <option value="ruqaa">رقعة · مزخرف</option>
+   <option value="lateef">لطيف · انسيابي</option>
+  </select></label>
+  <label>حجم الخط <span id="video-text-size-value">100٪</span><input id="video-text-size" type="range" min="70" max="140" step="5" value="100"></label>
+  <label>لون الخط <span class="video-swatches" id="video-text-swatches"></span></label>
+  <label>لون مخصص <input id="video-text-color" type="color" value="#ffffff"></label>
  </div>
  <p class="small-note" id="video-reciter-info" style="color:#aaa28f"></p>
  <div class="video-cats" role="group" aria-label="تصنيف الصور">
@@ -1196,6 +1252,30 @@ function mount(){
   $(id).addEventListener("change",drawPreview);
  for(const id of ["reciter-select","surah-reciter-select"])
   $(id)?.addEventListener("change",drawPreview);
+ // شكل الآيات: معاينة حية عند كل تغيير، وحفظ الاختيار على الجهاز
+ const fontSel=$("video-text-font"),sizeRange=$("video-text-size"),sizeVal=$("video-text-size-value"),colorInput=$("video-text-color"),swatches=$("video-text-swatches");
+ const syncTextControls=()=>{
+  fontSel.value=textStyle.font;sizeRange.value=String(textStyle.size);
+  sizeVal.textContent=textStyle.size+"٪";colorInput.value=textStyle.color;
+  swatches.querySelectorAll(".video-swatch").forEach(b=>b.classList.toggle("active",b.dataset.color===textStyle.color));
+ };
+ const applyTextStyle=()=>{
+  textStyle=normalizeTextStyle(textStyle);
+  try{localStorage.setItem("mishkat-video-text-style",JSON.stringify(textStyle));}catch(e){}
+  syncTextControls();drawPreview();
+ };
+ for(const [color,label] of TEXT_COLORS){
+  const b=document.createElement("button");b.type="button";b.className="video-swatch";
+  b.dataset.color=color;b.title=label;b.setAttribute("aria-label","لون الخط "+label);
+  b.style.background=color;
+  b.addEventListener("click",()=>{textStyle.color=color;applyTextStyle();});
+  swatches.appendChild(b);
+ }
+ fontSel.addEventListener("change",()=>{textStyle.font=fontSel.value;applyTextStyle();});
+ sizeRange.addEventListener("input",()=>{textStyle.size=Number(sizeRange.value);applyTextStyle();});
+ colorInput.addEventListener("input",()=>{textStyle.color=colorInput.value;applyTextStyle();});
+ syncTextControls();
+ tool.addEventListener("toggle",()=>{if(tool.open){loadTextFonts();drawPreview();}});
  $("video-create").addEventListener("click",createVideo);
  $("video-cancel").addEventListener("click",()=>{
   if(!creating)return;creating.cancelled=true;
