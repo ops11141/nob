@@ -9,7 +9,7 @@ for(const s of [fx,sunan]){
   assert(s.includes("cubic"),"cubic resampling");
   assert(!s.includes("خطوط تأخير متداخلة"),"no delay-line engine");
 }
-assert(idx.includes("20261228-wsola1"));
+assert(idx.includes("20261228-ai1"));
 for(const s of [fx,sunan]){
   assert(s.includes("demud"),"de-mud clarity");
   assert(s.includes("predelay"),"filtered predelayed reverb");

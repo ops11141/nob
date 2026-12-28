@@ -2,7 +2,7 @@
 // مصدر الصوت: EveryAyah ملف لكل آية مع تحميل مسبق للتالية، وmp3quran ملف سورة كامل يمشي متصلًا بتوقيت الآيات بلا قفز بينها.
 // الانتقال بين الآيات متصل بهدوء طبيعي: لا صمت مطبق مضاف ولا توقف مفاجئ.
 // قرّاء ملف لكل آية تُبدَّل آياتهم بتداخل صوتي قصير ناعم، وقرّاء ملف السورة يمشي ملفهم متصلًا كما هو.
-import {audioFx} from "./audio-fx.js?v=20261228-wsola1";
+import {audioFx} from "./audio-fx.js?v=20261228-ai1";
 export const CROSSFADE_MS=320;
 export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
@@ -347,7 +347,14 @@ function init(){
  $("recitation-prev").addEventListener("click",()=>step(-1));
  $("recitation-speed").addEventListener("input",e=>{const v=Number(e.target.value);audioFx.setSpeed(v);const out=$("recitation-speed-value");if(out)out.textContent=v.toFixed(2)+"×";});
  document.querySelectorAll("[data-rec-step]").forEach(btn=>{const stepOnce=()=>{const el=$("recitation-speed");const step=Number(el.step)||0.01;el.value=Math.min(Number(el.max),Math.max(Number(el.min),Math.round((Number(el.value)+Number(btn.dataset.recStep)*step)*10000)/10000));el.dispatchEvent(new Event("input",{bubbles:true}));};let timer=null,delay=null;btn.addEventListener("click",stepOnce);btn.addEventListener("pointerdown",()=>{delay=setTimeout(()=>{timer=setInterval(stepOnce,90);},450);});["pointerup","pointerleave","pointercancel"].forEach(ev=>btn.addEventListener(ev,()=>{clearTimeout(delay);clearInterval(timer);}));});
- audioFx.mountPanel(v=>applySpeedToPlayers(v));
+ 
+// عيّنة «ذكاء اصطناعي»: الفاتحة بصوت القارئ الحالي، يسمعها عند ضغط الخيار فقط
+audioFx.aiSampleProvider=async()=>{
+ const r=reciter();
+ if(r.folder)return{name:r.name,kind:"ayah",url:ayahAudioUrl(r.folder,1,2)};
+ return{name:r.name,kind:"surah",url:r.server+"001.mp3"};
+};
+audioFx.mountPanel(v=>applySpeedToPlayers(v));
  document.addEventListener("mishkat:listen-ayah",e=>playSingleAyah(e.detail.surah,e.detail.ayah));
 }
 if(typeof document!=="undefined")init();

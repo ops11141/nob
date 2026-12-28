@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {RECITERS,AYAH_COUNTS,ayahAudioUrl} from "../public/quran/recitation.js";
-import {FX_PRESETS,FX_DEFAULTS,PITCH_WORKLET_SOURCE,noteName} from "../public/quran/audio-fx.js";
+import {FX_PRESETS,FX_DEFAULTS,PITCH_WORKLET_SOURCE,noteName,analyzeChannels,aiSettingsForFeatures} from "../public/quran/audio-fx.js";
 assert.equal(RECITERS.length,52);
 assert.equal(new Set(RECITERS.map(r=>r.id)).size,52,"no duplicate reciter ids");
 assert.equal(new Set(RECITERS.map(r=>r.name)).size,52,"no duplicate reciter names");
@@ -50,7 +50,7 @@ assert.ok(fx.includes('anchor.insertAdjacentElement("afterend",panel)'),"panel u
 assert.ok(fx.includes("reader-controls")&&fx.includes("ضبط الصوت")&&fx.includes("صدى مسجد")&&fx.includes("إعادة الضبط"));
 assert.ok(fx.includes("createConvolver")&&fx.includes("AudioWorkletNode")&&fx.includes("mishkat-audio-fx-v1"),"reverb, pitch, persistence");
 assert.ok(rec.includes('a.crossOrigin="anonymous"')&&rec.includes("audioFx.route"),"CORS routing for WebAudio");
-assert.ok(html.includes("recitation.js?v=20261228-wsola1"),"cache-busting version");
+assert.ok(html.includes("recitation.js?v=20261228-ai1"),"cache-busting version");
 // كل استيرادات التلاوة والصوت برقم إصدار واحد، وإلا حُمّلت الوحدة مرتين
 // فعمل عنصرا صوت معًا وسُمع صوتان (خلل الرعد للدوسري)
 const ayahVideo=readFileSync(new URL("../public/quran/ayah-video.js",import.meta.url),"utf8");
@@ -69,3 +69,16 @@ assert.ok(sunan.includes("ttsDestination(ctx)")&&sunan.includes("مغيّر ال
 assert.ok(!sunan.includes("طبقة الصوت (السرعة)"),"speed no longer mislabeled as pitch");
 assert.ok(sunan.includes("ttsVoicePreset")&&sunan.includes("حزين")&&sunan.includes("مشرق")&&sunan.includes("ttsNoteName"),"sunnah distinct voice presets + notes");
 console.log("voice changer ok");
+
+// «ذكاء اصطناعي»: يحلّل صوت القارئ ويختار تعديلات مختلفة بحسبه، والنغمة صفر
+const sr=44100,mk=(freq,amp,secs,stereo)=>{const n=Math.floor(sr*secs),l=new Float32Array(n),r=new Float32Array(n);
+ for(let i=0;i<n;i++){const env=i%sr<sr*0.7?1:0.02;l[i]=amp*env*Math.sin(2*Math.PI*freq*i/sr);
+  r[i]=stereo?amp*env*Math.sin(2*Math.PI*freq*i/sr+1.2):l[i];}return[l,r];};
+const dull=aiSettingsForFeatures(analyzeChannels(mk(180,0.08,4,false),sr),"ayah");
+const bright=aiSettingsForFeatures(analyzeChannels(mk(5200,0.3,4,true),sr),"ayah");
+assert.equal(dull.pitch,0);assert.equal(bright.pitch,0);
+assert.ok(dull.presence>bright.presence,"dull voice gets more presence than harsh voice");
+assert.ok(dull.width>bright.width,"mono gets wider than already-wide stereo");
+assert.ok(fx.includes("ذكاء اصطناعي")&&fx.includes("applyAi")&&fx.includes("aiSampleProvider"),"AI option beside presets");
+assert.ok(rec.includes("aiSampleProvider")&&rec.includes("001.mp3"),"AI listens to current reciter sample");
+console.log("ai voice ok");
