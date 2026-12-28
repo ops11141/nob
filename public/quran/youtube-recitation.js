@@ -198,6 +198,19 @@ function mount() {
     }
     if (found) showPoint(found);
   });
+  let streamRetries = 0;
+  player.addEventListener("error", () => {
+    // حجب يوتيوب المتقطع قد يرفض أول طلب بث، فأعد المحاولة مرتين قبل الاستسلام
+    if (!videoId || streamRetries >= 2 || player.hidden) return;
+    streamRetries++;
+    const at = player.currentTime || 0;
+    setTimeout(() => {
+      player.src = `${WORKER}/api/stream?kind=audio&v=${videoId}&r=${streamRetries}`;
+      player.currentTime = at;
+      player.play().catch(() => {});
+    }, 800 * streamRetries);
+  });
+  player.addEventListener("playing", () => { streamRetries = 0; });
   player.addEventListener("play", () => document.dispatchEvent(new Event("mishkat:external-play")));
   player.addEventListener("ended", () => setStatus("انتهت التلاوة."));
 

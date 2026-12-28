@@ -28,7 +28,7 @@ assert.equal(tl[tl.length - 1].surah, 18);
 assert.ok(tl[tl.length - 1].ayah >= 1);
 
 const html = readFileSync(new URL("../public/quran/index.html", import.meta.url), "utf8");
-assert.ok(html.includes("youtube-recitation.js?v=20261228-youtube1"), "tool script in page");
+assert.ok(html.includes("youtube-recitation.js?v=20261228-youtube2"), "tool script in page");
 const tool = readFileSync(new URL("../public/quran/youtube-recitation.js", import.meta.url), "utf8");
 assert.ok(tool.includes("أداة تشغيل القرآن من يوتيوب"), "third tool title");
 assert.ok(tool.includes("__mishkatYoutubeInit"), "double-init guard");
