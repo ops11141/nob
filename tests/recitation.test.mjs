@@ -50,7 +50,7 @@ assert.ok(fx.includes('anchor.insertAdjacentElement("afterend",panel)'),"panel u
 assert.ok(fx.includes("reader-controls")&&fx.includes("ضبط الصوت")&&fx.includes("صدى مسجد")&&fx.includes("إعادة الضبط"));
 assert.ok(fx.includes("createConvolver")&&fx.includes("AudioWorkletNode")&&fx.includes("mishkat-audio-fx-v1"),"reverb, pitch, persistence");
 assert.ok(rec.includes('a.crossOrigin="anonymous"')&&rec.includes("audioFx.route"),"CORS routing for WebAudio");
-assert.ok(html.includes("recitation.js?v=20261228-ai1"),"cache-busting version");
+assert.ok(html.includes("recitation.js?v=20261228-check1"),"cache-busting version");
 // كل استيرادات التلاوة والصوت برقم إصدار واحد، وإلا حُمّلت الوحدة مرتين
 // فعمل عنصرا صوت معًا وسُمع صوتان (خلل الرعد للدوسري)
 const ayahVideo=readFileSync(new URL("../public/quran/ayah-video.js",import.meta.url),"utf8");
@@ -82,3 +82,20 @@ assert.ok(dull.width>bright.width,"mono gets wider than already-wide stereo");
 assert.ok(fx.includes("ذكاء اصطناعي")&&fx.includes("applyAi")&&fx.includes("aiSampleProvider"),"AI option beside presets");
 assert.ok(rec.includes("aiSampleProvider")&&rec.includes("001.mp3"),"AI listens to current reciter sample");
 console.log("ai voice ok");
+
+// علامة صح لكل إعداد ورقم يدوي بأرقام إنجليزية
+import {FX_KEYS,effectiveFxSettings,parseFxNumber} from "../public/quran/audio-fx.js";
+assert.equal(FX_KEYS.length,8);
+const fxOff=effectiveFxSettings({reverb:58,hall:80,pitch:0.67,depth:5,presence:3,width:35,speed:0.88,volume:112,
+ enabled:{reverb:false,hall:true,pitch:false,depth:true,presence:true,width:true,speed:false,volume:false}});
+assert.equal(fxOff.reverb,0,"disabled reverb bypassed, number kept in settings");
+assert.equal(fxOff.pitch,0);assert.equal(fxOff.speed,1);assert.equal(fxOff.volume,100);
+assert.equal(fxOff.depth,5,"enabled settings untouched");
+assert.equal(effectiveFxSettings({pitch:2}).pitch,2,"old saved settings default enabled");
+assert.equal(parseFxNumber("+0.67"),0.67);
+assert.equal(parseFxNumber("٠٫٦٧"),0.67,"Arabic digits accepted, stored English");
+assert.equal(parseFxNumber("58٪"),58);
+assert.ok(Number.isNaN(parseFxNumber("abc")));
+assert.ok(fx.includes('type="checkbox" class="fx-on"')&&fx.includes('class="fx-num"')&&fx.includes('dir="ltr" lang="en"'),"check + manual English number per setting");
+assert.ok(sunan.includes('id="ttsRateOn"')&&sunan.includes('id="ttsPitchOn"')&&sunan.includes('class="tts-num"'),"sunnah check + manual number");
+console.log("fx check + manual numbers ok");

@@ -2,7 +2,29 @@
 // صدى واتساع وتفخيم/تنحيف حقيقي لطبقة الصوت وسرعة ومستوى، تُطبَّق فورًا أثناء الاستماع.
 // مصدرا الصوت (EveryAyah وcdn.mp3quran.net) يرسلان Access-Control-Allow-Origin: *
 // فتمرّ التلاوة عبر WebAudio بأمان دون صمت، وتبقى السرعة مستقلة عن طبقة الصوت.
-export const FX_DEFAULTS={preset:"natural",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1,volume:100};
+export const FX_KEYS=["reverb","hall","pitch","depth","presence","width","speed","volume"];
+// علامة صح بجانب كل إعداد: تعطيله يوقفه وحده دون تغيير رقمه، فيُختبر
+// أثره بضغطة بدل إرجاع الرقم للصفر ثم كتابته من جديد.
+export const FX_DEFAULTS={preset:"natural",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1,volume:100,
+ enabled:{reverb:true,hall:true,pitch:true,depth:true,presence:true,width:true,speed:true,volume:true}};
+// القيم الفعلية المسموعة: المعطَّل يرجع لقيمته المحايدة ورقمه المحفوظ لا يتغير
+export function effectiveFxSettings(settings){
+ const s={...FX_DEFAULTS,...(settings||{})},en=s.enabled||{};
+ const on=k=>en[k]!==false;
+ return{reverb:on("reverb")?s.reverb:0,hall:on("hall")?s.hall:FX_DEFAULTS.hall,
+  pitch:on("pitch")?s.pitch:0,depth:on("depth")?s.depth:0,presence:on("presence")?s.presence:0,
+  width:on("width")?s.width:0,speed:on("speed")?s.speed:1,volume:on("volume")?s.volume:100};
+}
+// كتابة الرقم يدويًا: تُقبل الأرقام العربية والإنجليزية والفاصلة،
+// وتُثبَّت دائمًا أرقامًا إنجليزية في الخانة
+export function parseFxNumber(text){
+ if(typeof text!=="string")return NaN;
+ const t=text.replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+  .replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+  .replace(/[٫,]/g,".").replace(/[٪%×xX\s]/g,"").replace(/−/g,"-");
+ if(!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(t))return NaN;
+ return Number(t);
+}
 export const FX_PRESETS={
  natural:{label:"طبيعي",reverb:0,hall:45,pitch:0,depth:0,presence:0,width:0,speed:1},
  grand:{label:"فخم",reverb:28,hall:55,pitch:0,depth:9,presence:-2,width:45,speed:0.96},
@@ -247,6 +269,8 @@ function loadSlots(){
 }
 function sanitize(s){
  const o={...FX_DEFAULTS,...(s||{})};
+ const en=(s&&typeof s.enabled==="object"&&s.enabled)||{};
+ o.enabled={};for(const k of FX_KEYS)o.enabled[k]=en[k]!==false;
  o.reverb=clamp(o.reverb,0,100);o.hall=clamp(o.hall,0,100);o.pitch=clamp(o.pitch,-12,12);
  o.depth=clamp(o.depth,-12,12);o.presence=clamp(o.presence,-12,12);o.width=clamp(o.width,0,100);
  o.speed=clamp(o.speed,0.5,1.5);o.volume=clamp(o.volume,0,120);
@@ -307,7 +331,7 @@ class AudioFx{
  markPitchUnavailable(){const el=document.getElementById("fx-pitch");if(el){el.disabled=true;el.title="مغيّر الصوت غير متاح في هذا المتصفح";}const n=document.getElementById("fx-note");if(n)n.textContent="تنبيه: مغيّر الصوت غير متاح في هذا المتصفح، وبقية المؤثرات تعمل.";}
  buildImpulse(){
   if(!this.ctx)return;
-  const ctx=this.ctx,seconds=0.35+(this.settings.hall/100)*2.6,len=Math.floor(ctx.sampleRate*seconds);
+  const ctx=this.ctx,seconds=0.35+(effectiveFxSettings(this.settings).hall/100)*2.6,len=Math.floor(ctx.sampleRate*seconds);
   const buf=ctx.createBuffer(2,len,ctx.sampleRate);
   for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);let last=0;
    for(let i=0;i<len;i++){const t=i/len;const noise=Math.random()*2-1;last=last*0.55+noise*0.45;d[i]=last*Math.pow(1-t,3.4)*1.6;}}
@@ -348,7 +372,7 @@ class AudioFx{
   else if(el&&"volume" in el)try{el.volume=Math.min(1,v);}catch(e){}
  }
  apply(){
-  const s=this.settings;
+  const s=effectiveFxSettings(this.settings);
   if(this.ctx){
    const t=this.ctx.currentTime,ramp=(p,v)=>p.setTargetAtTime(v,t,0.05);
    ramp(this.depth.gain,s.depth*0.32);ramp(this.presence.gain,s.presence*0.7);
@@ -367,9 +391,17 @@ class AudioFx{
   if(key==="hall"){clearTimeout(this.impulseTimer);this.impulseTimer=setTimeout(()=>this.buildImpulse(),180);}
  }
  setSpeed(v){this.set("speed",clamp(v,0.5,1.5));}
+ setEnabled(key,on){
+  if(!FX_KEYS.includes(key))return;
+  this.settings=sanitize({...this.settings,enabled:{...this.settings.enabled,[key]:!!on}});
+  if(key!=="speed"&&key!=="volume")this.settings.preset="custom";
+  this.save();this.apply();this.syncPanel();
+  if(key==="hall"||key==="reverb"){clearTimeout(this.impulseTimer);this.impulseTimer=setTimeout(()=>this.buildImpulse(),180);}
+ }
  applyPreset(id){
   const p=FX_ALL_PRESETS[id];if(!p)return;
-  this.settings=sanitize({...this.settings,...p,preset:id});
+  const enabled={...this.settings.enabled};for(const k of FX_KEYS)if(k in p)enabled[k]=true;
+  this.settings=sanitize({...this.settings,...p,preset:id,enabled});
   this.save();this.buildImpulse();this.apply();this.syncPanel();
  }
 
@@ -393,7 +425,8 @@ class AudioFx{
    const channels=[];for(let ch=0;ch<Math.min(2,buf.numberOfChannels);ch++)channels.push(buf.getChannelData(ch));
    const features=analyzeChannels(channels,buf.sampleRate);
    const chosen=aiSettingsForFeatures(features,sample.kind);
-   this.settings=sanitize({...this.settings,...chosen,preset:"ai"});
+   const aiEnabled={...this.settings.enabled};for(const k of FX_KEYS)if(k in chosen)aiEnabled[k]=true;
+   this.settings=sanitize({...this.settings,...chosen,preset:"ai",enabled:aiEnabled});
    this.save();this.buildImpulse();this.apply();this.syncPanel();
    say(`اختار الذكاء الاصطناعي أجمل تعديلات لصوت ${sample.name||"القارئ الحالي"}: صدى ${this.settings.reverb}٪ واتساعه ${this.settings.hall}٪ وعمق ${this.settings.depth>0?"+":""}${this.settings.depth} ووضوح ${this.settings.presence>0?"+":""}${this.settings.presence} وستيريو ${this.settings.width}٪ وسرعة ${this.settings.speed}×، والنغمة صفر حتى يبقى صوته هو صوته. عدّل أي شريط بعدها على كيفك.`);
    return true;
@@ -428,13 +461,19 @@ class AudioFx{
    const del=document.getElementById("fx-slot-"+i+"-delete");if(del)del.disabled=!slot;
   });
  }
- reset(){this.settings={...FX_DEFAULTS};this.save();this.buildImpulse();this.apply();this.syncPanel();}
+ reset(){this.settings={...FX_DEFAULTS,enabled:{...FX_DEFAULTS.enabled}};this.save();this.buildImpulse();this.apply();this.syncPanel();}
  syncPanel(){
   if(typeof document==="undefined")return;
   const s=this.settings;
-  for(const key of ["reverb","hall","pitch","depth","presence","width","speed","volume"]){
+  for(const key of FX_KEYS){
    const el=document.getElementById("fx-"+key);if(el&&Number(el.value)!==s[key])el.value=s[key];
-   const lab=document.getElementById("fx-"+key+"-val");if(lab)lab.textContent=formatVal(key,s[key]);
+   const num=document.getElementById("fx-"+key+"-val");
+   if(num&&document.activeElement!==num)num.value=formatNum(key,s[key]);
+   const note=document.getElementById("fx-"+key+"-note");
+   if(note)note.textContent=key==="pitch"?(noteName(s[key])+(s[key]===0?" · طبيعية":"")):"";
+   const on=s.enabled[key]!==false;
+   const chk=document.getElementById("fx-"+key+"-on");if(chk)chk.checked=on;
+   const item=document.getElementById("fx-"+key+"-item");if(item)item.classList.toggle("fx-off",!on);
   }
   document.querySelectorAll(".fx-preset").forEach(b=>b.classList.toggle("active",b.dataset.preset===s.preset));
   const world=document.getElementById("fx-world-preset");if(world)world.value=FX_WORLD_PRESETS[s.preset]?s.preset:"";
@@ -466,8 +505,14 @@ class AudioFx{
 .fx-preset.active{background:#a98b54;color:#171811;border-color:#a98b54}
 .fx-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 18px;margin-top:13px}
 .fx-item{display:grid;gap:5px;font-size:12px;font-weight:700;color:#c6a86d}
-.fx-item .fx-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.fx-item output{color:#f0e9db;font-weight:600;font-size:12px;white-space:nowrap}
+.fx-item .fx-row{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.fx-item .fx-head{display:flex;align-items:center;gap:7px;min-width:0}
+.fx-on{flex:0 0 auto;width:22px;height:22px;accent-color:#b99a5e;cursor:pointer;margin:0}
+.fx-numwrap{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+.fx-num{width:74px;box-sizing:border-box;border:1px solid #6f5d3c;border-radius:9px;background:#1c211a;color:#f0e9db;font:700 13px/1.2 ui-monospace,Menlo,Consolas,monospace;padding:5px 7px;text-align:center;direction:ltr}
+.fx-num:focus{outline:2px solid #c9a45c;outline-offset:1px}
+.fx-unit,.fx-note-name{color:#aaa28f;font-size:11px;font-weight:600}
+.fx-item.fx-off .fx-stepper,.fx-item.fx-off .fx-numwrap,.fx-item.fx-off .fx-ends{opacity:.42}
 .fx-item input[type=range]{width:100%;accent-color:#b99a5e;height:28px;cursor:pointer}
 .fx-stepper{display:flex;align-items:center;gap:6px;direction:ltr}
 .fx-stepper input{flex:1;min-width:0}
@@ -508,17 +553,33 @@ class AudioFx{
    <span class="fx-presets">${Object.entries(FX_PRESETS).map(([id,p])=>`<button type="button" class="fx-preset" data-preset="${id}">${p.label}</button>`).join("")}<button type="button" class="fx-preset fx-ai" id="fx-ai" data-preset="ai" title="يسمع تلاوة القارئ الحالي ويختار أجمل تعديلات صوتية له">ذكاء اصطناعي</button><button type="button" class="fx-reset" id="fx-reset">إعادة الضبط</button></span></div>
    <label class="fx-world"><span>إعدادات مشهورة عالميًا</span><select id="fx-world-preset" aria-label="إعدادات مشهورة عالميًا"><option value="">اختر تأثيرًا جاهزًا…</option>${Object.entries(FX_WORLD_PRESETS).map(([id,p])=>`<option value="${id}">${p.label}</option>`).join("")}</select></label>
    <div class="fx-grid">${sliders.map(([key,label,min,max,step,lo,hi])=>`
-    <label class="fx-item"><span class="fx-row"><span>${label}</span><output id="fx-${key}-val"></output></span>
+    <div class="fx-item" id="fx-${key}-item"><span class="fx-row"><span class="fx-head"><input type="checkbox" class="fx-on" id="fx-${key}-on" checked aria-label="تفعيل ${label}" title="فعّل ${label} أو عطّله دون تغيير رقمه"><span>${label}</span></span><span class="fx-numwrap"><span class="fx-note-name" id="fx-${key}-note"></span><input class="fx-num" id="fx-${key}-val" type="text" inputmode="decimal" dir="ltr" lang="en" autocomplete="off" aria-label="رقم ${label} — اكتبه يدويًا"><span class="fx-unit">${key==="speed"?"×":(key==="pitch"||key==="depth"||key==="presence")?"":"٪"}</span></span></span>
     <span class="fx-stepper"><button type="button" class="fx-step" data-fx-step="${key}" data-dir="-1" aria-label="تخفيض ${label} بدقة">−</button><input id="fx-${key}" type="range" min="${min}" max="${max}" step="${step}" aria-label="${label}"><button type="button" class="fx-step" data-fx-step="${key}" data-dir="1" aria-label="رفع ${label} بدقة">+</button></span>
-    <span class="fx-ends"><span>${lo}</span><span>${hi}</span></span></label>`).join("")}</div>
+    <span class="fx-ends"><span>${lo}</span><span>${hi}</span></span></div>`).join("")}</div>
    <div class="fx-slots"><h3>إعداداتي المحفوظة</h3><p>خمس خانات فارغة لحفظ إعداداتك الحالية على جهازك: اضبط الصوت كما يعجبك، ثم «احفظ الحالي» في أي خانة، و«استدعاء» يرجعها متى شئت، و«حذف» يفرّغ الخانة.</p>
     <div class="fx-slot-grid">${Array.from({length:FX_SLOT_COUNT},(_,i)=>`<div class="fx-slot"><b>خانة ${i+1}</b><span class="fx-slot-state" id="fx-slot-${i}-state">فارغة</span><input id="fx-slot-${i}-name" type="text" maxlength="40" placeholder="اسم اختياري" aria-label="اسم خانة ${i+1}"><span class="fx-slot-btns"><button type="button" class="fx-slot-save" id="fx-slot-${i}-save">احفظ الحالي</button><button type="button" id="fx-slot-${i}-recall">استدعاء</button><button type="button" id="fx-slot-${i}-delete">حذف</button></span></div>`).join("")}</div></div>
    <p class="fx-note" id="fx-ai-status" aria-live="polite"></p>
-   <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.01 وبزري + و− دقيقين دون قفز ودون ازدواج، بمحرك بأسلوب برامج تغيير السرعة الممتازة يضبط الصوت طبيعيًا واضحًا فلا يتشوّه ولا يصير مرعبًا، والأنماط مميزة بصداها وسرعتها ونغمتها صفر. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p></div>`;
+   <p class="fx-note" id="fx-note">مغيّر الصوت ينقل النغمة من «صول» درجات موسيقية كاملة بخطوة 0.01 وبزري + و− دقيقين دون قفز ودون ازدواج، بمحرك بأسلوب برامج تغيير السرعة الممتازة يضبط الصوت طبيعيًا واضحًا فلا يتشوّه ولا يصير مرعبًا، والأنماط مميزة بصداها وسرعتها ونغمتها صفر. علامة الصح بجانب كل إعداد تفعّله أو تعطّله دون تغيير رقمه حتى تختبر أثره، والرقم يُكتب يدويًا في خانته بأرقام إنجليزية. التغييرات تُسمع فورًا دون إعادة بدء السورة، وتعمل مع الاستماع للسورة كاملة وزر الآية والحفظ بالتكرار.</p></div>`;
   anchor.insertAdjacentElement("afterend",panel);
-  for(const [key] of sliders){
+  for(const [key,label,min,max,step] of sliders){
    const el=document.getElementById("fx-"+key);
    el.addEventListener("input",()=>{this.ensure();this.set(key,Number(el.value));});
+   const chk=document.getElementById("fx-"+key+"-on");
+   if(chk)chk.addEventListener("change",()=>{this.ensure();this.setEnabled(key,chk.checked);});
+   const num=document.getElementById("fx-"+key+"-val");
+   if(num){
+    num.addEventListener("input",()=>{num.value=num.value.replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));});
+    const commit=()=>{
+     const v=parseFxNumber(num.value);
+     if(!Number.isFinite(v)){num.value=formatNum(key,this.settings[key]);return;}
+     const decimals=(String(step).split(".")[1]||"").length;
+     const snapped=Math.round(clamp(v,min,max)/step)*step;
+     this.ensure();this.set(key,Number(snapped.toFixed(Math.max(decimals,2))));
+     num.value=formatNum(key,this.settings[key]);
+    };
+    num.addEventListener("change",commit);
+    num.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();commit();num.blur();}});
+   }
   }
   panel.querySelectorAll("[data-fx-step]").forEach(btn=>{
    const stepOnce=()=>{const el=document.getElementById("fx-"+btn.dataset.fxStep);if(!el||el.disabled)return;this.ensure();
@@ -544,10 +605,10 @@ class AudioFx{
   if(typeof window!=="undefined")window.__mishkatAudioFx=this;
  }
 }
-function formatVal(key,v){
- if(key==="speed")return v.toFixed(2).replace(/0$/,"")+"×";
- if(key==="pitch")return noteName(v)+(v===0?" · طبيعية":" · "+(v>0?"+":"")+v.toFixed(2));
- if(key==="depth"||key==="presence")return (v>0?"+":"")+v.toFixed(2);
- return v.toFixed(1)+"٪";
+// الرقم كما يُكتب ويُقرأ: أرقام إنجليزية دائمًا، بلا وحدة داخل الخانة
+function formatNum(key,v){
+ if(key==="speed")return v.toFixed(2);
+ if(key==="pitch"||key==="depth"||key==="presence")return (v>0?"+":"")+v.toFixed(2);
+ return v.toFixed(1);
 }
 export const audioFx=new AudioFx();
