@@ -2,7 +2,7 @@
 // مصدر الصوت: EveryAyah ملف لكل آية مع تحميل مسبق للتالية، وmp3quran ملف سورة كامل يمشي متصلًا بتوقيت الآيات بلا قفز بينها.
 // الانتقال بين الآيات متصل بهدوء طبيعي: لا صمت مطبق مضاف ولا توقف مفاجئ.
 // قرّاء ملف لكل آية تُبدَّل آياتهم بتداخل صوتي قصير ناعم، وقرّاء ملف السورة يمشي ملفهم متصلًا كما هو.
-import {audioFx} from "./audio-fx.js?v=20261228-4kall1";
+import {audioFx} from "./audio-fx.js?v=20261230-reciters63";
 export const CROSSFADE_MS=320;
 export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
@@ -57,6 +57,17 @@ export const RECITERS=[
  {id:"hassan-saleh",name:"حسن صالح",server:"https://cdn.mp3quran.net/audio/hassan-saleh/r1/",read:299},
  {id:"abdullah-qarafi",name:"عبد الله القرافي",server:"https://cdn.mp3quran.net/audio/abdullah-qarafi/r1/",read:10914},
  {id:"nasser-asfour",name:"ناصر العصفور",server:"https://cdn.mp3quran.net/audio/nasser-asfour/r1/",read:248},
+ {id:"hani-rifai",name:"هاني الرفاعي",folder:"Hani_Rifai_192kbps"},
+ {id:"salah-budair",name:"صلاح البدير",folder:"Salah_Al_Budair_128kbps"},
+ {id:"abdulmuhsin-qasim",name:"عبد المحسن القاسم",folder:"Muhsin_Al_Qasim_192kbps"},
+ {id:"khalid-qahtani",name:"خالد القحطاني",folder:"Khaalid_Abdullaah_al-Qahtaanee_192kbps"},
+ {id:"abdullah-matroud",name:"عبد الله المطرود",folder:"Abdullah_Matroud_128kbps"},
+ {id:"muhammad-jibreel",name:"محمد جبريل",folder:"Muhammad_Jibreel_128kbps"},
+ {id:"ahmad-neana",name:"أحمد نعينع",folder:"Ahmed_Neana_128kbps"},
+ {id:"muhammad-tablawi",name:"محمد محمود الطبلاوي",folder:"Mohammad_al_Tablaway_128kbps"},
+ {id:"ayman-sowaid",name:"أيمن رشدي سويد",folder:"Ayman_Sowaid_64kbps"},
+ {id:"ibrahim-akhdar",name:"إبراهيم الأخضر",folder:"Ibrahim_Akhdar_32kbps"},
+ {id:"khalifa-tunaiji",name:"خليفة الطنيجي",folder:"khalefa_al_tunaiji_64kbps"},
 ];
 export const AYAH_COUNTS=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 export function ayahAudioUrl(folder,surah,ayah){
