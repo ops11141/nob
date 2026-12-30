@@ -1529,8 +1529,8 @@ document.addEventListener("mishkat-video-created",async(e)=>{
  const note=(t)=>{try{const el=document.getElementById("video-status");if(el)el.textContent+=" "+t;}catch(_){}};
  try{
   const d=e.detail,blob=d.blob;
-  if(!blob||blob.size<10000||blob.size>120*1024*1024){note("لم يُرفع ليوتيوب: حجم المقطع خارج الحد.");return;}
-  note("جارٍ رفع نسخة ليوتيوب…");
+  if(!blob||blob.size<10000||blob.size>120*1024*1024){note("لم يُرفع: حجم المقطع خارج الحد.");return;}
+  note("جارٍ رفع نسخة ليوتيوب وتيك توك…");
   const digest=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
   const fingerprint=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
   const base="https://mishkat-publisher.ops11141.workers.dev";
@@ -1539,7 +1539,7 @@ document.addEventListener("mishkat-video-created",async(e)=>{
     body:JSON.stringify({surah_no:d.surah_no,surah:d.surah,from:d.from,to:d.to,reciter:d.reciter,duration:d.duration,size:blob.size,fingerprint})});
    if(!start.ok)throw new Error("start_"+start.status);
    const up=await start.json();
-   if(up.duplicate)return "duplicate";
+   if(up.duplicate&&!up.upload_token)return "duplicate";
    if(!up.upload_token)throw new Error("no_token");
    const auth={authorization:"Bearer "+up.upload_token};
    for(let i=0;i<up.chunk_count;i++){
@@ -1553,6 +1553,6 @@ document.addEventListener("mishkat-video-created",async(e)=>{
   };
   let res;
   try{res=await attempt();}catch(_){await new Promise(r=>setTimeout(r,3000));res=await attempt();}
-  note(res==="duplicate"?"هذا المقطع منشور على يوتيوب من قبل.":"رُفع ليوتيوب وسيظهر على قناة مشكاة.");
- }catch(err){note("تعذّر الرفع التلقائي ليوتيوب ("+(err&&err.message||"")+")، أعد إنشاء المقطع أو حدّث الصفحة.");}
+  note(res==="duplicate"?"هذا المقطع منشور من قبل.":"رُفع وسيظهر على قناة مشكاة في يوتيوب وتيك توك.");
+ }catch(err){note("تعذّر الرفع التلقائي ("+(err&&err.message||"")+")، أعد إنشاء المقطع أو حدّث الصفحة.");}
 });
