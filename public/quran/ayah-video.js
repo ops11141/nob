@@ -1002,8 +1002,11 @@ export async function prepareAudio(rec,surah,from,to,onProgress){
  const total=last.end_time/1000-offset;
  const url=rec.server+String(surah).padStart(3,"0")+".mp3";
  // النطاق الطويل يُبثّ بعنصر صوت بدل فكّ ترميزه كاملًا في الذاكرة:
- // عشر دقائق مفكوكة ستيريو تتجاوز 200 ميغا فتنهار الصفحة على جوال ضعيف
- if(total>180){onProgress("جارٍ بدء التحويل بالبث المباشر حتى لا تثقل الذاكرة…");
+ // عشر دقائق مفكوكة ستيريو تتجاوز 200 ميغا فتنهار الصفحة على جوال ضعيف.
+ // وحتى 164 ثانية (الإسراء 1-3 بالمنشاوي المجود) خرج الفيديو على جوال
+ // محمد بلا مسار صوت أصلًا، بينما مسار البث نفسه عمل بصوت كامل في مقطع
+ // أطول؛ فالبث من 60 ثانية، وفكّ الترميز للمقاطع القصيرة فقط.
+ if(total>60){onProgress("جارٍ بدء التحويل بالبث المباشر حتى لا تثقل الذاكرة…");
   return {buffers:[],segments,total,offset,streamUrl:url};}
  // الأسرع على الجوال: تحميل مقطع الآيات المطلوبة فقط بطلب نطاق، لا السورة كاملة
  try{
@@ -1084,7 +1087,10 @@ async function createVideo(){
   const ctx2d=canvas.getContext("2d");
   const stream=canvas.captureStream(videoFps(totalSec));
   const audioStream=audioFx.recordStream();
-  if(audioStream)for(const track of audioStream.getAudioTracks())stream.addTrack(track);
+  // لا فيديو صامت أبدًا: إن غاب مسار الصوت توقف برسالة واضحة بدل إنشاء صامت
+  if(!audioStream||!audioStream.getAudioTracks().length)
+   throw new Error("تعذر تجهيز مسار الصوت للفيديو، حدّث الصفحة وجرّب مرة أخرى.");
+  for(const track of audioStream.getAudioTracks())stream.addTrack(track);
   const mime=pickMimeType(c=>MediaRecorder.isTypeSupported(c));
   const recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:videoBitrate(dims.width,totalSec),audioBitsPerSecond:192000});
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
