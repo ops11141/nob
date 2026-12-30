@@ -1505,7 +1505,6 @@ document.addEventListener("mishkat-video-created",async(e)=>{
  try{
   const d=e.detail,blob=d.blob;
   if(!blob||blob.size<10000||blob.size>120*1024*1024){note("لم يُرفع ليوتيوب: حجم المقطع خارج الحد.");return;}
-  if(!(Number(d.duration)>180)){note("لم يُنشر ليوتيوب: المقاطع 3 دقائق أو أقل تصير Shorts، والنشر للفيديوهات الأطول فقط.");return;}
   note("جارٍ رفع نسخة ليوتيوب…");
   const digest=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
   const fingerprint=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
