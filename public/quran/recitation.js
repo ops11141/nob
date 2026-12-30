@@ -2,7 +2,7 @@
 // مصدر الصوت: EveryAyah ملف لكل آية مع تحميل مسبق للتالية، وmp3quran ملف سورة كامل يمشي متصلًا بتوقيت الآيات بلا قفز بينها.
 // الانتقال بين الآيات متصل بهدوء طبيعي: لا صمت مطبق مضاف ولا توقف مفاجئ.
 // قرّاء ملف لكل آية تُبدَّل آياتهم بتداخل صوتي قصير ناعم، وقرّاء ملف السورة يمشي ملفهم متصلًا كما هو.
-import {audioFx} from "./audio-fx.js?v=20261230-reciters63";
+import {audioFx} from "./audio-fx.js?v=20261230-numbered1";
 export const CROSSFADE_MS=320;
 export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
@@ -330,9 +330,9 @@ function init(){
  globalThis.__mishkatRecitationInit=true;
  const recSel=$("reciter-select"),surSel=$("memorize-surah");
  if(!recSel||!surSel)return;
- recSel.replaceChildren(...RECITERS.map(r=>new Option(r.name,r.id)));
+ recSel.replaceChildren(...RECITERS.map((r,i)=>new Option(`${i+1}. ${r.name}`,r.id)));
  const surahRecSel=$("surah-reciter-select");
- if(surahRecSel)surahRecSel.replaceChildren(...RECITERS.map(r=>new Option(r.name,r.id)));
+ if(surahRecSel)surahRecSel.replaceChildren(...RECITERS.map((r,i)=>new Option(`${i+1}. ${r.name}`,r.id)));
  const saved=localStorage.getItem("mishkat-reciter");if(saved&&RECITERS.some(r=>r.id===saved))syncReciters(saved);
  syncFollow(localStorage.getItem("mishkat-recitation-follow")==="1");
  for(const el of [$("recitation-follow"),$("surah-follow")])el?.addEventListener("change",()=>{syncFollow(el.checked);if(el.checked&&queue)highlight(queue.surah,queue.current);});
