@@ -13,7 +13,7 @@ export const RECITERS=[
  {id:"alijaber",name:"علي جابر",folder:"Ali_Jaber_64kbps"},
  {id:"ayyoub",name:"محمد أيوب",folder:"Muhammad_Ayyoub_128kbps"},
  {id:"ayyoub-special",name:"محمد أيوب (تلاوة مميزة)",server:"https://cdn.mp3quran.net/audio/muhammad-ayyub/r2/",read:320},
- {id:"suhim",name:"عبد العزيز سحيم (ورش)",server:"https://cdn.mp3quran.net/audio/abdelaziz-sheim/r1/",read:319,surahs:"1,18,19,31,49,50,51,55,56,66,67,72,75,87,89,112"},
+ {id:"suhim",warsh:true,name:"عبد العزيز سحيم (ورش)",server:"https://cdn.mp3quran.net/audio/abdelaziz-sheim/r1/",read:319,surahs:"1,18,19,31,49,50,51,55,56,66,67,72,75,87,89,112"},
  {id:"dussary",name:"ياسر الدوسري",server:"https://cdn.mp3quran.net/audio/yasser-dosari/r1/",read:92},
  {id:"islam-sobhi",name:"إسلام صبحي",server:"https://cdn.mp3quran.net/audio/islam-sobhi/r1/",read:253,surahs:"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,38,41,42,43,44,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114"},
  {id:"muaiqly",name:"ماهر المعيقلي",server:"https://cdn.mp3quran.net/audio/maher-muaiqly/r1/",read:102},
@@ -24,7 +24,7 @@ export const RECITERS=[
  {id:"ahmad-humaid",name:"أحمد طالب حميد",server:"https://cdn.mp3quran.net/audio/ahmad-humaid/r1/",read:137,surahs:"1,2,3,4,5,6,7,8,10,11,12,13,15,18,19,20,21,22,25,26,27,28,29,30,31,32,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114"},
  {id:"ahmad-hudhaifi",name:"أحمد علي الحذيفي",server:"https://cdn.mp3quran.net/audio/ahmad-hudhaifi/r1/",read:205,surahs:"1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,34,35,36,38,39,41,42,43,44,45,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114"},
  {id:"okasha",name:"عكاشة كميني (البزي)",server:"https://cdn.mp3quran.net/audio/okasha-kameny/r2/",read:296},
- {id:"younes-souilass",name:"يونس اسويلص (ورش)",server:"https://cdn.mp3quran.net/audio/younes-souilass/r1/",read:264,surahs:"1,2,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,45,46,47,48,50,51,52,53,54,56,57,67,71,73,76,77,78,79,80,81,82,86,89,90,91,93,95,97,112"},
+ {id:"younes-souilass",warsh:true,name:"يونس اسويلص (ورش)",server:"https://cdn.mp3quran.net/audio/younes-souilass/r1/",read:264,surahs:"1,2,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,45,46,47,48,50,51,52,53,54,56,57,67,71,73,76,77,78,79,80,81,82,86,89,90,91,93,95,97,112"},
  {id:"mukhtar-haj",name:"مختار الحاج",server:"https://cdn.mp3quran.net/audio/mukhtar-haj/r1/",read:283},
  {id:"haitham-dukhain",name:"هيثم الدخين",server:"https://cdn.mp3quran.net/audio/haitham-dukhain/r1/",read:273},
  {id:"yousef-aidarous",name:"يوسف العيدروس",server:"https://cdn.mp3quran.net/audio/yousef-aidarous/r1/",read:10904},
@@ -52,8 +52,8 @@ export const RECITERS=[
  {id:"zaki-daghistani",name:"زكي داغستاني",server:"https://cdn.mp3quran.net/audio/zaki-daghistani/r1/",read:33},
  {id:"nabil-rifai",name:"نبيل الرفاعي",server:"https://cdn.mp3quran.net/audio/nabil-rifai/r1/",read:87},
  {id:"sahl-yassin",name:"سهل ياسين",server:"https://cdn.mp3quran.net/audio/sahl-yassin/r1/",read:32},
- {id:"omar-qazabri",name:"عمر القزابري (ورش)",server:"https://cdn.mp3quran.net/audio/omar-kazabri/r1/",read:80},
- {id:"oyoun-koushi",name:"العيون الكوشي (ورش)",server:"https://cdn.mp3quran.net/audio/laayoun-kouchi/r1/",read:16},
+ {id:"omar-qazabri",warsh:true,name:"عمر القزابري (ورش)",server:"https://cdn.mp3quran.net/audio/omar-kazabri/r1/",read:80},
+ {id:"oyoun-koushi",warsh:true,name:"العيون الكوشي (ورش)",server:"https://cdn.mp3quran.net/audio/laayoun-kouchi/r1/",read:16},
  {id:"hassan-saleh",name:"حسن صالح",server:"https://cdn.mp3quran.net/audio/hassan-saleh/r1/",read:299},
  {id:"abdullah-qarafi",name:"عبد الله القرافي",server:"https://cdn.mp3quran.net/audio/abdullah-qarafi/r1/",read:10914},
  {id:"nasser-asfour",name:"ناصر العصفور",server:"https://cdn.mp3quran.net/audio/nasser-asfour/r1/",read:248},
@@ -85,6 +85,41 @@ export function effectiveReciter(rec,surah){
 // توقيت آيات قرّاء ملف السورة من mp3quran: القدامى برقم read، والمجودان برمز code.
 // في المجود قد تتكرر الآية في التسجيل، فتُدمج مواضعها من أول بدايتها إلى آخر نهايتها
 // حتى لا ينقطع الحفظ أو الاستماع قبل اكتمال تكرارها.
+
+// محاذاة توقيت قرّاء ورش: توقيت mp3quran بعدّ ورش المدني (6214) بينما
+// أرقام الموقع بعدّ حفص الكوفي (6236)، فكانت الآية 21 من البقرة تُقرأ 22
+// (بلاغ محمد). نحوّل الصفوف إلى أرقام حفص بجدول مواضع الدمج/الفصل بين
+// العدّين: m آية حفص مدمجة مع التي بعدها في آية ورش واحدة، وs آية حفص
+// مقسومة آيتين في ورش. حدّ الدمج الداخلي غير موجود في التوقيت، فيُقدَّر
+// بمنتصف الصف إلا ما قيس سماعًا (بداية «ذلك» عند يونس في البقرة).
+const WARSH_EVENTS={1:"1m,7s",2:"1m,200m,255s",3:"1m,4s,48m,92s",4:"44m",5:"1s,15s",6:"1s,66m,73s,161s",7:"1m,29m,38s,137s",8:"42s",9:"70s",11:"54m,82s,86s,118m,121m",13:"5s,16s,23m",14:"1s,5s,9s,19m",17:"107m",18:"22s,23m,35m,85m,89m,92m,103m",19:"1m,41s,75s",20:"1m,39s,41m,78m,86s,87m,89s,92m,106m,123s,131s",21:"66m",22:"19m,20m",23:"45s",24:"36m,43m",26:"1m,49s,210m",27:"33s,44s",28:"1m,23s",29:"1m,29s",30:"1m,2m,4s",31:"1m",32:"1m,10s",35:"43s",36:"1m",38:"1m,84m",39:"3s,11m,14m,36m,39m",40:"1m,18s,53m,58s,73m",41:"1m",42:"1m,2m,32m",43:"1m,52s",44:"1m,34m,43m",45:"1m",46:"1m",47:"4s",52:"1m,13m",53:"28m",55:"1m,3m,35s",56:"8s,9s,18s,22m,41s,49m,50s",57:"13m",58:"20m",67:"9s",69:"1m,25s",71:"23s,25s",73:"1m,17m",74:"40m",75:"16m",79:"37m",89:"15s,16s,23s,29m",96:"15s",99:"6s",101:"1m",103:"1m,3s",106:"4s",107:"6m"};
+const WARSH_KNOWN_SPLIT={"younes-souilass:2:1":16300};
+export function alignWarshTiming(rec,surah,byAyah){
+ const events={};
+ for(const e of (WARSH_EVENTS[surah]||"").split(","))if(e)events[parseInt(e)]=e.slice(-1);
+ const out=[];let offset=0,boundary=null;
+ for(let a=1;a<=AYAH_COUNTS[surah-1];a++){
+  const t=a-offset,row=byAyah.get(t);
+  if(!row)continue;
+  if(events[a]==="m"){
+   // مجموعة دمج متتالية تتقاسم صف ورش واحدًا بحدود متساوية تقريبًا
+   let group=1;while(events[a+group]==="m")group++;
+   const known=WARSH_KNOWN_SPLIT[`${rec.id}:${surah}:${a}`];
+   const start=boundary??row.start_time;
+   boundary=known??Math.round(start+(row.end_time-start)/(group+1));
+   out.push({ayah:a,start_time:start,end_time:boundary});
+   offset++;
+  }else if(events[a]==="s"){
+   const row2=byAyah.get(t+1);
+   out.push({ayah:a,start_time:boundary??row.start_time,end_time:row2?row2.end_time:row.end_time});
+   boundary=null;offset--;
+  }else{
+   out.push({ayah:a,start_time:boundary??row.start_time,end_time:row.end_time});
+   boundary=null;
+  }
+ }
+ return out;
+}
 export async function fetchAyahTiming(rec,surah){
  let rows;
  if(rec.code){
@@ -103,6 +138,7 @@ export async function fetchAyahTiming(rec,surah){
   if(old){old.start_time=Math.min(old.start_time,row.start_time);old.end_time=Math.max(old.end_time,row.end_time);}
   else byAyah.set(row.ayah,{ayah:row.ayah,start_time:row.start_time,end_time:row.end_time});
  }
+ if(rec.warsh)return alignWarshTiming(rec,surah,byAyah);
  return [...byAyah.values()].sort((a,b)=>a.ayah-b.ayah);
 }
 const $=id=>document.getElementById(id);

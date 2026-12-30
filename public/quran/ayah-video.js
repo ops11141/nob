@@ -5,7 +5,7 @@
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
 import {audioFx} from "./audio-fx.js?v=20261230-tunaiji47";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl,effectiveReciter,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261230-tunaiji47";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl,effectiveReciter,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261230-warshalign";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];
@@ -994,7 +994,8 @@ export async function prepareAudio(rec,surah,from,to,onProgress){
  // فـ«الم» و«ذلك الكتاب» آية واحدة في توقيت المصدر، فكان مقطع الآيات
  // 2-5 يبدأ من «الذين يؤمنون» متأخرًا آية (بلاغ محمد). نفصل الآية
  // المدمجة عند بداية «ذلك» المقيسة سماعًا/تفريغًا، ونزيح الباقي آية.
- const baqarahSplit={"younes-souilass":16300,"okasha":12200}[rec.id];
+ // يونس صارت محاذاته في fetchAyahTiming نفسها؛ يبقى عكاشة هنا
+ const baqarahSplit={"okasha":12200}[rec.id];
  if(surah===2&&baqarahSplit&&rows[0]?.ayah===1){
   const t1=rows[0];
   rows=[{ayah:1,start_time:t1.start_time,end_time:baqarahSplit},
