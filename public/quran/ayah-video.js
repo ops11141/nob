@@ -1117,13 +1117,14 @@ async function createVideo(){
   let frameSeg=null,framePage=0,framePages=1;
   const drawSegFrame=(seg,frac=0)=>{
    const wantPage=framePages>1?Math.min(framePages-1,Math.floor(frac*framePages)):0;
-   if(seg===frameSeg&&wantPage===framePage)return;
+   if(seg===frameSeg&&wantPage===framePage)return false;
    const isBasmala=seg.ayah===0;
    const info=drawFrame(frameCanvas.getContext("2d"),{bg:selectedBg,surahLabel:label,
     ayah:isBasmala?"بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ":ayahText(data,surah,seg.ayah),
     ayahLabel:isBasmala?"البسملة":"الآية "+seg.ayah,
     reciterName:rec.name,progress:0,width:dims.width,height:dims.height,textProgress:frac});
    frameSeg=seg;framePage=info.page;framePages=info.pages;
+   return true;
   };
   audioFx.setRecordingMute(true); // لا صوت في الخلفية أثناء الإنشاء
   // إبقاء الشاشة مستيقظة حتى لا يتوقف الصوت أو الرسم أثناء الإنشاء
@@ -1165,7 +1166,7 @@ async function createVideo(){
   // يمتد التسجيل حتى تكتمل الآيات كلها، ولا يُقصّ عند 6 ثوانٍ أو غيرها
   let streamIncomplete=false;
   await new Promise(resolve=>{
-   let done=false,lastPct=-1,lastAyah=null,lastDrawAt=0,lastSegIndex=-1;
+   let done=false,lastPct=-1,lastAyah=null,lastSegIndex=-1;
    const finish=()=>{if(done)return;done=true;clearInterval(timer);resolve();};
    const draw=()=>{
     if(done)return;
@@ -1181,13 +1182,22 @@ async function createVideo(){
     const seg=prep.segments[segIndex];
     const isBasmala=seg.ayah===0;
     const pct=Math.min(100,Math.round(pos/prep.total*100));
-    const now=performance.now();
-    if(seg.ayah!==lastAyah||pct!==lastPct||now-lastDrawAt>=33){
-     lastDrawAt=now;
-     drawSegFrame(seg,seg.end>seg.start?Math.min(1,Math.max(0,(pos-seg.start)/(seg.end-seg.start))):0);
-     ctx2d.drawImage(frameCanvas,0,0);
+    // كل نبضة إطار جديد فعليًا: captureStream(30) وحده لا يكفي، فالمُرمّز
+    // يحذف الإطارات شبه المتطابقة فيخرج المقطع بنحو 5 إطارات/ثانية رغم
+    // طلب 30. بوابة «>=33ms» مع مؤقّت 33ms كانت تخطّي نصف النبضات بجتر
+    // المؤقّت، ونسخ الإطار كاملًا 30 مرة/ثانية يثقل الجوال الضعيف فيتأخر
+    // المؤقّت نفسه. لذا: الإطار الكامل عند تبدل الآية/الصفحة فقط، وكل نبضة
+    // تحدّث شريط التقدم وحده مع نقطة ذهبية تنساب عليه فتتغير بكسلات كل
+    // إطار مهما طال المقطع وبطؤ نمو الشريط.
+    {
+     const changed=drawSegFrame(seg,seg.end>seg.start?Math.min(1,Math.max(0,(pos-seg.start)/(seg.end-seg.start))):0);
      const kk=dims.width/720;
+     const stripH=Math.ceil(28*kk);
+     if(changed)ctx2d.drawImage(frameCanvas,0,0);
+     else ctx2d.drawImage(frameCanvas,0,dims.height-stripH,dims.width,stripH,0,dims.height-stripH,dims.width,stripH);
      ctx2d.fillStyle="#e4c77f";ctx2d.fillRect(0,dims.height-10*kk,dims.width*Math.min(1,pos/prep.total),10*kk);
+     const dotX=14*kk+((Math.max(0,elapsed)*dims.width/4)%Math.max(1,dims.width-28*kk));
+     ctx2d.beginPath();ctx2d.arc(dotX,dims.height-14*kk,7*kk,0,Math.PI*2);ctx2d.fill();
     }
     if(pct!==lastPct||seg.ayah!==lastAyah){
      lastPct=pct;lastAyah=seg.ayah;
