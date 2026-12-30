@@ -741,7 +741,8 @@ export function videoBitrate(width,totalSec){
  const cap=Math.floor(72*1048576*8/totalSec)-128000; // سقف حجم نحو 72 ميغا
  return Math.max(450000,Math.min(base,cap));
 }
-export function videoFps(totalSec){return totalSec>180?5:15;}
+// تيك توك يشترط 23-60 إطارًا/ثانية ويرفض الصورة الثابتة، فالتصدير 30 دائمًا
+export function videoFps(totalSec){return 30;}
 // تطبيع مدة MP4 بقراءة صندوق moov وحده وإعادة تركيب Blob من شرائح،
 // بلا نسخ الفيديو كاملًا في الذاكرة (النسخ الكامل عند الاكتمال كان يقتل الجوال)
 export async function normalizeMp4Blob(blob,durationSec,type){
@@ -1181,7 +1182,7 @@ async function createVideo(){
     const isBasmala=seg.ayah===0;
     const pct=Math.min(100,Math.round(pos/prep.total*100));
     const now=performance.now();
-    if(seg.ayah!==lastAyah||pct!==lastPct||now-lastDrawAt>1000){
+    if(seg.ayah!==lastAyah||pct!==lastPct||now-lastDrawAt>=33){
      lastDrawAt=now;
      drawSegFrame(seg,seg.end>seg.start?Math.min(1,Math.max(0,(pos-seg.start)/(seg.end-seg.start))):0);
      ctx2d.drawImage(frameCanvas,0,0);
@@ -1199,7 +1200,7 @@ async function createVideo(){
     // احتياط أخير إن علق البث طويلًا: لا تعليق أبدي
     if(elapsed>totalSec+180){streamIncomplete=pos<prep.total*0.98;finish();return;}
    };
-   const timer=setInterval(draw,200);
+   const timer=setInterval(draw,33);
    draw();
   });
   try{await wakeLock?.release();}catch(e){}

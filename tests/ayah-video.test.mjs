@@ -111,7 +111,7 @@ assert.equal(paused,2);assert.equal(cancelled,1);
 assert.equal(videoBitrate(720,60),2500000);
 assert.ok(videoBitrate(720,600)<900000,videoBitrate(720,600));
 assert.ok((videoBitrate(720,600)+128000)*600/8<=72*1048576);
-assert.equal(videoFps(60),15);assert.equal(videoFps(600),5);
+assert.equal(videoFps(60),30);assert.equal(videoFps(600),30);
 {
  const big=new Blob([mp4,new Uint8Array(5*1048576)],{type:"video/mp4"});
  const fixedBlob=await normalizeMp4Blob(big,34.75,"video/mp4");
