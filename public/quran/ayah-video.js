@@ -4,8 +4,8 @@
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
-import {audioFx} from "./audio-fx.js?v=20261230-font5002";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261230-font5002";
+import {audioFx} from "./audio-fx.js?v=20261230-tunaiji47";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl,effectiveReciter,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261230-tunaiji47";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];
@@ -1053,7 +1053,7 @@ async function createVideo(){
  if(creating)return;
  const {surah,from,to}=selection();
  if(to-from+1>50){status("اختر 50 آية كحد أقصى للفيديو القصير حتى يبقى خفيفًا وسريع الإنشاء.");return;}
- const rec=currentReciter();
+ const rec=effectiveReciter(currentReciter(),surah);
  const createBtn=$("video-create"),cancelBtn=$("video-cancel");
  creating={cancelled:false,sources:[]};
  // تحرير نتيجة سابقة قبل بدء جديد حتى لا تتراكم ذاكرة فيديوهين

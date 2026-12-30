@@ -2,7 +2,7 @@
 // مصدر الصوت: EveryAyah ملف لكل آية مع تحميل مسبق للتالية، وmp3quran ملف سورة كامل يمشي متصلًا بتوقيت الآيات بلا قفز بينها.
 // الانتقال بين الآيات متصل بهدوء طبيعي: لا صمت مطبق مضاف ولا توقف مفاجئ.
 // قرّاء ملف لكل آية تُبدَّل آياتهم بتداخل صوتي قصير ناعم، وقرّاء ملف السورة يمشي ملفهم متصلًا كما هو.
-import {audioFx} from "./audio-fx.js?v=20261230-font5002";
+import {audioFx} from "./audio-fx.js?v=20261230-tunaiji47";
 export const CROSSFADE_MS=320;
 export const RECITERS=[
  {id:"ghamadi",name:"سعد الغامدي",folder:"Ghamadi_40kbps"},
@@ -67,12 +67,20 @@ export const RECITERS=[
  {id:"muhammad-tablawi",name:"محمد محمود الطبلاوي",folder:"Mohammad_al_Tablaway_128kbps"},
  {id:"ayman-sowaid",name:"أيمن رشدي سويد",folder:"Ayman_Sowaid_64kbps"},
  {id:"ibrahim-akhdar",name:"إبراهيم الأخضر",folder:"Ibrahim_Akhdar_32kbps"},
- {id:"khalifa-tunaiji",name:"خليفة الطنيجي",folder:"khalefa_al_tunaiji_64kbps"},
+ {id:"khalifa-tunaiji",name:"خليفة الطنيجي",folder:"khalefa_al_tunaiji_64kbps",surahServer:{47:{server:"https://cdn.mp3quran.net/audio/khalifa-tunaiji/r1/",read:24}}},
 ];
 export const AYAH_COUNTS=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 export function ayahAudioUrl(folder,surah,ayah){
  const s=String(surah).padStart(3,"0"),a=String(ayah).padStart(3,"0");
  return `https://everyayah.com/data/${folder}/${s}${a}.mp3`;
+}
+// استثناء سورة واحدة لقارئ ملف لكل آية: سورة محمد (47) بصوت خليفة الطنيجي
+// تُشغَّل من ملف السورة المتصل عالي الجودة بتوقيت آياته، لأن ملف الآية 24
+// المنفصل 64kbps ظهر فيه تقطيع وعدم وضوح عند محمد؛ بقية سوره وكل القراء
+// وإعدادات الصوت كما هي حرفيًا.
+export function effectiveReciter(rec,surah){
+ const o=rec.surahServer?.[surah];
+ return o?{...rec,...o,folder:undefined}:rec;
 }
 // توقيت آيات قرّاء ملف السورة من mp3quran: القدامى برقم read، والمجودان برمز code.
 // في المجود قد تتكرر الآية في التسجيل، فتُدمج مواضعها من أول بدايتها إلى آخر نهايتها
@@ -149,7 +157,7 @@ function finishQueue(){
 function preloadNext(){
  nextAudio=null;
  if(!queue)return;
- const r=reciter();if(!r.folder)return;
+ const r=effectiveReciter(reciter(),queue.surah);if(!r.folder)return;
  const nxt=nextInQueue();if(nxt===null)return;
  nextAudio=makeAudio();audioFx.route(nextAudio);nextAudio.src=ayahAudioUrl(r.folder,queue.surah,nxt);nextAudio.load?.();
 }
@@ -158,7 +166,7 @@ async function playCurrent(){
  clearFade();
  const token=++playToken;
  const {surah,current}=queue;
- const r=reciter();
+ const r=effectiveReciter(reciter(),surah);
  announce();
  audioFx.ensure();audioFx.route(audio);
  audio.playbackRate=speed();
@@ -196,7 +204,7 @@ function startFadeWatch(){
  stopFadeWatch();
  fadeWatchTimer=setInterval(()=>{
   if(!queue||queue.single||queue.pauseSec>0||!nextAudio||audio.paused)return;
-  if(!reciter().folder)return;
+  if(!effectiveReciter(reciter(),queue.surah).folder)return;
   if(!Number.isFinite(audio.duration)||audio.duration<=0)return;
   const remaining=(audio.duration-audio.currentTime)/Math.max(audio.playbackRate||1,0.1);
   if(remaining<=CROSSFADE_MS/1000)beginCrossfade();
