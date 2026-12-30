@@ -1,5 +1,5 @@
 // أداة تحويل الآيات لفيديو للمشاركة — مِشكاة
-// مكتبة 400 خلفية: 200 مرسومة و200 صورة واقعية (مطر ليلي 100 ومشمسة 100 سماء وبحر ونهر) بنفس أسلوب المعاينة، محترمة لائقة بالقرآن، تُحمَّل دفعات عند الحاجة،
+// مكتبة 600 خلفية: 200 مرسومة و400 صورة واقعية (مطر ليلي 100 ومشمسة 100 وذهبية 50 وخضراء 50 وفجرية 50 وليلية 50) بنفس أسلوب المعاينة، محترمة لائقة بالقرآن، تُحمَّل دفعات عند الحاجة،
 // وكل خلفية تُبنى أصلًا 2160×3840 (4K) عند اختيارها ثم تُنزَّل مرحليًا لجودة التصدير، فتبقى الصورة بنفس الجودة في 320 و460 و720 و1080،
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
@@ -13,7 +13,7 @@ export function videoDimensions(quality){
  const w=VIDEO_QUALITIES.includes(Number(quality))?Number(quality):720;
  return {width:w,height:Math.round(w*16/9/2)*2};
 }
-const CATS=[["nature","طبيعة",40],["religious","دينية",30],["colors","ألوان",30],["desert","صحراوية",20],["sea","بحرية",20],["sky","سماوية",20],["geometric","زخرفية",20],["minimal","هادئة",20],["rainnight","مطر ليلي",100],["sunny","مشمسة",100]];
+const CATS=[["nature","طبيعة",40],["religious","دينية",30],["colors","ألوان",30],["desert","صحراوية",20],["sea","بحرية",20],["sky","سماوية",20],["geometric","زخرفية",20],["minimal","هادئة",20],["rainnight","مطر ليلي",100],["sunny","مشمسة",100],["golden","ذهبية",50],["green","خضراء",50],["dawn","فجرية",50],["night","ليلية",50]];
 const NATURE_NAMES=["فجر الجبال","غروب البحر","ليل النجوم","وادي أخضر","رمال ذهبية","قمر الواحة","شلال هادئ","سماء صافية","غابة الضباب","بحيرة ساكنة"];
 const RELIGIOUS_NAMES=["مسجد عند الغروب","مآذن الليل","قبة وهلال","زخرفة إسلامية","قوس المحراب","نجمة ثمانية","مسجد الفجر","أقواس الأندلس","هلال رمضان","نور المئذنة"];
 const COLOR_NAMES=["زمردي ذهبي","كحلي عميق","عنابي دافئ","فيروزي هادئ","بنفسجي ليلي","رمال وردية","أخضر الغابة","أزرق السماء","ذهبي برونزي","رمادي فضي"];
@@ -25,11 +25,16 @@ const MINIMAL_NAMES=["بساطة زمردية","هدوء كحلي","ورق عت�
 
 const RAINNIGHT_NAMES=["مصحف وفانوس تحت المطر","مظلة وحيدة","برق فوق شارع مبلل","طريق ممطر وأشجار","مظلة في شارع ليلي","فناء مسجد وفوانيس","مصحف عند نافذة ممطرة","قبة ومآذن وهلال","جسر ومسجد بعيد","نخيل وفانوس عند البحر"];
 const SUNNY_NAMES=["بحر مشمس ونخيل","نهر بين التلال","سماء وغيوم وطيور","بحيرة وجبال","شلال ونهر","قارب في بحر صافٍ","نهر ومسجد بعيد","قوس قزح ومرج","منارة وبحر مشمس","جسر فوق نهر"];
-const NAMES={nature:NATURE_NAMES,religious:RELIGIOUS_NAMES,colors:COLOR_NAMES,desert:DESERT_NAMES,sea:SEA_NAMES,sky:SKY_NAMES,geometric:GEOMETRIC_NAMES,minimal:MINIMAL_NAMES,rainnight:RAINNIGHT_NAMES,sunny:SUNNY_NAMES};
+
+const GOLDEN_NAMES=["كثبان ذهبية","واحة الغروب","مسجد الفجر الذهبي","نخيل الواحة","قبة عند الغروب","وادي الرمال","هلال الصحراء","مئذنة ذهبية","بحيرة الواحة","قوس صخري"];
+const GREEN_NAMES=["شلال الغابة","بحيرة جبلية","وادي أخضر","ضباب الجبال","نهر بين الغابات","مدرجات خضراء","غابة السرخس","قمم خضراء","جدول هادئ","مرج الصباح"];
+const DAWN_NAMES=["فجر البحر","منارة الشروق","بحيرة وردية","جزيرة الفجر","قارب بعيد","شاطئ الغروب","فيورد هادئ","رصيف الصباح","أفق وردي","موج ذهبي"];
+const NIGHT_NAMES=["مجرة الصحراء","هلال ومآذن","فناء مسجد ليلي","فانوس ومصحف","نجوم الجبال","قمر الواحة","قبة تحت النجوم","نافورة ليلية","سماء المجرة","ليل هادئ"];
+const NAMES={nature:NATURE_NAMES,religious:RELIGIOUS_NAMES,colors:COLOR_NAMES,desert:DESERT_NAMES,sea:SEA_NAMES,sky:SKY_NAMES,geometric:GEOMETRIC_NAMES,minimal:MINIMAL_NAMES,rainnight:RAINNIGHT_NAMES,sunny:SUNNY_NAMES,golden:GOLDEN_NAMES,green:GREEN_NAMES,dawn:DAWN_NAMES,night:NIGHT_NAMES};
 export const BACKGROUNDS=[];
 for(const [cat,label,count] of CATS){
  const names=NAMES[cat];
- for(let i=0;i<count;i++){const photo=(cat==='rainnight'||cat==='sunny');BACKGROUNDS.push({id:BACKGROUNDS.length,cat,catLabel:label,name:names[i%names.length]+' '+(Math.floor(i/names.length)+1),seed:1000+BACKGROUNDS.length*137,idx:i,photo,chunk:photo?(cat==='rainnight'?'rain':'sunny')+(Math.floor(i/25)+1):null,photoIndex:i%25});}
+ for(let i=0;i<count;i++){const photo=(cat==='rainnight'||cat==='sunny'||cat==='golden'||cat==='green'||cat==='dawn'||cat==='night');BACKGROUNDS.push({id:BACKGROUNDS.length,cat,catLabel:label,name:names[i%names.length]+' '+(Math.floor(i/names.length)+1),seed:1000+BACKGROUNDS.length*137,idx:i,photo,chunk:photo?(cat==='rainnight'?'rain':cat)+(Math.floor(i/25)+1):null,photoIndex:i%25});}
 }
 const PALETTES=[
  ["#0b2e4f","#f2a65a","#ffd9a0"],["#123332","#2e8b74","#d9f2e4"],["#1b1035","#7b5ea7","#e6d7ff"],
@@ -510,7 +515,7 @@ function drawSunny(ctx,bg,r){
  frame2(ctx,"#ffffff");
 }
 
-// ===== الصور الواقعية 200: تُحمَّل دفعات 25 عند الحاجة فقط =====
+// ===== الصور الواقعية 400: تُحمَّل دفعات 25 عند الحاجة فقط =====
 const photoChunks={},photoImages={};
 export async function loadPhotoChunk(chunk){
  if(!photoChunks[chunk])photoChunks[chunk]=import(`./photos-${chunk}.js?v=20261228-hq540`).then(m=>m.PHOTOS)
@@ -579,7 +584,7 @@ export function drawBackground(ctx,w,h,bg){
  ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
 }
 
-// ===== أصل 4K لكل الخلفيات الأربع مئة =====
+// ===== أصل 4K لكل الخلفيات الستمئة =====
 // الصور الواقعية تُكبَّر مرحليًا 540→1080→2160 مع تحسين الحدة والألوان
 // وحبيبات دقيقة تمنع البلاستيكية، والمرسومة تُرسم متجهيًا بمقياس 4K،
 // ثم يُنزَّل الأصل مرحليًا لجودة التصدير المختارة. هكذا تبقى الصورة
@@ -1301,7 +1306,7 @@ function mount(){
  document.head.appendChild(style);
  const tool=document.createElement("details");
  tool.id="ayah-video-tool";tool.className="ayah-video";
- tool.innerHTML=`<summary><b>أداة تحويل الآيات لفيديو</b><small>مكتبة 400 صورة · فيديو قصير بصوت القارئ المختار وتعديلاتك الصوتية، تحفظه في هاتفك وتشاركه</small><span class="fx-chevron" aria-hidden="true">▾</span></summary>
+ tool.innerHTML=`<summary><b>أداة تحويل الآيات لفيديو</b><small>مكتبة 600 صورة · فيديو قصير بصوت القارئ المختار وتعديلاتك الصوتية، تحفظه في هاتفك وتشاركه</small><span class="fx-chevron" aria-hidden="true">▾</span></summary>
  <div class="video-grid">
   <label>السورة <select id="video-surah"></select></label>
   <label>من آية <input id="video-from" type="number" min="1" value="1"></label>
@@ -1328,7 +1333,7 @@ function mount(){
  </div>
  <p class="small-note" id="video-reciter-info" style="color:#aaa28f"></p>
  <div class="video-cats" role="group" aria-label="تصنيف الصور">
-  <button type="button" class="video-cat active" data-cat="all">كل الصور (400)</button>
+  <button type="button" class="video-cat active" data-cat="all">كل الصور (600)</button>
   <button type="button" class="video-cat" data-cat="nature">طبيعة (40)</button>
   <button type="button" class="video-cat" data-cat="religious">دينية (30)</button>
   <button type="button" class="video-cat" data-cat="colors">ألوان (30)</button>
@@ -1339,12 +1344,16 @@ function mount(){
   <button type="button" class="video-cat" data-cat="minimal">هادئة (20)</button>
   <button type="button" class="video-cat" data-cat="rainnight">مطر ليلي (100)</button>
   <button type="button" class="video-cat" data-cat="sunny">مشمسة (100)</button>
+  <button type="button" class="video-cat" data-cat="golden">ذهبية (50)</button>
+  <button type="button" class="video-cat" data-cat="green">خضراء (50)</button>
+  <button type="button" class="video-cat" data-cat="dawn">فجرية (50)</button>
+  <button type="button" class="video-cat" data-cat="night">ليلية (50)</button>
  </div>
  <div class="video-library" id="video-library" aria-label="مكتبة الصور"></div>
  <div class="video-main">
   <canvas id="video-preview" width="1080" height="1920" aria-label="معاينة الفيديو"></canvas>
   <div>
-   <p class="small-note" style="color:#aaa28f;line-height:1.9">اختر الخلفية والسورة والآيات وجودة التصدير، واضبط صوتك من مضبط الصوت أعلاه، ثم أنشئ الفيديو. كل الصور الأربع مئة بأصل 4K دائمًا، حتى لو اخترت 320 أو 460 أو 720 أو 1080. يُنشأ في جهازك بزمن التلاوة نفسه، فأبقِ الصفحة مفتوحة حتى ينتهي، ثم احفظه أو شاركه.</p>
+   <p class="small-note" style="color:#aaa28f;line-height:1.9">اختر الخلفية والسورة والآيات وجودة التصدير، واضبط صوتك من مضبط الصوت أعلاه، ثم أنشئ الفيديو. كل الصور الستمئة بأصل 4K دائمًا، حتى لو اخترت 320 أو 460 أو 720 أو 1080. يُنشأ في جهازك بزمن التلاوة نفسه، فأبقِ الصفحة مفتوحة حتى ينتهي، ثم احفظه أو شاركه.</p>
    <div class="video-actions">
     <button id="video-create" class="button gold" type="button">🎬 أنشئ الفيديو</button>
     <button id="video-cancel" class="tool-button" type="button" hidden>إلغاء الإنشاء</button>
@@ -1365,7 +1374,7 @@ function mount(){
   </div>
  </div>`;
  anchor.insertAdjacentElement("afterend",tool);
- // مكتبة الصور: 400 مصغرة، الواقعية تُحمَّل عند ظهورها
+ // مكتبة الصور: 600 مصغرة، الواقعية تُحمَّل عند ظهورها
  const lib=$("video-library");
  const thumbObserver=new IntersectionObserver(entries=>{
   for(const en of entries){if(!en.isIntersecting)continue;thumbObserver.unobserve(en.target);
