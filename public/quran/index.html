@@ -30,33 +30,33 @@
   <link rel="stylesheet" href="./style.css?v=20261226-recite4">
   <link rel="preload" as="fetch" href="./data/hafs-start.json?v=20261222-1850" crossorigin>
 <style>
-/* القائمة العلوية المعتمدة — هذا الجزء فقط */
-.topbar{height:auto;min-height:0;padding:18px max(20px,calc((100% - 1080px)/2)) 16px;display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;background:linear-gradient(180deg,#0b2e25,#08231c);border-bottom:1px solid rgba(216,182,107,.45);color:#f2ead2}
-.brand-group{display:flex;align-items:center;gap:14px;flex:1 1 auto;min-width:0}
-.brand{display:flex;align-items:center;gap:14px;color:inherit;text-decoration:none}
-.brand-logo{width:84px;height:84px;flex:0 0 84px;border-radius:50%;object-fit:cover;border:2px solid #d8b66b;box-shadow:0 0 0 3px rgba(216,182,107,.18),0 6px 18px rgba(0,0,0,.35)}
-.brand b{display:block;font-family:Amiri,serif;font-size:40px;line-height:1.05;color:#e9c979}
-.brand small{display:block;color:#e8e2d2;font-size:16px;font-weight:600;margin-top:2px}
-.quran-badge{margin-inline-start:auto;border:1px solid rgba(216,182,107,.55);border-radius:999px;padding:8px 20px;color:#e9c979;font-weight:700;font-size:15px;white-space:nowrap;background:rgba(216,182,107,.06)}
-.top-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1 1 460px;max-width:560px}
-.top-actions .sunnah-brand-link,.top-actions .tools-toggle,.top-actions .app-download-btn{display:flex;align-items:center;justify-content:center;gap:9px;height:56px;min-height:56px;padding:6px 14px;border:1px solid rgba(216,182,107,.55);border-radius:16px;background:linear-gradient(180deg,#14503f,#0e3d30);color:#f5eeda;text-decoration:none;text-align:center;font:700 16px "IBM Plex Sans Arabic",Tahoma,sans-serif;cursor:pointer;white-space:nowrap}
-.top-actions .sunnah-brand-link small{font-size:16px;font-weight:700;color:inherit}
-.top-actions .sunnah-brand-link:hover,.top-actions .tools-toggle:hover,.top-actions .app-download-btn:hover{background:linear-gradient(180deg,#1a5f4a,#124737)}
+/* القائمة العلوية المعتمدة header2 — هذا الجزء فقط، لكل العروض */
+header.topbar{height:auto;min-height:0;padding:18px max(20px,calc((100% - 1080px)/2)) 16px;display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;background:linear-gradient(180deg,#0b2e25,#08231c);border-bottom:1px solid rgba(216,182,107,.45);color:#f2ead2}
+header.topbar .brand-group{display:flex;align-items:center;gap:14px;flex:1 1 auto;min-width:0}
+header.topbar .brand{display:flex;align-items:center;gap:14px;color:inherit;text-decoration:none}
+header.topbar .brand-logo{width:84px;height:84px;flex:0 0 84px;border-radius:50%;object-fit:cover;border:2px solid #d8b66b;box-shadow:0 0 0 3px rgba(216,182,107,.18),0 6px 18px rgba(0,0,0,.35)}
+header.topbar .brand b{display:block;font-family:Amiri,serif;font-size:40px;line-height:1.05;color:#e9c979}
+header.topbar .brand small{display:block;color:#e8e2d2;font-size:16px;font-weight:600;margin-top:2px}
+header.topbar .quran-badge{margin-inline-start:auto;border:1px solid rgba(216,182,107,.55);border-radius:999px;padding:8px 20px;color:#e9c979;font-weight:700;font-size:15px;white-space:nowrap;background:rgba(216,182,107,.06)}
+header.topbar .top-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1 1 460px;max-width:560px}
+header.topbar .top-actions .sunnah-brand-link,header.topbar .top-actions .tools-toggle,header.topbar .top-actions .app-download-btn{display:flex;align-items:center;justify-content:center;gap:9px;height:56px;min-height:56px;padding:6px 14px;border:1px solid rgba(216,182,107,.55);border-radius:16px;background:linear-gradient(180deg,#14503f,#0e3d30);color:#f5eeda;text-decoration:none;text-align:center;font:700 16px "IBM Plex Sans Arabic",Tahoma,sans-serif;cursor:pointer;white-space:nowrap}
+header.topbar .top-actions .sunnah-brand-link small{font-size:16px;font-weight:700;color:inherit}
+header.topbar .top-actions .sunnah-brand-link:hover,header.topbar .top-actions .tools-toggle:hover,header.topbar .top-actions .app-download-btn:hover{background:linear-gradient(180deg,#1a5f4a,#124737)}
 .app-downloads{display:contents}
 .iphone-dialog{border:1px solid rgba(216,182,107,.55);border-radius:18px;background:#1c2019;color:#f2ead2;padding:24px;max-width:420px;width:calc(100% - 40px);line-height:2}
 .iphone-dialog::backdrop{background:rgba(0,0,0,.65)}
 .iphone-dialog h3{margin:0 0 8px;color:#e4c77f}
 .iphone-dialog button{margin-top:12px;padding:8px 22px;border:1px solid rgba(216,182,107,.55);border-radius:12px;background:rgba(216,182,107,.12);color:#e4c77f;font-weight:700;cursor:pointer;font-family:inherit}
 @media(max-width:760px){
-.topbar{padding:16px 16px 14px;gap:12px}
-.brand-group{flex:1 1 100%}
-.brand-logo{width:72px;height:72px;flex-basis:72px}
-.brand b{font-size:34px}
-.brand small{font-size:14px}
-.quran-badge{padding:7px 16px;font-size:14px}
-.top-actions{flex:1 1 100%;max-width:none}
-.top-actions .sunnah-brand-link,.top-actions .tools-toggle,.top-actions .app-download-btn{height:54px;min-height:54px;font-size:15px;padding:6px 8px}
-.top-actions .sunnah-brand-link small{font-size:15px}
+header.topbar{padding:16px 16px 14px;gap:12px}
+header.topbar .brand-group{flex:1 1 100%}
+header.topbar .brand-logo{width:72px;height:72px;flex-basis:72px}
+header.topbar .brand b{font-size:34px}
+header.topbar .brand small{font-size:14px}
+header.topbar .quran-badge{padding:7px 16px;font-size:14px}
+header.topbar .top-actions{flex:1 1 100%;max-width:none}
+header.topbar .top-actions .sunnah-brand-link,header.topbar .top-actions .tools-toggle,header.topbar .top-actions .app-download-btn{height:54px;min-height:54px;font-size:15px;padding:6px 8px}
+header.topbar .top-actions .sunnah-brand-link small{font-size:15px}
 }
 </style></head>
 <body>
