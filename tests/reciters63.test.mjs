@@ -20,9 +20,9 @@ for(const [id,folder] of Object.entries(expected)){
  assert.equal(e[3],folder,id+" folder");
 }
 for(const src of [rec,html,vid]) assert.ok(!src.includes("20261228-4kall1"),"old version gone");
-assert.ok(html.includes("recitation.js?v=20261230-numbered1"));
-assert.ok(vid.includes("recitation.js?v=20261230-numbered1"));
-assert.ok(rec.includes("audio-fx.js?v=20261230-numbered1"));
-assert.ok(vid.includes("audio-fx.js?v=20261230-numbered1"));
+assert.ok(html.includes("recitation.js?v=20261230-font5001"));
+assert.ok(vid.includes("recitation.js?v=20261230-font5001"));
+assert.ok(rec.includes("audio-fx.js?v=20261230-font5001"));
+assert.ok(vid.includes("audio-fx.js?v=20261230-font5001"));
 assert.equal((rec.match(/new Option\(`\$\{i\+1\}\. \$\{r\.name\}`,r\.id\)/g)||[]).length,2,"both reciter selects numbered 1..63");
 console.log("reciters63 ok: 63 unique, 11 new folders, one version, numbered selects");

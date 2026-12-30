@@ -4,8 +4,8 @@
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
-import {audioFx} from "./audio-fx.js?v=20261230-numbered1";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261230-numbered1";
+import {audioFx} from "./audio-fx.js?v=20261230-font5001";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261230-font5001";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];
@@ -845,7 +845,7 @@ export const TEXT_COLORS=[["#ffffff","أبيض"],["#f3dfae","ذهبي"],["#fff6d
 export const DEFAULT_TEXT_STYLE={font:"amiri",size:100,color:"#ffffff"};
 export function normalizeTextStyle(v){
  const font=TEXT_FONTS[v?.font]?v.font:"amiri";
- const size=Math.max(70,Math.min(140,Math.round(Number(v?.size)||100)));
+ const size=Math.max(70,Math.min(500,Math.round(Number(v?.size)||100)));
  const color=/^#[0-9a-fA-F]{6}$/.test(v?.color||"")?v.color.toLowerCase():"#ffffff";
  return {font,size,color};
 }
@@ -865,7 +865,7 @@ async function ensureTextFont(){
  const f=TEXT_FONTS[textStyle.font];
  try{await document.fonts.load(f.weight+" 58px "+f.family.split(",")[0]);}catch(e){}
 }
-export function drawFrame(ctx,{bg,surahLabel,ayah,ayahLabel,reciterName,progress,width=VIDEO_W,height=VIDEO_H,textStyle:styleOpt}){
+export function drawFrame(ctx,{bg,surahLabel,ayah,ayahLabel,reciterName,progress,width=VIDEO_W,height=VIDEO_H,textStyle:styleOpt,textProgress=0}){
  const W=width,H=height,k=W/720;
  drawMasterBackground(ctx,W,H,bg); // أصل 4K دائمًا مهما كانت جودة التصدير
  ctx.textAlign="center";ctx.direction="rtl";
@@ -877,17 +877,41 @@ export function drawFrame(ctx,{bg,surahLabel,ayah,ayahLabel,reciterName,progress
  ctx.beginPath();ctx.moveTo(W/2-130*k,132*k);ctx.lineTo(W/2+130*k,132*k);ctx.stroke();
  // الآية وسطًا بالخط والحجم واللون المختارة، وتتكيف مع طولها حتى لا تخرج عن الإطار
  const ts=normalizeTextStyle(styleOpt||textStyle),tf=TEXT_FONTS[ts.font];
- let size=54*k*ts.size/100,lines=[];
- while(size>24*k){
+ let size=54*k*ts.size/100,lines=[],page=0,pages=1;
+ if(ts.size<=140){
+  // السلوك القائم كما هو تمامًا حتى 140٪: يتكيف الحجم مع طول الآية
+  while(size>24*k){
+   ctx.font=`${tf.weight} ${size}px ${tf.family}`;
+   // هامش أمان: قياس العرض قد يقلّ عن العرض المرسوم فعليًا مع علامات المصحف
+   lines=wrapLines(t=>ctx.measureText(t).width*1.22,ayah,W-120*k);
+   if(lines.length*size*tf.line<=660*k)break;
+   size-=3*k;
+  }
+ }else{
+  // فوق 140٪ حتى 500٪: الحجم كما اختاره المستخدم، والنص كامل لا يُقص أبدًا؛
+  // إن فاض عن الإطار قُسّم صفحات تتبدل أثناء تلاوة الآية نفسها.
+  // لا يُصغَّر إلا إن كانت كلمة واحدة أعرض من الإطار فتخرج عنه.
+  const words=String(ayah).split(/\s+/).filter(Boolean);
+  while(size>24*k){
+   ctx.font=`${tf.weight} ${size}px ${tf.family}`;
+   if(words.every(w=>ctx.measureText(w).width*1.22<=W-120*k))break;
+   size-=3*k;
+  }
   ctx.font=`${tf.weight} ${size}px ${tf.family}`;
-  // هامش أمان: قياس العرض قد يقلّ عن العرض المرسوم فعليًا مع علامات المصحف
   lines=wrapLines(t=>ctx.measureText(t).width*1.22,ayah,W-120*k);
-  if(lines.length*size*tf.line<=660*k)break;
-  size-=3*k;
+  const perPage=Math.max(1,Math.floor(860*k/(size*tf.line)));
+  pages=Math.max(1,Math.ceil(lines.length/perPage));
+  page=Math.min(pages-1,Math.max(0,Math.floor((Number(textProgress)||0)*pages)));
+  lines=lines.slice(page*perPage,(page+1)*perPage);
  }
  const lh=size*tf.line,startY=H/2-((lines.length-1)*lh)/2;
  ctx.fillStyle=ts.color;ctx.shadowBlur=18*k;
  lines.forEach((line,i)=>ctx.fillText(line,W/2,startY+i*lh));
+ if(pages>1){
+  ctx.shadowBlur=10*k;ctx.fillStyle="rgba(243,223,174,.92)";
+  ctx.font="700 "+Math.round(27*k)+"px 'IBM Plex Sans Arabic',sans-serif";
+  ctx.fillText("صفحة "+(page+1)+" من "+pages,W/2,H-228*k);
+ }
  // رقم الآية والقارئ أسفل
  ctx.shadowBlur=10*k;ctx.fillStyle="#f3dfae";ctx.font="700 "+Math.round(34*k)+"px 'IBM Plex Sans Arabic',sans-serif";
  ctx.fillText(ayahLabel,W/2,H-168*k);
@@ -899,6 +923,7 @@ export function drawFrame(ctx,{bg,surahLabel,ayah,ayahLabel,reciterName,progress
  // شريط تقدم
  ctx.fillStyle="rgba(255,255,255,.28)";ctx.fillRect(0,H-10*k,W,10*k);
  ctx.fillStyle="#e4c77f";ctx.fillRect(0,H-10*k,W*Math.min(1,Math.max(0,progress||0)),10*k);
+ return {page,pages};
 }
 async function drawPreview(){
  const canvas=$("video-preview");if(!canvas)return;
@@ -1070,14 +1095,16 @@ async function createVideo(){
   // إطار واحد فقط يُعاد رسمه عند تبدل الآية: تخزين إطار لكل آية كان
   // يستهلك مئات الميغا في النطاقات الطويلة (56 آية × 720×1280) فينهار التطبيق
   const frameCanvas=document.createElement("canvas");frameCanvas.width=dims.width;frameCanvas.height=dims.height;
-  let frameSeg=null;
-  const drawSegFrame=seg=>{
-   if(seg===frameSeg)return;frameSeg=seg;
+  let frameSeg=null,framePage=0,framePages=1;
+  const drawSegFrame=(seg,frac=0)=>{
+   const wantPage=framePages>1?Math.min(framePages-1,Math.floor(frac*framePages)):0;
+   if(seg===frameSeg&&wantPage===framePage)return;
    const isBasmala=seg.ayah===0;
-   drawFrame(frameCanvas.getContext("2d"),{bg:selectedBg,surahLabel:label,
+   const info=drawFrame(frameCanvas.getContext("2d"),{bg:selectedBg,surahLabel:label,
     ayah:isBasmala?"بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ":ayahText(data,surah,seg.ayah),
     ayahLabel:isBasmala?"البسملة":"الآية "+seg.ayah,
-    reciterName:rec.name,progress:0,width:dims.width,height:dims.height});
+    reciterName:rec.name,progress:0,width:dims.width,height:dims.height,textProgress:frac});
+   frameSeg=seg;framePage=info.page;framePages=info.pages;
   };
   audioFx.setRecordingMute(true); // لا صوت في الخلفية أثناء الإنشاء
   // إبقاء الشاشة مستيقظة حتى لا يتوقف الصوت أو الرسم أثناء الإنشاء
@@ -1137,7 +1164,8 @@ async function createVideo(){
     const pct=Math.min(100,Math.round(pos/prep.total*100));
     const now=performance.now();
     if(seg.ayah!==lastAyah||pct!==lastPct||now-lastDrawAt>1000){
-     lastDrawAt=now;drawSegFrame(seg);
+     lastDrawAt=now;
+     drawSegFrame(seg,seg.end>seg.start?Math.min(1,Math.max(0,(pos-seg.start)/(seg.end-seg.start))):0);
      ctx2d.drawImage(frameCanvas,0,0);
      const kk=dims.width/720;
      ctx2d.fillStyle="#e4c77f";ctx2d.fillRect(0,dims.height-10*kk,dims.width*Math.min(1,pos/prep.total),10*kk);
@@ -1260,7 +1288,7 @@ function mount(){
    <option value="ruqaa">رقعة · مزخرف</option>
    <option value="lateef">لطيف · انسيابي</option>
   </select></label>
-  <label>حجم الخط <span id="video-text-size-value">100٪</span><input id="video-text-size" type="range" min="70" max="140" step="5" value="100"></label>
+  <label>حجم الخط <span id="video-text-size-value">100٪</span><input id="video-text-size" type="range" min="70" max="500" step="1" value="100"></label>
   <label>لون الخط <span class="video-swatches" id="video-text-swatches"></span></label>
   <label>لون مخصص <input id="video-text-color" type="color" value="#ffffff"></label>
  </div>

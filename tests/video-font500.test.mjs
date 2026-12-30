@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const video=readFileSync(new URL("../public/quran/ayah-video.js",import.meta.url),"utf8");
+assert.ok(video.includes('id="video-text-size" type="range" min="70" max="500" step="1" value="100"'),"slider 70-500 step1 default100");
+assert.ok(video.includes("Math.min(500,Math.round(Number(v?.size)||100))"),"normalize max 500");
+assert.ok(video.includes('DEFAULT_TEXT_STYLE={font:"amiri",size:100,color:"#ffffff"}'),"default unchanged");
+assert.ok(video.includes("ts.size<=140"),"old behavior preserved to 140");
+assert.ok(video.includes("pages=Math.max(1,Math.ceil(lines.length/perPage))"),"overflow paginated not clipped");
+assert.ok(video.includes("textProgress:frac"),"video pages advance during ayah");
+console.log("video font500 ok");
