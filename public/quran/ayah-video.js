@@ -4,8 +4,8 @@
 // وفيديو عمودي 720×1280 يعرض الآية مكتوبة وتتبدل مع التلاوة بصوت القارئ المختار
 // وبالتعديلات الصوتية المفعلة في مضبط الصوت ومغيّر الصوت، يُنشأ في جهاز المستخدم
 // نفسه ويُحفظ في هاتفه أو يُشارك مباشرة.
-import {audioFx} from "./audio-fx.js?v=20261230-font5001";
-import {RECITERS,AYAH_COUNTS,ayahAudioUrl,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261230-font5001";
+import {audioFx} from "./audio-fx.js?v=20261230-font5002";
+import {RECITERS,AYAH_COUNTS,ayahAudioUrl,fetchAyahTiming,stopAll as stopRecitation} from "./recitation.js?v=20261230-font5002";
 
 export const VIDEO_W=720,VIDEO_H=1280;
 export const VIDEO_QUALITIES=[320,460,720,1080];
@@ -1378,6 +1378,7 @@ function mount(){
   $(id)?.addEventListener("change",drawPreview);
  // شكل الآيات: معاينة حية عند كل تغيير، وحفظ الاختيار على الجهاز
  const fontSel=$("video-text-font"),sizeRange=$("video-text-size"),sizeVal=$("video-text-size-value"),colorInput=$("video-text-color"),swatches=$("video-text-swatches");
+ sizeRange.min="70";sizeRange.max="500";sizeRange.step="1";
  const syncTextControls=()=>{
   fontSel.value=textStyle.font;sizeRange.value=String(textStyle.size);
   sizeVal.textContent=textStyle.size+"٪";colorInput.value=textStyle.color;
