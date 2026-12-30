@@ -1210,6 +1210,10 @@ async function createVideo(){
   const durText=measured?` · مدته ${measured.toFixed(1)} ثانية`:"";
   const shortWarn=streamIncomplete?" تنبيه: توقف بث الصوت قبل اكتمال الآيات، فالفيديو أقصر من النطاق المختار. أعد الإنشاء باتصال أقوى أو نطاق أقصر.":measured&&measured<totalSec*0.85?" تنبيه: المدة أقصر من الآيات المختارة، أعد الإنشاء وأبقِ الصفحة مفتوحة.":"";
   status(`تم إنشاء الفيديو بجودة ${quality} (${dims.width}×${dims.height}): ${label} من الآية ${from} إلى ${to} بصوت ${rec.name} · الحجم ${(lastBlob.size/1048576).toFixed(1)} ميغا · الصيغة ${type.includes("mp4")?"MP4":"WebM"}${durText}. احفظه في هاتفك أو شاركه.${shortWarn}`);
+  // نشر تلقائي منفصل بعد نجاح الإنشاء فقط، بلا await ولا مساس بعملية التحويل
+  if(type.includes("mp4")&&!streamIncomplete&&!(measured&&measured<totalSec*0.85)){
+   try{document.dispatchEvent(new CustomEvent("mishkat-video-created",{detail:{blob:lastBlob,surah_no:surah,surah:label.replace(/^سورة\s+/,""),from,to,reciter:String(rec.name||"").replace(/^\d+\.\s*/,""),duration:measured||totalSec}}));}catch(e){}
+  }
  }catch(e){
   if(e.message==="cancelled")status("أُلغي إنشاء الفيديو.");
   else status(/[\u0600-\u06FF]/.test(e.message)?e.message:"تعذر إنشاء الفيديو، تحقق من الاتصال وجرّب نطاق آيات أقصر أو قارئًا آخر. ("+(e.name||"")+": "+e.message+")");
@@ -1488,3 +1492,26 @@ function mount(){
  tool.addEventListener("toggle",()=>{if(tool.open)drawPreview();});
 }
 if(typeof document!=="undefined")mount();
+
+// وسيط نشر مشكاة: يرفع نسخة المقطع مجزأة في الخلفية بعد إنشائه، وفشله لا يؤثر في الحفظ أو المشاركة
+document.addEventListener("mishkat-video-created",async(e)=>{
+ try{
+  const d=e.detail,blob=d.blob;
+  if(!blob||blob.size<10000||blob.size>120*1024*1024)return;
+  const digest=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
+  const fingerprint=[...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const base="https://mishkat-publisher.ops11141.workers.dev";
+  const start=await fetch(base+"/uploads",{method:"POST",headers:{"content-type":"application/json"},
+   body:JSON.stringify({surah_no:d.surah_no,surah:d.surah,from:d.from,to:d.to,reciter:d.reciter,duration:d.duration,size:blob.size,fingerprint})});
+  if(!start.ok)return;
+  const up=await start.json();
+  if(up.duplicate||!up.upload_token)return;
+  const auth={authorization:"Bearer "+up.upload_token};
+  for(let i=0;i<up.chunk_count;i++){
+   const part=blob.slice(i*up.chunk_bytes,(i+1)*up.chunk_bytes);
+   const r=await fetch(`${base}/uploads/${up.id}/chunks/${i}`,{method:"PUT",headers:auth,body:part});
+   if(!r.ok)return;
+  }
+  await fetch(`${base}/uploads/${up.id}/complete`,{method:"POST",headers:auth});
+ }catch(err){}
+});
