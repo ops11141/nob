@@ -513,7 +513,8 @@ function drawSunny(ctx,bg,r){
 // ===== الصور الواقعية 200: تُحمَّل دفعات 25 عند الحاجة فقط =====
 const photoChunks={},photoImages={};
 export async function loadPhotoChunk(chunk){
- if(!photoChunks[chunk])photoChunks[chunk]=import(`./photos-${chunk}.js?v=20261228-hq540`).then(m=>m.PHOTOS);
+ if(!photoChunks[chunk])photoChunks[chunk]=import(`./photos-${chunk}.js?v=20261228-hq540`).then(m=>m.PHOTOS)
+  .catch(e=>{delete photoChunks[chunk];throw e;});
  return photoChunks[chunk];
 }
 export async function photoDataUrl(bg){
@@ -987,12 +988,23 @@ export async function prepareAudio(rec,surah,from,to,onProgress){
  if(rec.surahs&&!rec.surahs.split(",").includes(String(surah)))
   throw new Error(`سورة ${surah} غير متاحة بصوت ${rec.name} في المصدر، جرّب قارئًا آخر.`);
  onProgress("جارٍ جلب توقيت الآيات…");
- const rows=await fetchAyahTiming(rec,surah);
+ let rows=await fetchAyahTiming(rec,surah);
+ // يونس اسويلص (ورش) وعكاشة كميني (البزي) في البقرة: عدّهما 285 آية،
+ // فـ«الم» و«ذلك الكتاب» آية واحدة في توقيت المصدر، فكان مقطع الآيات
+ // 2-5 يبدأ من «الذين يؤمنون» متأخرًا آية (بلاغ محمد). نفصل الآية
+ // المدمجة عند بداية «ذلك» المقيسة سماعًا/تفريغًا، ونزيح الباقي آية.
+ const baqarahSplit={"younes-souilass":16300,"okasha":12200}[rec.id];
+ if(surah===2&&baqarahSplit&&rows[0]?.ayah===1){
+  const t1=rows[0];
+  rows=[{ayah:1,start_time:t1.start_time,end_time:baqarahSplit},
+        {ayah:2,start_time:baqarahSplit,end_time:t1.end_time},
+        ...rows.slice(1).map(r=>({...r,ayah:r.ayah+1}))];
+ }
  const first=rows.find(x=>x.ayah===from),last=rows.find(x=>x.ayah===to),surahLast=rows[rows.length-1];
  if(!first||!last)throw new Error("timing ayah");
- const offset=from===1?0:first.start_time/1000; // من أول السورة تشمل البسملة
+ // بلا بسملة في الفيديو بأمر محمد حتى لا تخربط المقطع: يبدأ من الآية نفسها
+ const offset=first.start_time/1000;
  const segments=[];
- if(from===1&&first.start_time>600)segments.push({ayah:0,start:0,end:first.start_time/1000-offset});
  for(let a=from;a<=to;a++){
   const row=rows.find(x=>x.ayah===a);if(!row)continue;
   segments.push({ayah:a,start:row.start_time/1000-offset,end:row.end_time/1000-offset});
@@ -1346,15 +1358,16 @@ function mount(){
  const thumbObserver=new IntersectionObserver(entries=>{
   for(const en of entries){if(!en.isIntersecting)continue;thumbObserver.unobserve(en.target);
    const bg=BACKGROUNDS[Number(en.target.dataset.bgId)],img=en.target.querySelector("img");
-   if(bg&&img)photoDataUrl(bg).then(url=>{if(url)img.src=url;}).catch(()=>{});
+   if(bg&&img){const load=()=>photoDataUrl(bg).then(url=>{if(url)img.src=url;}).catch(()=>setTimeout(load,1500));load();}
   }
- },{rootMargin:"600px"});
+ },{root:lib,rootMargin:"600px"});
  for(const bg of BACKGROUNDS){
   const btn=document.createElement("button");
   btn.type="button";btn.className="video-thumb"+(bg.id===selectedBg.id?" active":"");
   btn.dataset.cat=bg.cat;btn.dataset.bgId=bg.id;btn.title=bg.name+" · "+bg.catLabel;btn.setAttribute("aria-label","خلفية "+bg.name);
   if(bg.photo){
-   const img=document.createElement("img");img.alt=bg.name;img.loading="lazy";
+   const img=document.createElement("img");img.alt="";img.loading="lazy";
+   img.src="data:image/gif;base64,R0lGODlhAQABAAAAACw=";
    img.style.cssText="width:100%;aspect-ratio:9/16;object-fit:cover;display:block;background:"+(bg.cat==="rainnight"?"#0a1a2c":"#7ec8f2");
    btn.appendChild(img);
    thumbObserver.observe(btn);
